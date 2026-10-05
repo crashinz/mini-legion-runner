@@ -224,5 +224,31 @@
       "Installed executable SHA256 matches build; desktop shortcut points to 0.2.4",
       "Windows ZIP integrity passed"
     ]
+  },
+  "regional_map_movement_0.2.5": {
+    "changes": [
+      "Fresh regional scenery matching with lower-contrast detail, unchanged transform quality gates, bounded camera displacement and expiring location hints",
+      "Earlier faint red-fill detection over yellow earth; gold spell fire and ordinary shadows rejected",
+      "Post-input camera movement verification requires two directional observations; sent taps never count as successful damage avoidance"
+    ],
+    "checks": [
+      "102 automated tests pass",
+      "Liora replay: 41/41 map alignments, formerly blocked warning now has a mapped escape target",
+      "Thalion replay: 38/38 alignments; no confirmed warning after excluding golden spell fire",
+      "Algar replay: 70/70 alignments; first warning detected one sampled frame earlier and both warning episodes have mapped targets",
+      "Movement tests cover unchanged frames, missing map, wrong direction, jitter, timeout, and two-frame directional confirmation",
+      "Actual Algar tap sequence replay reports movement unverified rather than counting the sent taps as success"
+    ],
+    "limits": [
+      "Saved Thalion frames do not establish a distinct ground telegraph; its damage avoidance remains unverified",
+      "Camera movement cannot confirm all five characters escaped or prove damage was avoided",
+      "Camera-clamped movement may remain unverified even when the character moves",
+      "DG Goal remains open for skull verification; hiding it during combat is not implemented"
+    ],
+    "packaging": [
+      "Packaged and installed self-tests and UI smoke checks passed with isolated settings",
+      "Installed EXE hash matches build; desktop shortcut targets 0.2.5",
+      "Windows ZIP integrity passed"
+    ]
   }
 }

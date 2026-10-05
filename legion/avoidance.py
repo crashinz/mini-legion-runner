@@ -23,6 +23,7 @@ class DodgePlan:
     whole_party_clear: bool = False
     mapped_ground: np.ndarray | None = None
     clickable_ground: np.ndarray | None = None
+    screen_to_map: np.ndarray | None = None
 
 
 def world_mask(size, panel):
@@ -44,7 +45,7 @@ def warning_pixels(image):
     return ((red-green>18)&(blue-green>4)&(red-blue>10)&(red>100)&(red<240)).astype(np.uint8)*255
 
 
-def warning_regions(image, allowed, background=None, walkable=None):
+def warning_regions(image, allowed, background=None, walkable=None,early=False):
     original=filled_regions(warning_pixels(image),allowed)
     if background is not None:
         # The same red overlay is pink on stone and orange-red on yellow earth.
@@ -53,10 +54,18 @@ def warning_regions(image, allowed, background=None, walkable=None):
         normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
         r,g,b=current[:,:,0],current[:,:,1],current[:,:,2]
         br,bg,bb=normal[:,:,0],normal[:,:,1],normal[:,:,2]
-        changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&
+        changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&(b>g*.4)&
                  (b<bb*1.2+8)&(r>br*.72)&(r>110))
         if walkable is not None: changed&=walkable>0
-        return cv2.bitwise_or(original,filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True))
+        result=cv2.bitwise_or(original,filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True))
+        if early:
+            # Faint fill over yellow earth keeps most of the original red channel.
+            # Ordinary dark shadows lose red as well and fail this additional test.
+            faint=((r-g>20)&((r-g)-(br-bg)>15)&(g<bg*.97)&(b>g*.4)&
+                   (b<bb*1.2+8)&(r>br*.90)&(r>110))
+            if walkable is not None:faint&=walkable>0
+            result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True))
+        return result
     return original
 
 
@@ -196,7 +205,7 @@ class AvoidanceObserver:
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
         view=self.navigator.locate(image,self.panel) if self.navigator else None
         raw=warning_regions(image,allowed,view.background if view is not None else None,
-                            view.walkable if view is not None else None)
+                            view.walkable if view is not None else None,early=True)
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
         expanded=(distance<=90).astype(np.uint8)*255
@@ -208,6 +217,7 @@ class AvoidanceObserver:
         near=bool(near or party_distance[ay,ax]<=self.party_radius)
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
+            map_method=getattr(view,'method',None),
             near_party=near,temporal_fresh=fresh,
             frame_gap_seconds=round(now-self.previous_time,3) if self.previous_time is not None else None,
             party_visible=len(party))
@@ -233,13 +243,17 @@ class AvoidanceObserver:
                              ('Projected party clearance; verifying after movement.' if whole_party_clear
                               else 'Moving farther out; followers still need rechecking.') if target
                              else ('Warning confirmed; no straight walkable escape route found.' if view is not None
-                                   else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground,clickable)
+                                   else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground,clickable,
+                             view.screen_to_map if view is not None else None)
         if near:
-            return DodgePlan('checking',expanded,anchor,reason='Checking the warning on another frame.')
+            return DodgePlan('checking',expanded,anchor,reason='Checking the warning on another frame.',party=party,
+                             screen_to_map=view.screen_to_map if view is not None else None)
         # Keep a short hold through a warning's flashing/off phase; never plan from stale pixels.
         if self.confirmed_at is not None and now-self.confirmed_at<1.0:
-            return DodgePlan('holding',self.last_danger,anchor,reason='Warning flicker; awaiting a fresh view.')
-        return DodgePlan('clear',np.zeros_like(raw),anchor,reason='No confirmed large warning near the character anchor.')
+            return DodgePlan('holding',self.last_danger,anchor,reason='Warning flicker; awaiting a fresh view.',party=party,
+                             screen_to_map=view.screen_to_map if view is not None else None)
+        return DodgePlan('clear',np.zeros_like(raw),anchor,reason='No confirmed large warning near the character anchor.',party=party,
+                         screen_to_map=view.screen_to_map if view is not None else None)
 
 
 def draw_plan(image,plan,mode='Preview'):

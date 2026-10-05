@@ -82,6 +82,21 @@ class WarningTests(unittest.TestCase):
         observer=AvoidanceObserver(PANEL); observer.update(scene(),0)
         self.assertIn(observer.update(image,.6).state,('candidate','blocked'))
 
+    def test_faint_red_fill_over_yellow_ground_is_detected_before_strong_fill(self):
+        image=scene(ground=(237,182,96));normal=np.asarray(image).copy()
+        ImageDraw.Draw(image).ellipse((300,620,510,830),fill=(235,160,90))
+        allowed=world_mask(image.size,PANEL)
+        self.assertEqual(np.count_nonzero(warning_regions(image,allowed,normal,allowed)),0)
+        self.assertGreater(np.count_nonzero(warning_regions(image,allowed,normal,allowed,early=True)),2500)
+
+    def test_golden_fire_and_dark_shadow_are_not_early_red_warnings(self):
+        normal=np.full((1387,780,3),(220,210,195),np.uint8)
+        for colour in [(240,130,15),(150,145,130)]:
+            image=scene(ground=(220,210,195))
+            ImageDraw.Draw(image).ellipse((300,620,510,830),fill=colour)
+            allowed=world_mask(image.size,PANEL)
+            self.assertEqual(np.count_nonzero(warning_regions(image,allowed,normal,allowed,early=True)),0)
+
     def test_stale_previous_frame_cannot_confirm_warning(self):
         observer=AvoidanceObserver(PANEL);observer.update(scene(),0)
         self.assertEqual(observer.update(scene('circle'),3).state,'checking')

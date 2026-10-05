@@ -24,7 +24,11 @@ Settings and logs are saved locally in `%APPDATA%\MiniLegionRunner`. The app doe
 
 If the boss list shifts just before an encounter click, the runner automatically finds and verifies the same boss again, up to three retries. Persistent uncertainty still pauses without clicking another boss.
 
-While avoidance is enabled, `runner.log` includes periodic detection/timing checks and a per-boss summary of actual ground taps. `avoidance-debug/boss-N` holds up to 120 local snapshots and matching JSON records per boss slot, sampled at most twice per second and overwritten in rotation. They include timestamps, detection state, map alignment, frame gaps, and taps sent. Snapshot compression runs off the movement thread. These files remain on your computer; they are not uploaded. Missed live warnings on Sareal and Liora remain under investigation.
+While avoidance is enabled, `runner.log` includes periodic detection/timing checks and a per-boss summary of actual ground taps. `avoidance-debug/boss-N` holds up to 120 local snapshots and matching JSON records per boss slot, sampled at most twice per second and overwritten in rotation. They include timestamps, detection state, map alignment, frame gaps, and taps sent. Snapshot compression runs off the movement thread. These files remain on your computer; they are not uploaded.
+
+Map recognition uses a recently verified location to search more detailed nearby scenery, with fresh feature matches and the same geometry checks on every frame. The location hint expires after three seconds without a successful match and resets for each fight. Faint red fill on yellow ground can be recognized before strong fill; gold fire and ordinary dark shadows are excluded.
+
+After ground taps, the runner checks for camera movement toward the target on two subsequent frames. The log reports observed movement or an unverified result after three seconds. This cannot verify movement when the camera is clamped at a map edge, and it never treats sent taps or a vanished warning as proof of full-party escape. DG Goal remains open for skull verification. Thalion's saved fight did not show a clearly identifiable ground warning, so its avoidance remains unverified.
 
 ## Develop and build
 

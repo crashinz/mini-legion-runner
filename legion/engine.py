@@ -9,6 +9,7 @@ from .config import data_dir, template_path, resolve_template
 from .vision import normalized, matches, first_target, pixel_box
 from .avoidance import AvoidanceObserver, DodgeController, draw_plan
 from .navigation import navigator_for_config
+from .movement import MovementVerifier
 
 
 class Stopped(Exception):
@@ -75,6 +76,8 @@ class Runner:
         self.warning_counts={}
         self.warning_taps=0
         self.last_diagnostic_log=0.
+        self.movement=MovementVerifier()
+        self.last_movement_result=None
 
     def log(self, text):
         self.emit("log", text)
@@ -354,6 +357,10 @@ class Runner:
             self.in_combat=True
             self.avoidance.reset()
             self.dodging=DodgeController(self.cfg['panel'])
+            self.movement=MovementVerifier()
+            self.last_movement_result=None
+            if self.avoidance.navigator is not None and hasattr(self.avoidance.navigator,'reset'):
+                self.avoidance.navigator.reset()
             try:
                 if hasattr(self.adb,'start_capture'):
                     self.live_capture=self.adb.start_capture(self.native_size)
@@ -368,6 +375,8 @@ class Runner:
                 if self.diagnostics.error:
                     self.log(f'Local avoidance snapshots unavailable: {self.diagnostics.error}')
                 self.diagnostics=None
+                if self.movement.pending is not None:
+                    self.log('Fight ended before movement could be verified; damage avoidance is unverified.')
                 self.log(f'Boss {index+1} avoidance summary: {self.warning_counts}; ground taps sent={self.warning_taps}.')
         low, high = self.cfg["waits"][index]
         seconds = random.uniform(low, high)
@@ -404,6 +413,10 @@ class Runner:
         self.ensure_dungeon_screen(image)
         now=time.monotonic()
         plan=self.avoidance.update(image,now)
+        result=self.movement.observe(plan,now)
+        if result:
+            self.last_movement_result=result
+            self.log(result)
         processing=time.monotonic()-now
         self.warning_counts[plan.state]=self.warning_counts.get(plan.state,0)+1
         if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:
@@ -424,7 +437,7 @@ class Runner:
                 self.last_stale_warning_log=now
         if points:
             self.log(f'Dodge: ground {plan.destination}; {len(plan.party)}/5 party positions visible; '+
-                     ('projected clearance reached' if plan.whole_party_clear else 'moving farther out')+
+                     ('planned destination has estimated clearance' if plan.whole_party_clear else 'moving farther out')+
                      f'; frame age {time.monotonic()-self.capture_started:.2f}s.')
         sent=0
         for x,y in points:
@@ -433,12 +446,16 @@ class Runner:
             if self.control.paused.is_set():
                 self.control.check()
                 self.avoidance.reset()
+                self.movement=MovementVerifier()
                 return
             self.control.check()
             if time.monotonic()-self.capture_started>1.3: break
             self.tap(x,y)
             sent+=1
             self.warning_taps+=1
+        if sent:
+            if self.movement.pending is None:self.last_movement_result=None
+            self.movement.started(plan,time.monotonic())
         self.record_warning(image,plan,processing,sent)
         self.emit('image',draw_plan(image,plan,self.avoidance_mode))
 
@@ -447,6 +464,8 @@ class Runner:
             self.diagnostics.offer(image,dict(state=plan.state,reason=plan.reason,
                 destination=plan.destination,party=plan.party,anchor=plan.anchor,
                 whole_party_clear=plan.whole_party_clear,taps_sent=sent,
+                movement_result=self.last_movement_result,
+                movement_pending=self.movement.pending is not None,
                 processing_seconds=round(processing,3),
                 frame_age_seconds=round(time.monotonic()-self.capture_started,3),
                 detection=self.avoidance.diagnostic))

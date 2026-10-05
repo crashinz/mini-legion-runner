@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 
 import cv2
 import numpy as np
@@ -41,6 +41,20 @@ class MapTests(unittest.TestCase):
     def test_blank_screen_does_not_reuse_previous_alignment(self):
         self.navigator.locate(fixture('snakebog-scenery'),PANEL)
         self.assertIsNone(self.navigator.locate(Image.new('RGB',(780,1387)),PANEL))
+
+    def test_regional_search_uses_fresh_matches_and_expires_its_hint(self):
+        nav=MapNavigator(assets()/'navigation'/'snakebog.npz')
+        first=nav.locate(fixture('snakebog-scenery'),PANEL)
+        shifted=Image.fromarray(cv2.warpAffine(np.asarray(fixture('snakebog-scenery')),
+                               np.float32([[1,0,-30],[0,1,25]]),(780,1387)))
+        second=nav.locate(shifted,PANEL)
+        self.assertIsNotNone(second)
+        self.assertEqual(second.method,'regional')
+        self.assertLess(np.linalg.norm(first.screen_to_map@np.array([350,300,1])-second.screen_to_map@np.array([320,325,1])),3)
+        with patch('legion.navigation.time.monotonic',return_value=nav.hint_at+4):
+            self.assertIsNone(nav.regional_reference((780,1387)))
+        nav.reset()
+        self.assertIsNone(nav.regional_reference((780,1387)))
 
     def test_out_of_bounds_and_partial_edge_cells_are_blocked(self):
         grid=np.ones((2,2),bool)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import time
 
 import cv2
 import numpy as np
@@ -15,6 +16,7 @@ class MapView:
     inliers: int
     error: float
     background: np.ndarray | None = None
+    method: str = 'global'
 
 
 def registration_mask(size, panel):
@@ -86,31 +88,68 @@ class MapNavigator:
         self.matcher = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=50))
         self.matcher.add([self.descriptors])
         self.matcher.train()
+        self.hint=None
+        self.hint_at=0.
+        self.region=None
+        self.regional_detector=cv2.SIFT_create(nfeatures=5000,contrastThreshold=.012)
+
+    def reset(self):
+        self.hint=None
+        self.region=None
+
+    def regional_reference(self,size):
+        if self.hint is None or self.colour is None or time.monotonic()-self.hint_at>3: return None
+        w,h=size
+        corners=np.float32([[0,0,1],[w,0,1],[0,h,1],[w,h,1]])@self.hint.T
+        center=corners.mean(axis=0)
+        if self.region is not None and np.linalg.norm(center-self.region[0])<100:
+            return self.region[1:]
+        scale=np.array([self.colour.shape[1],self.colour.shape[0]])/self.world_size
+        lo=np.maximum(0,np.floor((corners.min(axis=0)-300)*scale).astype(int))
+        hi=np.minimum([self.colour.shape[1],self.colour.shape[0]],np.ceil((corners.max(axis=0)+300)*scale).astype(int))
+        if np.any(hi-lo<64): return None
+        crop=cv2.cvtColor(self.colour[lo[1]:hi[1],lo[0]:hi[0]],cv2.COLOR_RGB2GRAY)
+        keys,descriptors=cv2.SIFT_create(nfeatures=8000,contrastThreshold=.012).detectAndCompute(crop,None)
+        if descriptors is None or len(keys)<18:return None
+        points=(np.float32([k.pt for k in keys])+lo)/scale
+        matcher=cv2.FlannBasedMatcher(dict(algorithm=1,trees=4),dict(checks=50))
+        matcher.add([descriptors]);matcher.train()
+        self.region=(center,points,matcher)
+        return points,matcher
 
     def locate(self, image, panel):
         gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
         mask = registration_mask(image.size, panel)
         # Small frames closely match the reference feature scale. Full-size fallback
         # handles zoom changes and scenes whose small features disappear on resize.
-        for factor in (.6, 1.0):
+        regional=self.regional_reference(image.size)
+        attempts=[]
+        if regional is not None: attempts.append((.6,self.regional_detector,*regional,'regional'))
+        attempts.extend([(.6,self.detector,self.points,self.matcher,'global'),
+                         (1.0,self.full_detector,self.points,self.matcher,'global')])
+        for factor,detector,reference,matcher,method in attempts:
             small = cv2.resize(gray, None, fx=factor, fy=factor)
             small_mask = cv2.resize(mask, (small.shape[1], small.shape[0]), interpolation=cv2.INTER_NEAREST)
-            detector=self.detector if factor<1 else self.full_detector
             keys, descriptors = detector.detectAndCompute(small, small_mask)
             if descriptors is None or len(keys) < 18:
                 continue
-            pairs = self.matcher.knnMatch(descriptors, k=2)
+            pairs = matcher.knnMatch(descriptors, k=2)
             good = [pair[0] for pair in pairs if len(pair) == 2 and pair[0].distance < .7*pair[1].distance]
             if len(good) < 18:
                 continue
             source = np.float32([keys[m.queryIdx].pt for m in good])/factor
-            target = self.points[[m.trainIdx for m in good]]
+            target = reference[[m.trainIdx for m in good]]
             matrix, inliers = cv2.estimateAffinePartial2D(
                 source, target, method=cv2.RANSAC, ransacReprojThreshold=4,
                 maxIters=2000, confidence=.995)
             quality = valid_transform(source, target, matrix, inliers)
             if quality is None:
                 continue
+            if method=='regional':
+                center=np.array([image.width/2,image.height/2,1.])
+                if np.linalg.norm((matrix-self.hint)@center)>300:continue
+            self.hint=matrix.copy()
+            self.hint_at=time.monotonic()
             walkable = project_walkable(self.grid, self.cell_size, self.world_size, matrix, image.size)
             background=None
             if self.colour is not None:
@@ -118,7 +157,7 @@ class MapNavigator:
                 mx=(matrix[0,0]*xx+matrix[0,1]*yy+matrix[0,2])*(self.colour.shape[1]/self.world_size[0])
                 my=(matrix[1,0]*xx+matrix[1,1]*yy+matrix[1,2])*(self.colour.shape[0]/self.world_size[1])
                 background=cv2.remap(self.colour,mx.astype(np.float32),my.astype(np.float32),cv2.INTER_LINEAR)
-            return MapView(matrix, walkable, *quality, background)
+            return MapView(matrix, walkable, *quality, background,method)
         return None
 
 
