@@ -176,5 +176,23 @@
       "Installed EXE and colour-reference hashes match build",
       "ZIP integrity test passed"
     ]
+  },
+  "recheck_diagnostics_0.2.3": {
+    "checks": [
+      "91 automated tests pass",
+      "Pre-click list jump automatically reacquires the same boss and uses fresh marker coordinates",
+      "New skull skips encounter without clicking; persistent wrong row receives no input after four checks; Stop interrupts retries",
+      "Local diagnostic snapshot storage rotates and disk failure does not fail combat",
+      "Combat matches only the current boss portrait; annotated preview is rendered after movement input"
+    ],
+    "limits": [
+      "Sareal and Liora live misses remain unexplained by the previous sparse log",
+      "No new live damage avoidance success claimed; diagnostic evidence is collected on the next run"
+    ],
+    "packaging": [
+      "Packaged and installed import self-tests and UI smoke checks passed with isolated settings",
+      "Installed executable SHA256 matches build; desktop shortcut targets 0.2.3",
+      "Windows ZIP integrity check passed"
+    ]
   }
 }

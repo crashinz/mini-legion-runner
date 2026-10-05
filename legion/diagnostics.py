@@ -1,0 +1,48 @@
+"""Bounded local fight evidence. Disk compression never delays movement input."""
+import json
+import queue
+import threading
+import time
+from datetime import datetime
+
+
+class FightDiagnostics:
+    def __init__(self,root,boss,limit=120):
+        self.folder=root/f'boss-{boss}'
+        self.boss=boss
+        self.limit=limit
+        self.slot=0
+        self.last_sample=-float('inf')
+        self.pending=queue.Queue(maxsize=2)
+        self.stopping=threading.Event()
+        self.error=None
+        self.worker=threading.Thread(target=self._write,daemon=True)
+        self.worker.start()
+
+    def offer(self,image,details):
+        now=time.monotonic()
+        if now-self.last_sample<.5 or self.error: return
+        details=dict(details,boss=self.boss,time=datetime.now().isoformat(timespec='milliseconds'))
+        try:
+            # Runner images are not mutated after emission.
+            self.pending.put_nowait((image,details))
+            self.last_sample=now
+        except queue.Full:
+            pass
+
+    def _write(self):
+        try:
+            self.folder.mkdir(parents=True,exist_ok=True)
+            while not self.stopping.is_set() or not self.pending.empty():
+                try: image,details=self.pending.get(timeout=.1)
+                except queue.Empty: continue
+                stem=self.folder/f'frame-{self.slot:03}'
+                image.resize((624,round(image.height*624/image.width))).save(stem.with_suffix('.jpg'),quality=78)
+                stem.with_suffix('.json').write_text(json.dumps(details,indent=2),encoding='utf8')
+                self.slot=(self.slot+1)%self.limit
+        except Exception as exc:
+            self.error=str(exc)
+
+    def close(self):
+        self.stopping.set()
+        self.worker.join(timeout=3)

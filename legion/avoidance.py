@@ -168,6 +168,7 @@ class AvoidanceObserver:
         self.last_danger=None
         self.clear_since=None
         self.previous_had_warning=None
+        self.diagnostic={}
 
     def update(self,image,now):
         allowed=world_mask(image.size,self.panel)
@@ -185,6 +186,10 @@ class AvoidanceObserver:
         party_distance=cv2.distanceTransform((expanded==0).astype(np.uint8),cv2.DIST_L2,5)
         near=bool(near or party_distance[ay,ax]<=self.party_radius)
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
+        self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
+            near_party=near,temporal_fresh=fresh,
+            frame_gap_seconds=round(now-self.previous_time,3) if self.previous_time is not None else None,
+            party_visible=len(party))
         # A new large filled warning after a clean frame is already a temporal onset;
         # do not spend another capture interval waiting for it to turn solid.
         onset=near and fresh and self.previous_had_warning is False

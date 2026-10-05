@@ -75,6 +75,48 @@ class VisionTests(unittest.TestCase):
 
 
 class StateTests(unittest.TestCase):
+    def test_encounter_reacquires_same_boss_after_list_jumps_to_top(self):
+        from unittest.mock import Mock
+        device=Device([fixture('top'),fixture('last-alive')])
+        runner=Runner(device,config(),FastControl())
+        runner.seek=Mock(return_value=('go',Hit(1,2,1,40,16)))
+        hit=runner.start_encounter(7)
+        self.assertIsNotNone(hit)
+        self.assertEqual([call.args for call in runner.seek.call_args_list],[(7,),(7,)])
+        self.assertEqual(len(device.taps),1)
+        # Fresh marker coordinates, never the stale (1,2) seek result.
+        self.assertGreater(device.taps[0][0],250)
+        self.assertGreater(device.taps[0][1],900)
+        self.assertFalse(runner.control.paused.is_set())
+
+    def test_encounter_recheck_skips_new_skull_without_clicking(self):
+        from unittest.mock import Mock
+        device=Device([fixture('last-dead')])
+        runner=Runner(device,config(),FastControl())
+        runner.seek=Mock(return_value=('go',Hit(320,970,1,40,16)))
+        self.assertIsNone(runner.start_encounter(7))
+        self.assertEqual(device.taps,[])
+
+    def test_encounter_rechecks_are_bounded_and_never_click_other_boss(self):
+        from unittest.mock import Mock
+        device=Device([fixture('fresh')])
+        runner=Runner(device,config(),FastControl())
+        runner.seek=Mock(return_value=('go',Hit(320,970,1,40,16)))
+        with self.assertRaisesRegex(RunError,'4 automatic checks'):runner.start_encounter(7)
+        self.assertEqual(runner.seek.call_count,4)
+        self.assertEqual(device.taps,[])
+
+    def test_encounter_stop_interrupts_automatic_recheck(self):
+        from unittest.mock import Mock
+        device=Device([fixture('top')]);control=FastControl()
+        runner=Runner(device,config(),control)
+        runner.seek=Mock(return_value=('go',Hit(320,970,1,40,16)))
+        def wait(seconds): control.stop.set();control.check()
+        control.wait=wait
+        with self.assertRaises(Stopped):runner.start_encounter(7)
+        self.assertEqual(runner.seek.call_count,1)
+        self.assertEqual(device.taps,[])
+
     def test_partial_bottom_row_is_scrolled_fully_into_view(self):
         full=fixture('last-alive'); edge=full.copy()
         edge.paste(Image.new('RGB',(365,210)),(0,790))

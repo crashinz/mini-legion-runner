@@ -19,6 +19,10 @@ class RunError(RuntimeError):
     pass
 
 
+class EncounterChanged(RunError):
+    pass
+
+
 class Control:
     def __init__(self):
         self.stop = threading.Event()
@@ -67,6 +71,10 @@ class Runner:
         self.last_stale_warning_log=0.
         self.live_capture=None
         self.last_video_frame=0.
+        self.diagnostics=None
+        self.warning_counts={}
+        self.warning_taps=0
+        self.last_diagnostic_log=0.
 
     def log(self, text):
         self.emit("log", text)
@@ -134,11 +142,12 @@ class Runner:
         a, b = np.array(first.crop(box), dtype=float), np.array(second.crop(box), dtype=float)
         return abs(a-b).mean() < 2.5
 
-    def visible(self, image):
+    def visible(self, image, only=None):
         result = {}
         left,top,right,bottom=self.cfg['panel']
         portrait_box=(left,top,left+(right-left)*.25,bottom)
         for index, portrait in enumerate(self.portraits):
+            if only is not None and index != only: continue
             hits = matches(image, portrait, portrait_box, self.cfg['portrait_threshold'], scales=(1,))
             if len(hits) > 1:
                 raise RunError(f"Boss {index+1}'s portrait matches multiple rows. Teach a more distinctive crop.")
@@ -337,6 +346,11 @@ class Runner:
 
     def wait_for_boss(self, index, hit):
         if self.avoidance_mode in ('Preview','Dodge'):
+            from .diagnostics import FightDiagnostics
+            self.diagnostics=FightDiagnostics(data_dir()/'avoidance-debug',index+1)
+            self.warning_counts={}
+            self.warning_taps=0
+            self.last_diagnostic_log=0.
             self.in_combat=True
             self.avoidance.reset()
             self.dodging=DodgeController(self.cfg['panel'])
@@ -350,6 +364,11 @@ class Runner:
                 if self.live_capture:
                     self.live_capture.close()
                     self.live_capture=None
+                self.diagnostics.close()
+                if self.diagnostics.error:
+                    self.log(f'Local avoidance snapshots unavailable: {self.diagnostics.error}')
+                self.diagnostics=None
+                self.log(f'Boss {index+1} avoidance summary: {self.warning_counts}; ground taps sent={self.warning_taps}.')
         low, high = self.cfg["waits"][index]
         seconds = random.uniform(low, high)
         timed = self.cfg["mode"] == "Per-boss timers"
@@ -385,12 +404,19 @@ class Runner:
         self.ensure_dungeon_screen(image)
         now=time.monotonic()
         plan=self.avoidance.update(image,now)
-        self.emit('image',draw_plan(image,plan,self.avoidance_mode))
+        processing=time.monotonic()-now
+        self.warning_counts[plan.state]=self.warning_counts.get(plan.state,0)+1
         if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:
             self.log(f'Avoidance {self.avoidance_mode.lower()}: '+
                      (f'{"walkable-map" if plan.mapped_ground is not None else "visual ground"} candidate {plan.destination}.' if plan.destination else plan.reason))
             self.last_avoidance_log=now
-        if self.avoidance_mode!='Dodge': return
+        if now-self.last_diagnostic_log>=10 or (plan.state=='checking' and self.warning_counts[plan.state]==1):
+            self.log(f'Avoidance check: {plan.state}; {self.avoidance.diagnostic}; processing={processing:.2f}s; frame age={time.monotonic()-self.capture_started:.2f}s.')
+            self.last_diagnostic_log=now
+        if self.avoidance_mode!='Dodge':
+            self.record_warning(image,plan,processing,0)
+            self.emit('image',draw_plan(image,plan,self.avoidance_mode))
+            return
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started)
         if plan.destination and not points and time.monotonic()-self.capture_started>.9:
             if now-self.last_stale_warning_log>2:
@@ -400,6 +426,7 @@ class Runner:
             self.log(f'Dodge: ground {plan.destination}; {len(plan.party)}/5 party positions visible; '+
                      ('projected clearance reached' if plan.whole_party_clear else 'moving farther out')+
                      f'; frame age {time.monotonic()-self.capture_started:.2f}s.')
+        sent=0
         for x,y in points:
             # No menus, boss selection, or auto controls are touched by this path.
             # Check stop/pause again between taps and discard a plan after any pause.
@@ -408,8 +435,21 @@ class Runner:
                 self.avoidance.reset()
                 return
             self.control.check()
-            if time.monotonic()-self.capture_started>1.3: return
+            if time.monotonic()-self.capture_started>1.3: break
             self.tap(x,y)
+            sent+=1
+            self.warning_taps+=1
+        self.record_warning(image,plan,processing,sent)
+        self.emit('image',draw_plan(image,plan,self.avoidance_mode))
+
+    def record_warning(self,image,plan,processing,sent):
+        if self.diagnostics:
+            self.diagnostics.offer(image,dict(state=plan.state,reason=plan.reason,
+                destination=plan.destination,party=plan.party,anchor=plan.anchor,
+                whole_party_clear=plan.whole_party_clear,taps_sent=sent,
+                processing_seconds=round(processing,3),
+                frame_age_seconds=round(time.monotonic()-self.capture_started,3),
+                detection=self.avoidance.diagnostic))
 
     def wait_with_avoidance(self,index):
         timed=self.cfg['mode']=='Per-boss timers'
@@ -432,7 +472,7 @@ class Runner:
                 self.avoidance.reset()
                 self.control.wait(.25)
                 continue
-            visible=self.visible(image)
+            visible=self.visible(image,only=index)
             defeated=index in visible and self.row_status(image,index,visible[index])[0]=='skull'
             consecutive=consecutive+1 if defeated else 0
             if consecutive>=2 and self.control.active_time()-started>=minimum:
@@ -530,6 +570,31 @@ class Runner:
             self.control.wait(.35)
         raise RunError(f"Could not recognize '{step['name']}' or its allowed next screen.")
 
+    def start_encounter(self,index):
+        # A released drag can rebound to the top between seek and the final tap.
+        # Reacquire this same learned boss; never advance the index on a retry.
+        for attempt in range(4):
+            self.control.check()
+            kind,hit=self.seek_ordered(index) if self.skull_order else self.seek(index)
+            if kind=='skull': return None
+            def validate(image):
+                self.ensure_dungeon_screen(image)
+                visible=self.visible(image)
+                if index in visible:
+                    kind,current=self.row_status(image,index,visible[index])
+                    if kind=='go': return current.x,current.y
+                    if kind=='skull': return None
+                raise EncounterChanged(f'Boss {index+1} moved before the encounter click.')
+            try:
+                if not self.tap(hit.x,hit.y,validate): return None
+                self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")
+                return hit
+            except EncounterChanged:
+                if attempt==3:
+                    raise RunError(f'Boss {index+1} still changes before clicking after 4 automatic checks.')
+                self.log(f'Boss {index+1}: row changed before clicking; automatically finding and verifying it again ({attempt+1}/3).')
+                self.control.wait(.35)
+
     def run(self):
         completed = 0
         while self.cfg["runs"] == 0 or completed < self.cfg["runs"]:
@@ -537,21 +602,8 @@ class Runner:
             if self.skull_order:
                 self.recover(self.begin_ordered_list)
             for index in range(self.cfg["bosses"]):
-                kind, hit = self.recover(lambda: self.seek_ordered(index) if self.skull_order else self.seek(index))
-                if kind == 'skull':
-                    self.log(f"Boss {index+1}: portrait and existing skull confirmed; already defeated.")
-                    continue
-                self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")
-                def validate(image):
-                    self.ensure_dungeon_screen(image)
-                    visible=self.visible(image)
-                    if index in visible:
-                        kind,current=self.row_status(image,index,visible[index])
-                        if kind=='go': return current.x,current.y
-                        if kind=='skull': return None
-                    raise RunError(f'Boss {index+1} changed before starting the encounter. Rechecking required.')
-                tapped=self.recover(lambda: self.tap(hit.x, hit.y, validate))
-                if tapped is False:
+                hit=self.recover(lambda:self.start_encounter(index))
+                if hit is None:
                     self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                     continue
                 self.control.wait(2)

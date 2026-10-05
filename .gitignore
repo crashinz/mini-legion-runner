@@ -18,3 +18,4 @@ settings.json
 .env.*
 *.mp4
 *.apk
+avoidance-debug/

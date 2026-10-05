@@ -20,6 +20,10 @@ Snakebog warning detection compares the current ground with its registered norma
 
 Settings and logs are saved locally in `%APPDATA%\MiniLegionRunner`. The app does not upload gameplay screenshots or account data. This repository includes small game UI recognition samples and cropped regression fixtures; raw recordings, full screenshots, emulator packages, personal settings, and local analysis files are excluded.
 
+If the boss list shifts just before an encounter click, the runner automatically finds and verifies the same boss again, up to three retries. Persistent uncertainty still pauses without clicking another boss.
+
+While avoidance is enabled, `runner.log` includes periodic detection/timing checks and a per-boss summary of actual ground taps. `avoidance-debug/boss-N` holds up to 120 local snapshots and matching JSON records per boss slot, sampled at most twice per second and overwritten in rotation. They include timestamps, detection state, map alignment, frame gaps, and taps sent. Snapshot compression runs off the movement thread. These files remain on your computer; they are not uploaded. Missed live warnings on Sareal and Liora remain under investigation.
+
 ## Develop and build
 
 Python 3.12 is used for development. From PowerShell, run `./build.ps1` to create a virtual environment if needed, install dependencies, run the regression suite, and build the Windows folder in `dist/Mini Legion Runner`.
