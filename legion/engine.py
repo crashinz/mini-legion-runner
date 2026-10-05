@@ -7,6 +7,7 @@ from PIL import Image
 
 from .config import data_dir, template_path, resolve_template
 from .vision import normalized, matches, first_target, pixel_box
+from .avoidance import AvoidanceObserver, DodgeController, draw_plan
 
 
 class Stopped(Exception):
@@ -55,13 +56,31 @@ class Runner:
         self.last_image = None
         self.portraits = [Image.open(resolve_template(row['template'])).convert('RGB') for row in config.get('roster', [])]
         self.skull_order = config.get('selection_mode') == 'skull_order'
+        self.in_combat=False
+        self.capture_started=0.
+        self.avoidance_mode=config.get('avoidance_mode','Off')
+        self.avoidance=AvoidanceObserver(config['panel'],config.get('avoidance_anchor',[.5,.53]),
+                                        config.get('avoidance_party_radius',140))
+        self.dodging=DodgeController(config['panel'])
+        self.last_avoidance_log=0.
+        self.live_capture=None
+        self.last_video_frame=0.
 
     def log(self, text):
         self.emit("log", text)
 
     def screen(self):
         self.control.check()
-        image = self.adb.screenshot()
+        self.capture_started=time.monotonic()
+        capture=self.adb.screenshot
+        if self.in_combat and self.avoidance_mode!='Off':
+            capture=getattr(self.adb,'screenshot_raw',capture)
+        video=self.live_capture.latest(after=self.last_video_frame) if self.in_combat and self.live_capture else None
+        if video:
+            image,self.capture_started=video
+            self.last_video_frame=self.capture_started
+        else:
+            image = capture()
         if self.native_size and image.size != self.native_size:
             raise RunError("LDPlayer resolution changed. Recalibrate before continuing.")
         self.native_size = image.size
@@ -304,6 +323,20 @@ class Runner:
         raise RunError(f"Could not verify boss {index+1} after four search passes. Check its taught portrait or list position.")
 
     def wait_for_boss(self, index, hit):
+        if self.avoidance_mode in ('Preview','Dodge'):
+            self.in_combat=True
+            self.avoidance.reset()
+            self.dodging=DodgeController(self.cfg['panel'])
+            try:
+                if hasattr(self.adb,'start_capture'):
+                    self.live_capture=self.adb.start_capture(self.native_size)
+                    self.last_video_frame=0.
+                return self.wait_with_avoidance(index)
+            finally:
+                self.in_combat=False
+                if self.live_capture:
+                    self.live_capture.close()
+                    self.live_capture=None
         low, high = self.cfg["waits"][index]
         seconds = random.uniform(low, high)
         timed = self.cfg["mode"] == "Per-boss timers"
@@ -334,6 +367,65 @@ class Runner:
             self.control.wait(1.2)
             elapsed += max(1.2,self.control.active_time()-started)
         raise RunError(f"Boss {index+1}: no confirmed skull. Stopped before selecting another boss. Adjust the wait or check the game.")
+
+    def observe_warning(self,image):
+        self.ensure_dungeon_screen(image)
+        now=time.monotonic()
+        plan=self.avoidance.update(image,now)
+        self.emit('image',draw_plan(image,plan,self.avoidance_mode))
+        if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:
+            self.log(f'Avoidance {self.avoidance_mode.lower()}: '+
+                     (f'ground candidate {plan.destination}.' if plan.destination else plan.reason))
+            self.last_avoidance_log=now
+        if self.avoidance_mode!='Dodge': return
+        points=self.dodging.points(image,plan,time.monotonic(),self.capture_started)
+        if points:
+            self.log(f'Dodge: ground {plan.destination}; {len(plan.party)}/5 party positions visible; '+
+                     ('projected clearance reached' if plan.whole_party_clear else 'moving farther out')+
+                     f'; frame age {time.monotonic()-self.capture_started:.2f}s.')
+        for x,y in points:
+            # No menus, boss selection, or auto controls are touched by this path.
+            # Check stop/pause again between taps and discard a plan after any pause.
+            if self.control.paused.is_set():
+                self.control.check()
+                self.avoidance.reset()
+                return
+            self.control.check()
+            if time.monotonic()-self.capture_started>1.3: return
+            self.tap(x,y)
+
+    def wait_with_avoidance(self,index):
+        timed=self.cfg['mode']=='Per-boss timers'
+        low,high=self.cfg['waits'][index]
+        minimum=random.uniform(low,high) if timed else 0
+        budget=minimum+8 if timed else self.cfg['max_wait']
+        self.log(f'Boss {index+1}: {self.avoidance_mode.lower()} avoidance while checking its skull.'+
+                 (f' Random wait {minimum:.1f}s.' if timed else ''))
+        started=self.control.active_time()
+        consecutive=missing=0
+        while self.control.active_time()-started<budget:
+            image=self.screen()
+            self.ensure_dungeon_screen(image)
+            visible=self.visible(image)
+            defeated=index in visible and self.row_status(image,index,visible[index])[0]=='skull'
+            consecutive=consecutive+1 if defeated else 0
+            if consecutive>=2 and self.control.active_time()-started>=minimum:
+                self.log(f'Boss {index+1}: defeated (skull confirmed).')
+                return
+            missing=missing+1 if index not in visible else 0
+            if missing>=3:
+                self.avoidance.reset()
+                self.in_combat=False
+                try:
+                    self.seek(index)
+                finally:
+                    self.in_combat=True
+                self.avoidance.reset()
+                missing=0
+            elif not defeated:
+                self.observe_warning(image)
+            self.control.wait(.08)
+        raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
     def restart(self):
         for index, step in enumerate(self.cfg["restart"]):

@@ -1,0 +1,228 @@
+"""Visual warning detection and conservative ground-target planning.
+
+This module never sends input. The runner controls when a fresh plan may be used.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+
+@dataclass
+class DodgePlan:
+    state: str
+    danger: np.ndarray
+    anchor: tuple[int, int]
+    destination: tuple[int, int] | None = None
+    reason: str = ''
+    party: tuple[tuple[int,int], ...] = ()
+    whole_party_clear: bool = False
+
+
+def world_mask(size, panel):
+    width,height=size
+    mask=np.zeros((height,width),np.uint8)
+    # Exclude HUD, chat, skills, minimap, reward chest, DG Goal, and Auto buttons.
+    mask[round(height*.27):round(height*.76),round(width*.16):round(width*.79)]=255
+    left,top,right,bottom=[round(v*(width if i%2==0 else height)) for i,v in enumerate(panel)]
+    mask[max(0,top-46):min(height,bottom+12),:min(width,right+10)]=0
+    mask[:round(height*.43),round(width*.68):]=0
+    mask[round(height*.56):,round(width*.77):]=0
+    return mask
+
+
+def warning_pixels(image):
+    rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
+    red,green,blue=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
+    # Pink-red translucent fill, excluding orange torches/brown rock and white flashes.
+    return ((red-green>18)&(blue-green>4)&(red-blue>10)&(red>100)&(red<240)).astype(np.uint8)*255
+
+
+def warning_regions(image, allowed):
+    pixels=cv2.bitwise_and(warning_pixels(image),allowed)
+    # Thin permanent target rings and isolated damage text do not survive this step.
+    clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
+    clean=cv2.morphologyEx(clean,cv2.MORPH_CLOSE,np.ones((11,11),np.uint8))
+    count,labels,stats,centers=cv2.connectedComponentsWithStats(clean)
+    result=np.zeros_like(clean)
+    for label in range(1,count):
+        x,y,w,h,area=stats[label]
+        if w<65 or h<30 or area<2500 or area/(w*h)<.46:
+            continue
+        points=np.column_stack(np.where(labels==label)[::-1]).astype(np.int32)
+        hull=cv2.convexHull(points)
+        cv2.fillConvexPoly(result,hull,255)
+    return result
+
+
+def plausible_ground(image, allowed):
+    """Visible neutral stone or light earth; appearance alone is not collision data."""
+    rgb=np.asarray(image.convert('RGB'))
+    hsv=cv2.cvtColor(rgb,cv2.COLOR_RGB2HSV)
+    h,s,v=hsv[:,:,0],hsv[:,:,1],hsv[:,:,2]
+    neutral=(s<65)&(v>115)
+    earth=(h>=11)&(h<=35)&(s<180)&(v>160)
+    ground=((neutral|earth)&(allowed>0)).astype(np.uint8)*255
+    # Require an open patch instead of one bright pixel on a wall or character.
+    density=cv2.boxFilter(ground.astype(np.float32)/255,-1,(25,25))
+    return (density>.82).astype(np.uint8)*255
+
+
+def party_positions(image,allowed,anchor):
+    """Estimate friendly feet below green health bars; never assume all are visible."""
+    rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
+    r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
+    green=((g>155)&(g-r>45)&(g-b>35)&(allowed>0)).astype(np.uint8)*255
+    bars=cv2.morphologyEx(green,cv2.MORPH_OPEN,np.ones((2,25),np.uint8))
+    count,labels,stats,centers=cv2.connectedComponentsWithStats(bars)
+    points=[]
+    for x,y,w,h,area in stats[1:]:
+        if 32<=w<=135 and 2<=h<=12:
+            p=(int(x+w/2),int(y+65))
+            if math.dist(p,anchor)<330 and all(math.dist(p,q)>25 for q in points): points.append(p)
+    return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
+
+
+def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140):
+    ground=plausible_ground(image,allowed)
+    clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+    safe=(ground>0)&(clearance>=32)
+    ax,ay=anchor
+    best=None; progress=None
+    observed=tuple(party)+(anchor,)
+    def formation_clearance(x,y):
+        values=[]
+        for px,py in observed:
+            tx=px+x-ax;ty=py+y-ay
+            if not (0<=tx<image.width and 0<=ty<image.height): return -float('inf')
+            values.append(float(clearance[ty,tx])-35)
+        # Occluded health bars must not shrink the clearance to the healer alone.
+        values.append(float(clearance[y,x])-party_radius)
+        return min(values)
+    current=formation_clearance(ax,ay)
+    for distance in range(160,401,16):
+        for angle in np.linspace(0,2*math.pi,48,endpoint=False):
+            x=round(ax+distance*math.cos(angle)); y=round(ay+distance*math.sin(angle))
+            if not (15<=x<image.width-15 and 15<=y<image.height-15) or not safe[y,x]:
+                continue
+            # Skip the unit-occluded area around the anchor, then require a visible route.
+            route=[]
+            for fraction in np.linspace(min(.85,85/distance),1,14):
+                px=round(ax+(x-ax)*fraction); py=round(ay+(y-ay)*fraction)
+                route.append(bool(ground[py,px] or danger[py,px]))
+            if sum(route)/len(route)<.80:
+                continue
+            group_clearance=formation_clearance(x,y)
+            score=distance-min(group_clearance,100)*.12
+            if group_clearance>=0 and (best is None or score<best[0]): best=(score,(x,y))
+            gain=group_clearance-current
+            if gain>=40 and (progress is None or gain>progress[0]): progress=(gain,(x,y))
+    if best: return best[1],True
+    # A narrow visible corridor can require more than one move. Never declare safety here.
+    return (progress[1],False) if progress else (None,False)
+
+
+class AvoidanceObserver:
+    def __init__(self, panel, anchor=(.5,.53),party_radius=140):
+        self.panel=panel
+        self.anchor_fraction=anchor
+        self.party_radius=party_radius
+        self.reset()
+
+    def reset(self):
+        self.previous=None
+        self.previous_time=None
+        self.confirmed_at=None
+        self.last_danger=None
+        self.clear_since=None
+        self.previous_had_warning=None
+
+    def update(self,image,now):
+        allowed=world_mask(image.size,self.panel)
+        anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
+        raw=warning_regions(image,allowed)
+        # Occlusion can expose different pieces of the same warning on adjacent frames.
+        distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
+        expanded=(distance<=90).astype(np.uint8)*255
+        ax,ay=anchor
+        party=party_positions(image,allowed,anchor)
+        near=any(bool(expanded[max(0,y-35):min(image.height,y+36),max(0,x-35):min(image.width,x+36)].any())
+                 for x,y in party+(anchor,))
+        party_distance=cv2.distanceTransform((expanded==0).astype(np.uint8),cv2.DIST_L2,5)
+        near=bool(near or party_distance[ay,ax]<=self.party_radius)
+        fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
+        # A new large filled warning after a clean frame is already a temporal onset;
+        # do not spend another capture interval waiting for it to turn solid.
+        onset=near and fresh and self.previous_had_warning is False
+        persistent=near and fresh and self.previous is not None and bool(cv2.bitwise_and(expanded,self.previous).any())
+        self.previous=expanded if near else None
+        self.previous_time=now
+        self.previous_had_warning=near
+        if persistent or onset:
+            self.confirmed_at=now
+            self.last_danger=expanded.copy()
+            self.clear_since=None
+            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius)
+            return DodgePlan('candidate' if target else 'blocked',expanded,anchor,target,
+                             ('Projected party clearance; verifying after movement.' if whole_party_clear
+                              else 'Moving farther out; followers still need rechecking.') if target
+                             else 'Warning confirmed, but no clear ground route is visible.',party,whole_party_clear)
+        if near:
+            return DodgePlan('checking',expanded,anchor,reason='Checking the warning on another frame.')
+        # Keep a short hold through a warning's flashing/off phase; never plan from stale pixels.
+        if self.confirmed_at is not None and now-self.confirmed_at<1.0:
+            return DodgePlan('holding',self.last_danger,anchor,reason='Warning flicker; awaiting a fresh view.')
+        return DodgePlan('clear',np.zeros_like(raw),anchor,reason='No confirmed large warning near the character anchor.')
+
+
+def draw_plan(image,plan,mode='Preview'):
+    result=image.convert('RGB').copy()
+    tint=Image.new('RGB',image.size,(255,80,90))
+    mask=Image.fromarray((plan.danger>0).astype(np.uint8)*65)
+    result.paste(tint,(0,0),mask)
+    draw=ImageDraw.Draw(result)
+    for px,py in plan.party:
+        draw.ellipse((px-18,py-18,px+18,py+18),outline='#71d9ff',width=2)
+    x,y=plan.anchor
+    draw.ellipse((x-10,y-10,x+10,y+10),outline='cyan',width=3)
+    if plan.destination:
+        dx,dy=plan.destination
+        draw.line((x,y,dx,dy),fill='#70ff9d',width=3)
+        draw.ellipse((dx-15,dy-15,dx+15,dy+15),outline='#70ff9d',width=4)
+    draw.rectangle((12,260,595,300),fill='#121923')
+    suffix=' - NO MOVEMENT' if mode=='Preview' else ''
+    draw.text((22,270),f'AVOIDANCE {mode.upper()}: {plan.state.upper()}{suffix}',fill='white')
+    return result
+
+
+class DodgeController:
+    """Limit retries, reject stale plans, and never send input to excluded UI."""
+    def __init__(self,panel):
+        self.panel=panel
+        self.last_move=-float('inf')
+        self.attempts=0
+        self.clear_frames=0
+
+    def points(self,image,plan,now,captured_at):
+        if plan.state=='clear':
+            self.clear_frames+=1
+            if self.clear_frames>=3: self.attempts=0
+            return []
+        self.clear_frames=0
+        if plan.state!='candidate' or not plan.destination or now-captured_at>.9:
+            return []
+        if now-self.last_move<.85 or self.attempts>=6:
+            return []
+        x,y=plan.destination
+        allowed=world_mask(image.size,self.panel)
+        if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x] or plan.danger[y,x]:
+            return []
+        # Recheck terrain locally even if the caller hands us a modified plan.
+        if not plausible_ground(image,allowed)[y,x]: return []
+        self.last_move=now; self.attempts+=1
+        # The first ground click can be ignored during Auto; the second requests movement.
+        return [(x,y),(x,y)]

@@ -1,7 +1,7 @@
 {
   "date": "2026-10-04",
-  "version": "0.1.5",
-  "regression_tests": 44,
+  "version": "0.2.0",
+  "regression_tests": 65,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
   "korsen_algar_misses": 0,
@@ -18,9 +18,9 @@
     "Installed EXE SHA256 matched built EXE"
   ],
   "not_yet_verified": [
-    "Full live fight-and-restart cycle",
-    "Other dungeon portrait profiles",
-    "AoE dodging (deferred)"
+    "Live avoidance reaction and full-party clearance",
+    "Automatic combat continuation after avoidance movement",
+    "Generic selection on every other dungeon"
   ],
   "ui_update_0.1.1": {
     "checks": [
@@ -115,5 +115,22 @@
       "Installed executable hash matched build",
       "Desktop shortcut updated for next launch"
     ]
+  },
+  "avoidance_0.2.0": {
+    "status": "Ready for supervised Snakebog (Hero) trial; not live-verified",
+    "checks": [
+      "65 regression tests pass, including Off/Preview no movement, shape detection, whole-party projection, stale-frame rejection, stop between taps, capture cleanup and video fallback",
+      "Avoid damage checkbox fits immediately right of Dungeons at 560x800; preference roundtrip passed",
+      "Both supplied videos replayed without game inputs; several warnings yielded partial-progress destinations, requiring fresh views after movement",
+      "Native 900x1600 H264 capture delivered initial frame within 0.5 seconds and about 13 converted frames per second; capture thread closed cleanly",
+      "Packaged and installed codec/import tests and UI smoke checks passed with isolated settings",
+      "Installed executable SHA256 matches build; desktop shortcut updated to 0.2.0; running 0.1.4 process preserved"
+    ],
+    "limitations": [
+      "Terrain and party positions are visual estimates; no game collision map",
+      "Some warnings have no plausible destination and receive no movement click",
+      "Neither live party movement nor damage avoided has been measured yet"
+    ],
+    "installed_exe_sha256": "209474EB81B864079E7E07442816A36A350010DFEC4FB2F23E6190A319DC4383"
   }
 }

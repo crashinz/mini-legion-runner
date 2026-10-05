@@ -12,6 +12,8 @@ Enable local ADB debugging in LDPlayer. Open the dungeon with DG Goal expanded, 
 
 The runner follows the boss list in order, confirms defeated bosses by their skulls, recovers from missed scrolling, and uses the shared reward/restart menus. The reward chest's red **!** is recognized directly. Optional calibration controls are grouped under **Setup**. Use **Open guide** in the app for details.
 
+**Avoid damage**, beside the dungeon count, enables experimental ground movement away from large red warning areas. It defaults off, so overleveled runs can ignore damage without extra avoidance checks. The enabled mode uses a live LDPlayer video feed, checks visible party positions with extra space for followers, and repeats ground clicks as needed. It excludes the Auto buttons. **Setup → Avoidance → Preview** shows detection without moving. Full-party damage avoidance still needs supervised live validation; terrain and party positions are visual estimates.
+
 Settings and logs are saved locally in `%APPDATA%\MiniLegionRunner`. The app does not upload gameplay screenshots or account data. This repository includes small game UI recognition samples and cropped regression fixtures; raw recordings, full screenshots, emulator packages, personal settings, and local analysis files are excluded.
 
 ## Develop and build

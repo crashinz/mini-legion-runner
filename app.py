@@ -108,14 +108,18 @@ class App(tk.Tk):
         ttk.Label(line, text='Bosses').pack(side='left')
         self.boss_var = tk.IntVar(value=self.cfg['bosses'])
         ttk.Spinbox(line, textvariable=self.boss_var, from_=1, to=40, width=4).pack(side='left', padx=6)
-        ttk.Button(line, text='Edit waits', command=self.edit_waits).pack(side='left')
         ttk.Label(line, text='Dungeons').pack(side='left', padx=(10, 4))
         self.runs_var = tk.IntVar(value=self.cfg['runs'])
         ttk.Spinbox(line, textvariable=self.runs_var, from_=0, to=9999, width=5).pack(side='left')
+        self.avoid_var=tk.BooleanVar(value=self.cfg.get('avoidance_mode')=='Dodge')
+        self.avoid_check=ttk.Checkbutton(line,text='Avoid damage',variable=self.avoid_var,command=self.toggle_avoidance)
+        self.avoid_check.pack(side='left',padx=(12,0))
         ttk.Label(run, text='0 dungeons = repeat until you stop', foreground='#9eafc6').pack(anchor='w', pady=(3, 7))
         self.wait_mode = tk.StringVar(value=self.cfg['mode'])
-        ttk.Combobox(run, textvariable=self.wait_mode, state='readonly', width=29,
-                     values=['Visual skull detection', 'Per-boss timers']).pack(anchor='w')
+        timing=ttk.Frame(run);timing.pack(fill='x')
+        ttk.Combobox(timing, textvariable=self.wait_mode, state='readonly', width=26,
+                     values=['Visual skull detection', 'Per-boss timers']).pack(side='left')
+        ttk.Button(timing,text='Edit waits',command=self.edit_waits).pack(side='left',padx=8)
         ttk.Label(run, text='Timers use a fresh random min–max wait per boss.\nBoth modes verify the skull before advancing.', wraplength=430).pack(anchor='w', pady=6)
         line = ttk.Frame(run); line.pack(fill='x')
         ttk.Label(line, text='Visual timeout (seconds)').pack(side='left')
@@ -130,7 +134,7 @@ class App(tk.Tk):
         ttk.Button(buttons, text='■ Stop · F9', command=self.stop).pack(side='left')
         self.status = tk.StringVar(value='Ready to connect. Nothing will run until you press Start.')
         ttk.Label(left, textvariable=self.status, foreground='#8cc7ff', wraplength=450).pack(anchor='w')
-        self.log_box = tk.Text(left, height=7, width=55, bg='#0d131d', fg='#becde0', font=('Consolas', 9), state='disabled', wrap='word')
+        self.log_box = tk.Text(left, height=6, width=55, bg='#0d131d', fg='#becde0', font=('Consolas', 9), state='disabled', wrap='word')
         self.log_box.pack(fill='both', expand=True, pady=(8, 0))
         self.instruction = tk.StringVar(value='Screenshot preview for calibration and recognition checks.\nIt is not a second game window. Dragging selects a region.')
         ttk.Label(right, textvariable=self.instruction, wraplength=480, foreground='#c2d4e9').pack(fill='x', pady=(0, 8))
@@ -256,7 +260,7 @@ class App(tk.Tk):
         self.render()
 
     def end_selection(self, event):
-        if self.mode == 'restart' and self.picture is not None and not self.busy and not self.running:
+        if self.mode in ('restart','anchor') and self.picture is not None and not self.busy and not self.running:
             x, y = self.image_xy(event)
             self.selection = (max(0,x-60), max(0,y-22), min(self.picture.width,x+60), min(self.picture.height,y+22))
             self.tap_point = (x, y)
@@ -295,10 +299,52 @@ class App(tk.Tk):
                              ('Go icon',lambda:self.select_mode('go')),
                              ('Skull icon',lambda:self.select_mode('skull')),
                              ('Teach restart',self.teach_restart),
-                             ('Check setup',self.check_setup)]:
+                             ('Check setup',self.check_setup),
+                             ('Avoidance',self.avoidance_settings)]:
             ttk.Button(body,text=label,width=24,command=lambda action=action:choose(action)).pack(fill='x',pady=4)
         ttk.Button(body,text='Close',command=close).pack(fill='x',pady=(12,0))
         window.protocol('WM_DELETE_WINDOW',close)
+
+    def avoidance_settings(self):
+        if self.running or self.busy: return
+        window=tk.Toplevel(self); window.title('Avoidance'); window.resizable(False,False)
+        window.transient(self)
+        body=ttk.Frame(window,padding=16); body.pack(fill='both',expand=True)
+        ttk.Label(body,text='Red warning areas · experimental',font=('Segoe UI',12,'bold')).pack(anchor='w')
+        ttk.Label(body,text='Preview highlights warnings and suggested ground without moving.\nDodge checks visible party members and leaves extra room\nfor all five characters. Auto and ALTS AUTO are never clicked.',wraplength=425).pack(anchor='w',pady=10)
+        mode=tk.StringVar(value=self.cfg.get('avoidance_mode','Off'))
+        ttk.Combobox(body,textvariable=mode,state='readonly',values=['Off','Preview','Dodge'],width=27).pack(anchor='w')
+        clearance=tk.IntVar(value=self.cfg.get('avoidance_party_radius',140))
+        row=ttk.Frame(body); row.pack(fill='x',pady=(10,0))
+        ttk.Label(row,text='Extra room for followers').pack(side='left')
+        ttk.Spinbox(row,textvariable=clearance,from_=100,to=240,width=6).pack(side='left',padx=8)
+        ttk.Label(body,text='Uses the normal camera position for your character. At map edges,\nuse Pick character position to mark the feet in the preview.\nGround and warning edges are estimated from the screen;\nlive damage avoidance has not yet been verified.',wraplength=425).pack(anchor='w',pady=10)
+        def pick():
+            if self.picture is None:
+                return messagebox.showinfo('Avoidance','Capture the game first.',parent=window)
+            self.mode='anchor'; self.selection=None
+            self.show_preview(); self.accept_button.configure(text='Save character position')
+            self.instruction.set('Click your character’s FEET in the preview, then Save character position. This does not tap the game.')
+            window.destroy()
+        ttk.Button(body,text='Pick character position',command=pick).pack(anchor='w')
+        def finish():
+            try:
+                radius=clearance.get()
+                if not 100<=radius<=240: raise ValueError()
+            except (ValueError,tk.TclError):
+                return messagebox.showerror('Avoidance','Use 100–240 for follower clearance.',parent=window)
+            self.cfg.update(avoidance_mode=mode.get(),avoidance_party_radius=radius); save(self.cfg)
+            self.avoid_var.set(mode.get()=='Dodge')
+            if mode.get()!='Off': self.show_preview()
+            self.log(f'Avoidance: {mode.get()}. Applied to the next run.')
+            window.destroy()
+        ttk.Button(body,text='Save',command=finish).pack(anchor='e',pady=(12,0))
+
+    def toggle_avoidance(self):
+        if self.running: return
+        self.cfg['avoidance_mode']='Dodge' if self.avoid_var.get() else 'Off'
+        save(self.cfg)
+        self.log('Avoid damage enabled for the next run.' if self.avoid_var.get() else 'Avoidance off: ignore warning areas.')
 
     def collect(self):
         n, runs = self.boss_var.get(), self.runs_var.get()
@@ -340,6 +386,12 @@ class App(tk.Tk):
 
     def accept(self):
         if self.running or self.busy or not self.mode or not self.selection: return
+        if self.mode=='anchor':
+            x,y=self.tap_point
+            self.cfg['avoidance_anchor']=[x/self.picture.width,y/self.picture.height]
+            save(self.cfg); self.cancel()
+            self.log('Character position saved for avoidance; no game click sent.')
+            return
         box = tuple(round(v) for v in self.selection)
         if box[2]-box[0] < 8 or box[3]-box[1] < 8: return self.error('Select a region at least 8 by 8 pixels.')
         crop = self.picture.crop(box)
@@ -550,6 +602,7 @@ class App(tk.Tk):
         except Exception as exc: return self.error(str(exc))
         self.cancel(); self.control=Control(); self.running=True
         self.start_button.configure(state='disabled'); self.status.set('Running. F8 pauses; F9 stops.')
+        self.avoid_check.configure(state='disabled')
         cfg=copy.deepcopy(self.cfg)
         def work():
             runner=None
@@ -594,6 +647,7 @@ class App(tk.Tk):
                     self.pause_button.configure(text='Resume · F8'); self.status.set(value); self.log(value)
                 elif kind=='finished':
                     self.running=False; self.start_button.configure(state='normal'); self.pause_button.configure(text='Pause · F8')
+                    self.avoid_check.configure(state='normal')
                     self.status.set(value); self.log(value)
         except queue.Empty: pass
         except Exception as exc: self.error(str(exc))
@@ -635,6 +689,8 @@ if __name__=='__main__':
             sys.exit(0)
     if '--self-test' in sys.argv:
         import tempfile
+        import av
+        av.CodecContext.create('h264','r')
         from legion.config import assets
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         print('Mini Legion Runner assets and imports OK')

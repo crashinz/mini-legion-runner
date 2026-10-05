@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import struct
+import threading
+import time
 
 from PIL import Image
 
@@ -64,8 +67,106 @@ class Adb:
         except Exception as exc:
             raise DeviceError("LDPlayer did not return a valid screenshot.") from exc
 
+    def screenshot_raw(self):
+        """Avoid Android PNG compression during time-sensitive warning checks."""
+        return decode_screencap(self.run('exec-out','screencap'))
+
+    def start_capture(self, size):
+        return LiveCapture(self.executable, self.serial, size)
+
     def tap(self, x, y):
         self.run("shell", "input", "tap", round(x), round(y))
 
     def swipe(self, x1, y1, x2, y2, duration=450):
         self.run("shell", "input", "swipe", round(x1), round(y1), round(x2), round(y2), duration)
+
+
+def decode_screencap(raw):
+    if len(raw)<12:
+        raise DeviceError('Incomplete Android screenshot header.')
+    width,height,fmt=struct.unpack_from('<III',raw)
+    if not (1<=width<=8192 and 1<=height<=8192) or fmt not in (1,2,3):
+        raise DeviceError('Unsupported raw Android screenshot format.')
+    channels=3 if fmt==3 else 4
+    header=len(raw)-width*height*channels
+    if header not in (12,16):
+        raise DeviceError('Incomplete raw Android screenshot.')
+    return Image.frombytes('RGB' if channels==3 else 'RGBA',(width,height),raw[header:]).convert('RGB')
+
+
+class LiveCapture:
+    """Decode continuously so the runner reads the newest frame, never a queue.
+
+    Screenrecord has a 180 second limit; renew only our own recording process.
+    Failed/stalled feeds return None so the runner can fall back to screencap.
+    """
+    def __init__(self, executable, serial, size):
+        if not serial:
+            raise DeviceError('Choose a connected Android device first.')
+        self.command=[executable,'-s',serial,'exec-out','screenrecord',
+                      '--output-format=h264','--bit-rate','6000000',
+                      '--time-limit','180','-']
+        self.size=size
+        self.lock=threading.Lock()
+        self.stopped=threading.Event()
+        self.frame=None
+        self.process=None
+        self.error=None
+        self.thread=threading.Thread(target=self._decode,daemon=True,name='LDPlayer video')
+        self.thread.start()
+
+    def latest(self, after=0., max_age=.4):
+        with self.lock:
+            frame=self.frame
+        if frame is None or frame[1]<=after or time.monotonic()-frame[1]>max_age:
+            return None
+        return frame
+
+    def _decode(self):
+        try:
+            import av
+            while not self.stopped.is_set():
+                process=subprocess.Popen(self.command,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                                         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                with self.lock:
+                    self.process=process
+                if self.stopped.is_set():
+                    process.terminate()
+                codec=av.CodecContext.create('h264','r')
+                codec.thread_count=1
+                last_conversion=0.
+                try:
+                    while not self.stopped.is_set() and (chunk:=process.stdout.read1(65536)):
+                        received=time.monotonic()
+                        newest=None
+                        for packet in codec.parse(chunk):
+                            for frame in codec.decode(packet): newest=frame
+                        if newest is not None and received-last_conversion>=.06:
+                            image=newest.to_image().convert('RGB')
+                            with self.lock:
+                                self.frame=(image,received)
+                            last_conversion=received
+                    if not self.stopped.is_set() and process.wait(timeout=2)!=0:
+                        raise DeviceError('LDPlayer video capture ended unexpectedly.')
+                finally:
+                    if process.poll() is None: process.terminate()
+                    process.wait(timeout=2)
+                    process.stdout.close()
+                # Do not spin if screenrecord exits immediately without a frame.
+                if not last_conversion and not self.stopped.is_set():
+                    raise DeviceError('LDPlayer video capture returned no frames.')
+        except Exception as exc:
+            self.error=str(exc)
+        finally:
+            with self.lock:
+                self.frame=None
+
+    def close(self):
+        self.stopped.set()
+        with self.lock:
+            process=self.process
+            self.frame=None
+        if process is not None and process.poll() is None:
+            try: process.terminate()
+            except OSError: pass
+        self.thread.join(timeout=3)

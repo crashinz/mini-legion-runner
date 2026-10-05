@@ -1,0 +1,210 @@
+import struct
+import time
+import threading
+import unittest
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+from PIL import Image,ImageDraw
+
+from legion.adb import decode_screencap,DeviceError,LiveCapture
+from legion.avoidance import (AvoidanceObserver,DodgeController,DodgePlan,world_mask,
+                              warning_regions,plausible_ground,choose_destination)
+from legion.engine import Runner,Stopped,RunError
+from test_runner import config,Device,FastControl,fixture
+
+
+PANEL=(10/780,790/1387,360/780,1000/1387)
+
+
+def scene(shape=None,ground=(180,180,185)):
+    image=Image.new('RGB',(780,1387),ground)
+    draw=ImageDraw.Draw(image)
+    if shape=='circle': draw.ellipse((300,620,500,820),fill=(200,80,110))
+    elif shape=='triangle': draw.polygon([(270,790),(520,790),(395,575)],fill=(200,80,110))
+    elif shape=='rectangle': draw.rectangle((270,645,530,780),fill=(200,80,110))
+    elif shape=='small-ring': draw.ellipse((365,705,425,765),outline=(200,80,110),width=4)
+    elif shape=='orange': draw.ellipse((280,620,500,840),fill=(225,85,30))
+    elif shape=='ui':
+        draw.rectangle((0,0,779,260),fill=(200,80,110))
+        draw.rectangle((630,820,750,990),fill=(200,80,110))
+        draw.rectangle((10,790,350,995),fill=(200,80,110))
+    return image
+
+
+class WarningTests(unittest.TestCase):
+    def test_circle_triangle_and_rectangle_trigger_on_first_onset(self):
+        for shape in ('circle','triangle','rectangle'):
+            observer=AvoidanceObserver(PANEL)
+            self.assertEqual(observer.update(scene(),0).state,'clear')
+            plan=observer.update(scene(shape),.6)
+            self.assertIn(plan.state,('candidate','blocked'),shape)
+
+    def test_small_target_ring_scenery_and_ui_are_ignored(self):
+        for shape in ('small-ring','orange','ui'):
+            observer=AvoidanceObserver(PANEL)
+            observer.update(scene(),0)
+            self.assertEqual(observer.update(scene(shape),.6).state,'clear',shape)
+
+    def test_faint_warning_detected_before_solid_red(self):
+        image=scene();ImageDraw.Draw(image).ellipse((300,620,500,820),fill=(180,150,158))
+        observer=AvoidanceObserver(PANEL); observer.update(scene(),0)
+        self.assertIn(observer.update(image,.6).state,('candidate','blocked'))
+
+    def test_stale_previous_frame_cannot_confirm_warning(self):
+        observer=AvoidanceObserver(PANEL);observer.update(scene(),0)
+        self.assertEqual(observer.update(scene('circle'),3).state,'checking')
+
+    def test_flash_off_holds_warning_without_reusing_destination(self):
+        observer=AvoidanceObserver(PANEL);observer.update(scene(),0)
+        observer.update(scene('circle'),.2)
+        plan=observer.update(scene(),.4)
+        self.assertEqual(plan.state,'holding');self.assertIsNone(plan.destination)
+
+    def test_far_away_healer_does_not_hide_threatened_ally(self):
+        image=scene('circle');draw=ImageDraw.Draw(image)
+        # Friendly green health bar: feet estimated 65 px below it.
+        draw.rectangle((350,675,425,680),fill=(40,230,60))
+        observer=AvoidanceObserver(PANEL,anchor=(.5,.34),party_radius=100)
+        observer.update(scene(),0)
+        plan=observer.update(image,.4)
+        self.assertIn(plan.state,('candidate','blocked'))
+        self.assertTrue(plan.party)
+
+    def test_all_five_projected_positions_need_clearance(self):
+        image=scene('circle');allowed=world_mask(image.size,PANEL)
+        raw=warning_regions(image,allowed)
+        danger=(cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)<=90).astype(np.uint8)*255
+        anchor=(390,735);party=((390,735),(340,680),(380,650),(450,710),(430,790))
+        point,whole=choose_destination(image,allowed,danger,anchor,party,140)
+        self.assertIsNotNone(point);self.assertTrue(whole)
+        clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+        self.assertGreaterEqual(clearance[point[1],point[0]],140)
+        for x,y in party:
+            self.assertGreaterEqual(clearance[y+point[1]-anchor[1],x+point[0]-anchor[0]],35)
+
+    def test_water_is_not_a_destination(self):
+        observer=AvoidanceObserver(PANEL)
+        observer.update(scene(ground=(15,175,150)),0)
+        plan=observer.update(scene('circle',ground=(15,175,150)),.4)
+        self.assertEqual(plan.state,'blocked');self.assertIsNone(plan.destination)
+
+
+class InputTests(unittest.TestCase):
+    def plan(self):
+        observer=AvoidanceObserver(PANEL);observer.update(scene(),0)
+        image=scene('circle');return image,observer.update(image,.4)
+
+    def test_stale_plan_and_auto_button_never_receive_clicks(self):
+        image,plan=self.plan();controller=DodgeController(PANEL)
+        self.assertEqual(controller.points(image,plan,2,0),[])
+        plan.destination=(675,875)
+        self.assertEqual(controller.points(image,plan,2,1.9),[])
+
+    def test_cooldown_retries_and_episode_limit(self):
+        image,plan=self.plan();controller=DodgeController(PANEL)
+        self.assertEqual(len(controller.points(image,plan,1,.9)),2)
+        self.assertEqual(controller.points(image,plan,1.2,1.1),[])
+        for now in range(2,7):self.assertEqual(len(controller.points(image,plan,now,now-.1)),2)
+        self.assertEqual(controller.points(image,plan,7,6.9),[])
+
+    def test_preview_never_sends_input(self):
+        image,plan=self.plan();cfg=config();cfg['avoidance_mode']='Preview'
+        device=Device([image]);runner=Runner(device,cfg,FastControl())
+        runner.ensure_dungeon_screen=lambda im:None
+        runner.avoidance.update=lambda *args:plan
+        runner.observe_warning(image)
+        self.assertEqual(device.taps,[])
+
+    def test_stop_between_ground_taps_prevents_second_tap(self):
+        image,plan=self.plan();cfg=config();cfg['avoidance_mode']='Dodge'
+        control=FastControl();device=Device([image]);runner=Runner(device,cfg,control)
+        runner.native_size=image.size;runner.capture_started=time.monotonic()
+        runner.ensure_dungeon_screen=lambda im:None
+        runner.avoidance.update=lambda *args:plan
+        def tap(x,y):device.taps.append((x,y));control.stop.set()
+        device.tap=tap
+        with self.assertRaises(Stopped):runner.observe_warning(image)
+        self.assertEqual(len(device.taps),1)
+
+    def test_menu_blocks_avoidance_taps(self):
+        cfg=config();cfg['avoidance_mode']='Dodge';device=Device([scene()])
+        runner=Runner(device,cfg,FastControl())
+        with self.assertRaises(RunError):runner.observe_warning(scene())
+        self.assertEqual(device.taps,[])
+
+    def test_confirmed_defeat_never_dodges(self):
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        device=Device([fixture('last-dead')]);runner=Runner(device,cfg,FastControl())
+        runner.wait_for_boss(7,None)
+        self.assertEqual(device.taps,[]);self.assertFalse(runner.in_combat)
+
+    def test_timed_wait_still_observes_before_timer_expires(self):
+        cfg=config();cfg.update(avoidance_mode='Preview',mode='Per-boss timers')
+        cfg['waits'][7]=[1,1]
+        device=Device([fixture('last-alive'),fixture('last-dead')])
+        control=FastControl();ticks=iter([0,.1,.2,.3,1.1,1.2,1.3,1.4])
+        control.active_time=lambda:next(ticks,2)
+        runner=Runner(device,cfg,control);seen=[]
+        runner.observe_warning=lambda im:seen.append(im)
+        runner.wait_for_boss(7,None)
+        self.assertTrue(seen);self.assertEqual(device.taps,[])
+
+
+class RawCaptureTests(unittest.TestCase):
+    def test_supported_android_headers_and_channels(self):
+        for header in (12,16):
+            for fmt,channels in [(1,4),(2,4),(3,3)]:
+                raw=struct.pack('<III',2,1,fmt)+bytes(header-12)+bytes([10,20,30,255][:channels])*2
+                self.assertEqual(decode_screencap(raw).getpixel((1,0)),(10,20,30))
+
+    def test_bad_or_truncated_capture_is_rejected(self):
+        for raw in (b'',struct.pack('<III',900,1600,1),struct.pack('<III',900,1600,99)):
+            with self.assertRaises(DeviceError):decode_screencap(raw)
+
+
+class VideoCaptureTests(unittest.TestCase):
+    def test_rejects_duplicate_and_stalled_video_frames(self):
+        capture=LiveCapture.__new__(LiveCapture)
+        capture.lock=threading.Lock()
+        capture.frame=(scene(),10.)
+        with patch('legion.adb.time.monotonic',return_value=10.1):
+            self.assertIsNotNone(capture.latest(after=9.))
+            self.assertIsNone(capture.latest(after=10.))
+        with patch('legion.adb.time.monotonic',return_value=11.):
+            self.assertIsNone(capture.latest())
+
+    def test_capture_is_closed_when_boss_wait_is_stopped(self):
+        from unittest.mock import Mock
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        device=Device([scene()]);capture=Mock()
+        device.start_capture=Mock(return_value=capture)
+        runner=Runner(device,cfg,FastControl())
+        runner.wait_with_avoidance=Mock(side_effect=Stopped)
+        with self.assertRaises(Stopped):runner.wait_for_boss(0,None)
+        capture.close.assert_called_once()
+        self.assertIsNone(runner.live_capture)
+        self.assertFalse(runner.in_combat)
+
+    def test_off_mode_never_starts_video_or_observer(self):
+        from unittest.mock import Mock
+        cfg=config();cfg['avoidance_mode']='Off'
+        device=Device([fixture('last-dead')]);device.start_capture=Mock()
+        runner=Runner(device,cfg,FastControl());runner.observe_warning=Mock()
+        runner.wait_for_boss(7,None)
+        device.start_capture.assert_not_called()
+        runner.observe_warning.assert_not_called()
+
+    def test_stalled_video_falls_back_to_current_screenshot(self):
+        from unittest.mock import Mock
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        image=fixture('last-dead');device=Device([image])
+        device.screenshot_raw=Mock(return_value=image)
+        runner=Runner(device,cfg,FastControl());runner.in_combat=True
+        runner.live_capture=Mock();runner.live_capture.latest.return_value=None
+        self.assertEqual(runner.screen().size,image.size)
+        device.screenshot_raw.assert_called_once()
+
+
+if __name__=='__main__':unittest.main()
