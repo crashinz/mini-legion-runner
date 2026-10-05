@@ -27,7 +27,11 @@ class DiagnosticTests(unittest.TestCase):
             recorder.close()
             self.assertFalse(recorder.worker.is_alive())
             self.assertIsNone(recorder.error)
-            self.assertEqual(len(list(Path(root).rglob('*.jpg'))),2)
+            self.assertEqual(len(list(Path(root).rglob('*.png'))),2)
+            from PIL import Image
+            saved=Image.open(next(Path(root).rglob('*.png')))
+            self.assertEqual(saved.size,scene().size)
+            self.assertEqual(saved.tobytes(),scene().tobytes())
             data=[json.loads(p.read_text()) for p in Path(root).rglob('*.json')]
             self.assertEqual(sorted(d['taps_sent'] for d in data),[3,4])
 

@@ -194,5 +194,35 @@
       "Installed executable SHA256 matches build; desktop shortcut targets 0.2.3",
       "Windows ZIP integrity check passed"
     ]
+  },
+  "algar_ground_targets_0.2.4": {
+    "findings": [
+      "Live Algar run sent four ground taps over two warning detections; success was not observed by user",
+      "One proposed target overlapped a character; static walkability alone does not prove a ground click",
+      "Partially obscured filled warning failed rectangular density test"
+    ],
+    "changes": [
+      "Require broad visible ground agreement with registered map at candidate endpoints and recheck before input",
+      "Accept large map-colour warning components clipped by the excluded UI boundary using convex-hull density; ordinary attack effects keep strict density checks",
+      "Preserve diagnostic recognition frames as lossless full-resolution PNGs"
+    ],
+    "checks": [
+      "95 automated tests passed",
+      "Regression masks from the live run cover partial warning acceptance and attack-slash rejection",
+      "Actor-covered cell and narrow ground-coloured hole cannot receive mapped ground clicks",
+      "Diagnostic PNG roundtrip preserves input pixels exactly",
+      "Replay negatives include red attack arcs and the gold shield effect; additional binary-mask regression rejects the shield",
+      "Vexis replay retains mapped candidates; Algar second warning gains one sampled frame and both warning targets move onto visible ground"
+    ],
+    "limits": [
+      "New movement targets and damage avoidance need a supervised live trial",
+      "Early thin flashing rings remain a detection limitation",
+      "Prior downsized JPEG samples can lose map features; new PNG samples avoid that replay mismatch"
+    ],
+    "packaging": [
+      "Packaged and installed import self-tests and UI smoke checks passed with isolated settings",
+      "Installed executable SHA256 matches build; desktop shortcut points to 0.2.4",
+      "Windows ZIP integrity passed"
+    ]
   }
 }

@@ -22,6 +22,7 @@ class DodgePlan:
     party: tuple[tuple[int,int], ...] = ()
     whole_party_clear: bool = False
     mapped_ground: np.ndarray | None = None
+    clickable_ground: np.ndarray | None = None
 
 
 def world_mask(size, panel):
@@ -55,23 +56,29 @@ def warning_regions(image, allowed, background=None, walkable=None):
         changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&
                  (b<bb*1.2+8)&(r>br*.72)&(r>110))
         if walkable is not None: changed&=walkable>0
-        return cv2.bitwise_or(original,filled_regions(changed.astype(np.uint8)*255,allowed))
+        return cv2.bitwise_or(original,filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True))
     return original
 
 
-def filled_regions(pixels,allowed):
+def filled_regions(pixels,allowed,allow_clipped=False):
     pixels=cv2.bitwise_and(pixels,allowed)
     # Thin permanent target rings and isolated damage text do not survive this step.
     clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
     clean=cv2.morphologyEx(clean,cv2.MORPH_CLOSE,np.ones((11,11),np.uint8))
     count,labels,stats,centers=cv2.connectedComponentsWithStats(clean)
     result=np.zeros_like(clean)
+    boundary=(cv2.distanceTransform((allowed>0).astype(np.uint8),cv2.DIST_L2,5)<=3) if allow_clipped else None
     for label in range(1,count):
         x,y,w,h,area=stats[label]
-        if w<65 or h<30 or area<2500 or area/(w*h)<.46:
+        if w<65 or h<30 or area<2500:
             continue
         points=np.column_stack(np.where(labels==label)[::-1]).astype(np.int32)
         hull=cv2.convexHull(points)
+        # Only relax density for map-colour warnings demonstrably clipped by the
+        # excluded UI boundary. Ordinary red attack arcs remain on the strict path.
+        if area/(w*h)<.46:
+            clipped=boundary is not None and np.count_nonzero(boundary[points[:,1],points[:,0]])>=20
+            if not clipped or area<5000 or area/max(1,cv2.contourArea(hull))<.60: continue
         cv2.fillConvexPoly(result,hull,255)
     return result
 
@@ -89,6 +96,19 @@ def plausible_ground(image, allowed):
     return (density>.82).astype(np.uint8)*255
 
 
+def visible_map_ground(image,background,allowed):
+    """A walkable cell beneath a character is not a ground-click target.
+
+    Require a broad patch matching registered scenery, not just its collision cell.
+    This also excludes health bars, names, spell effects and interactable actors.
+    """
+    current=cv2.GaussianBlur(np.asarray(image.convert('RGB'),dtype=np.float32),(5,5),0)
+    normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
+    agreement=(np.max(np.abs(current-normal),axis=2)<38).astype(np.float32)
+    density=cv2.boxFilter(agreement,-1,(41,41))
+    return ((density>.90)&(agreement>0)&(allowed>0)).astype(np.uint8)*255
+
+
 def party_positions(image,allowed,anchor):
     """Estimate friendly feet below green health bars; never assume all are visible."""
     rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
@@ -104,7 +124,7 @@ def party_positions(image,allowed,anchor):
     return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
 
 
-def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None):
+def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None):
     if mapped_ground is None:
         ground=plausible_ground(image,allowed)
     else:
@@ -113,6 +133,7 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
         ground=((edge>=12)&(allowed>0)).astype(np.uint8)*255
     clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
     safe=(ground>0)&(clearance>=32)
+    if clickable_ground is not None: safe&=clickable_ground>0
     ax,ay=anchor
     best=None; progress=None
     observed=tuple(party)+(anchor,)
@@ -204,12 +225,15 @@ class AvoidanceObserver:
             if self.navigator and view is None:
                 return DodgePlan('blocked',expanded,anchor,reason='Warning confirmed; map position could not be verified.',party=party)
             ground=view.walkable if view is not None else None
-            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground)
+            clickable=(visible_map_ground(image,view.background,allowed)
+                       if view is not None and view.background is not None
+                       else plausible_ground(image,allowed))
+            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable)
             return DodgePlan('candidate' if target else 'blocked',expanded,anchor,target,
                              ('Projected party clearance; verifying after movement.' if whole_party_clear
                               else 'Moving farther out; followers still need rechecking.') if target
                              else ('Warning confirmed; no straight walkable escape route found.' if view is not None
-                                   else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground)
+                                   else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground,clickable)
         if near:
             return DodgePlan('checking',expanded,anchor,reason='Checking the warning on another frame.')
         # Keep a short hold through a warning's flashing/off phase; never plan from stale pixels.
@@ -260,6 +284,7 @@ class DodgeController:
         allowed=world_mask(image.size,self.panel)
         if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x] or plan.danger[y,x]:
             return []
+        if plan.clickable_ground is not None and not plan.clickable_ground[y,x]: return []
         # Recheck terrain locally even if the caller hands us a modified plan.
         if plan.mapped_ground is not None:
             edge=cv2.distanceTransform((plan.mapped_ground>0).astype(np.uint8),cv2.DIST_L2,5)

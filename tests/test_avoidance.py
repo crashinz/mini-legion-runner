@@ -10,7 +10,7 @@ from PIL import Image,ImageDraw
 
 from legion.adb import decode_screencap,DeviceError,LiveCapture
 from legion.avoidance import (AvoidanceObserver,DodgeController,DodgePlan,world_mask,
-                              warning_regions,plausible_ground,choose_destination)
+                              warning_regions,plausible_ground,choose_destination,filled_regions,visible_map_ground)
 from legion.engine import Runner,Stopped,RunError
 from test_runner import config,Device,FastControl,fixture
 
@@ -34,6 +34,36 @@ def scene(shape=None,ground=(180,180,185)):
 
 
 class WarningTests(unittest.TestCase):
+    def test_occluded_live_warning_is_kept_but_sparse_attack_slash_is_not(self):
+        partial=np.asarray(fixture('algar-partial-mask').convert('L'))
+        slash=np.asarray(fixture('algar-slash-mask').convert('L'))
+        allowed=np.full_like(partial,255);allowed[60:,:10]=0
+        self.assertGreater(np.count_nonzero(filled_regions(partial,allowed,allow_clipped=True)),2500)
+        self.assertEqual(np.count_nonzero(filled_regions(partial,np.full_like(partial,255),allow_clipped=True)),0)
+        self.assertEqual(np.count_nonzero(filled_regions(slash,np.full_like(slash,255),allow_clipped=True)),0)
+        shield=np.asarray(fixture('korsen-shield-mask').convert('L'))
+        allowed=np.full_like(shield,255);allowed[:21,50:]=0
+        self.assertEqual(np.count_nonzero(filled_regions(shield,allowed,allow_clipped=True)),0)
+
+    def test_character_over_walkable_ground_is_not_a_click_target(self):
+        background=np.asarray(scene()).copy()
+        image=scene();ImageDraw.Draw(image).rectangle((140,420,240,570),fill=(25,80,200))
+        allowed=world_mask(image.size,PANEL)
+        click_ground=visible_map_ground(image,background,allowed)
+        self.assertEqual(click_ground[500,180],0)
+        self.assertEqual(click_ground[500,300],255)
+        # A narrow ground-coloured hole in the actor is insufficient for a click.
+        ImageDraw.Draw(image).rectangle((178,493,184,499),fill=(180,180,185))
+        self.assertEqual(visible_map_ground(image,background,allowed)[496,181],0)
+
+    def test_planner_requires_visible_ground_even_on_walkable_cells(self):
+        image=scene('circle');allowed=world_mask(image.size,PANEL)
+        danger=warning_regions(image,allowed)
+        walkable=np.full_like(allowed,255)
+        target,_=choose_destination(image,allowed,danger,(390,735),mapped_ground=walkable,
+                                   clickable_ground=np.zeros_like(allowed))
+        self.assertIsNone(target)
+
     def test_circle_triangle_and_rectangle_trigger_on_first_onset(self):
         for shape in ('circle','triangle','rectangle'):
             observer=AvoidanceObserver(PANEL)
@@ -92,6 +122,11 @@ class WarningTests(unittest.TestCase):
 
 
 class InputTests(unittest.TestCase):
+    def test_controller_rejects_character_occluded_destination(self):
+        image,plan=self.plan()
+        plan.clickable_ground=np.zeros((image.height,image.width),np.uint8)
+        self.assertEqual(DodgeController(PANEL).points(image,plan,1,.9),[])
+
     def plan(self):
         observer=AvoidanceObserver(PANEL);observer.update(scene(),0)
         image=scene('circle');return image,observer.update(image,.4)

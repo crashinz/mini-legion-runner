@@ -37,7 +37,9 @@ class FightDiagnostics:
                 try: image,details=self.pending.get(timeout=.1)
                 except queue.Empty: continue
                 stem=self.folder/f'frame-{self.slot:03}'
-                image.resize((624,round(image.height*624/image.width))).save(stem.with_suffix('.jpg'),quality=78)
+                # Preserve exactly the recognition input for reproducible map fits.
+                image.save(stem.with_suffix('.png'),compress_level=1)
+                details['image_file']=stem.with_suffix('.png').name
                 stem.with_suffix('.json').write_text(json.dumps(details,indent=2),encoding='utf8')
                 self.slot=(self.slot+1)%self.limit
         except Exception as exc:

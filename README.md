@@ -18,6 +18,8 @@ Scrolling recruitment text can temporarily overlap DG Goal. The runner can verif
 
 Snakebog warning detection compares the current ground with its registered normal map colour. This includes Algar's orange-red warning on yellow terrain, which the earlier pink-only detector missed. A stale movement frame is explicitly logged and refreshed before input.
 
+Map-based movement also requires a visible patch matching the ground reference at the destination, so a walkable cell underneath a character or spell is not enough. Large filled warnings clipped by excluded UI areas are checked by shape density as well as rectangular coverage. Diagnostic images now preserve the exact recognition frame as a lossless PNG for reproducible replay.
+
 Settings and logs are saved locally in `%APPDATA%\MiniLegionRunner`. The app does not upload gameplay screenshots or account data. This repository includes small game UI recognition samples and cropped regression fixtures; raw recordings, full screenshots, emulator packages, personal settings, and local analysis files are excluded.
 
 If the boss list shifts just before an encounter click, the runner automatically finds and verifies the same boss again, up to three retries. Persistent uncertainty still pauses without clicking another boss.
