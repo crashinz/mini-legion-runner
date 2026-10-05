@@ -1,0 +1,649 @@
+from __future__ import annotations
+
+import copy
+import ctypes
+from ctypes import wintypes
+import json
+import os
+from pathlib import Path
+import queue
+import sys
+import threading
+import time
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+import uuid
+
+from PIL import Image, ImageTk
+
+from legion.adb import Adb, find_adb
+from legion.config import load, save, data_dir, template_path, STEPS, resolve_template, assets, apply_catalog_roster, SNAKEBOG_IDS
+from legion.engine import Runner, Control, Stopped, RunError
+from legion.vision import normalized, matches, pixel_box
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title('Mini Legion Runner')
+        self.geometry('600x820')
+        self.minsize(560, 800)
+        self.configure(bg='#141b26')
+        self.cfg = load()
+        self.cfg['mode'] = 'Visual skull detection'
+        self.setup_window = None
+        self.events = queue.Queue()
+        self.busy = False
+        self.running = False
+        self.control = Control()
+        self.adb = None
+        self.picture = None
+        self.mode = None
+        self.recorded = []
+        self.selection = None
+        self.display_scale = 1
+        self.photo = None
+        self.teaching = False
+        self.hotkeys = []
+        self._style()
+        self._build()
+        if '--smoke-test' not in sys.argv:
+            self._hotkeys()
+        self.after(100, self.poll)
+        self.protocol('WM_DELETE_WINDOW', self.close)
+        self.after(400, self.find_devices)
+
+    def _style(self):
+        s = ttk.Style(self)
+        s.theme_use('clam')
+        s.configure('.', background='#1c2634', foreground='#edf3fb', font=('Segoe UI', 10))
+        s.configure('TFrame', background='#141b26')
+        s.configure('TLabel', background='#141b26')
+        s.configure('TLabelframe', background='#141b26', bordercolor='#35445b')
+        s.configure('TLabelframe.Label', background='#141b26', foreground='#8cc7ff')
+        s.configure('TButton', padding=(10, 7), background='#30445b')
+        s.map('TButton', background=[('active', '#41617e'), ('disabled', '#253040')])
+        s.configure('TEntry', fieldbackground='#253247', foreground='white')
+        s.configure('TCombobox', fieldbackground='#253247', foreground='white')
+        s.map('TCombobox', fieldbackground=[('readonly', '#253247')], foreground=[('readonly', 'white')])
+        s.configure('TSpinbox', fieldbackground='#253247', foreground='white')
+
+    def _build(self):
+        shell = ttk.Frame(self, padding=16)
+        shell.pack(fill='both', expand=True)
+        left = ttk.Frame(shell, width=475)
+        left.pack(side='left', fill='both', expand=True)
+        right = ttk.Frame(shell)
+        self.control_panel, self.preview_panel = left, right
+        ttk.Label(left, text='MINI LEGION RUNNER', font=('Segoe UI', 20, 'bold')).pack(anchor='w')
+        ttk.Label(left, text='Verified boss order • random waits • dungeon repeats', foreground='#9eafc6').pack(anchor='w', pady=(2, 12))
+        toolbar=ttk.Frame(left); toolbar.pack(fill='x',pady=(0,10))
+        self.guide_button=ttk.Button(toolbar,text='Open guide',command=self.guide)
+        self.guide_button.pack(side='left')
+        self.preview_visible=tk.BooleanVar(value=False)
+        ttk.Checkbutton(toolbar,text='Show game preview',variable=self.preview_visible,command=self.toggle_preview).pack(side='left',padx=12)
+        connect = ttk.LabelFrame(left, text='1  LDPlayer connection (automatic)', padding=10)
+        connect.pack(fill='x')
+        self.adb_var = tk.StringVar(value=self.cfg.get('adb') or find_adb())
+        line = ttk.Frame(connect); line.pack(fill='x')
+        ttk.Entry(line, textvariable=self.adb_var, width=39).pack(side='left', fill='x', expand=True)
+        ttk.Button(line, text='Browse', command=self.browse).pack(side='left', padx=(6, 0))
+        line = ttk.Frame(connect); line.pack(fill='x', pady=(7, 0))
+        self.device_var = tk.StringVar(value=self.cfg.get('serial', ''))
+        self.device_box = ttk.Combobox(line, textvariable=self.device_var, width=21, state='readonly')
+        self.device_box.pack(side='left')
+        ttk.Button(line, text='Find devices', command=self.find_devices).pack(side='left', padx=6)
+        ttk.Button(line, text='Capture', command=self.capture).pack(side='left')
+        line = ttk.Frame(connect); line.pack(fill='x', pady=(7, 0))
+        ttk.Label(line, text='Local ADB port').pack(side='left')
+        self.port = tk.StringVar(value='5555')
+        ttk.Entry(line, textvariable=self.port, width=7).pack(side='left', padx=6)
+        ttk.Button(line, text='Connect port', command=self.connect_port).pack(side='left')
+        line=ttk.Frame(left); line.pack(fill='x',pady=10)
+        ttk.Button(line, text='Dungeon boss catalog', command=self.catalog).pack(side='left')
+        ttk.Button(line, text='Setup', command=self.open_setup).pack(side='left',padx=6)
+        run = ttk.LabelFrame(left, text='2  Choose the run', padding=10)
+        run.pack(fill='x')
+        line = ttk.Frame(run); line.pack(fill='x')
+        ttk.Label(line, text='Bosses').pack(side='left')
+        self.boss_var = tk.IntVar(value=self.cfg['bosses'])
+        ttk.Spinbox(line, textvariable=self.boss_var, from_=1, to=40, width=4).pack(side='left', padx=6)
+        ttk.Button(line, text='Edit waits', command=self.edit_waits).pack(side='left')
+        ttk.Label(line, text='Dungeons').pack(side='left', padx=(10, 4))
+        self.runs_var = tk.IntVar(value=self.cfg['runs'])
+        ttk.Spinbox(line, textvariable=self.runs_var, from_=0, to=9999, width=5).pack(side='left')
+        ttk.Label(run, text='0 dungeons = repeat until you stop', foreground='#9eafc6').pack(anchor='w', pady=(3, 7))
+        self.wait_mode = tk.StringVar(value=self.cfg['mode'])
+        ttk.Combobox(run, textvariable=self.wait_mode, state='readonly', width=29,
+                     values=['Visual skull detection', 'Per-boss timers']).pack(anchor='w')
+        ttk.Label(run, text='Timers use a fresh random min–max wait per boss.\nBoth modes verify the skull before advancing.', wraplength=430).pack(anchor='w', pady=6)
+        line = ttk.Frame(run); line.pack(fill='x')
+        ttk.Label(line, text='Visual timeout (seconds)').pack(side='left')
+        self.max_var = tk.IntVar(value=self.cfg['max_wait'])
+        ttk.Spinbox(line, textvariable=self.max_var, from_=10, to=7200, width=7).pack(side='left', padx=6)
+        ttk.Button(line, text='More settings', command=self.settings).pack(side='left')
+        buttons = ttk.Frame(left); buttons.pack(fill='x', pady=12)
+        self.start_button = ttk.Button(buttons, text='▶  Start', command=self.start)
+        self.start_button.pack(side='left', fill='x', expand=True)
+        self.pause_button = ttk.Button(buttons, text='Pause · F8', command=self.pause)
+        self.pause_button.pack(side='left', padx=6)
+        ttk.Button(buttons, text='■ Stop · F9', command=self.stop).pack(side='left')
+        self.status = tk.StringVar(value='Ready to connect. Nothing will run until you press Start.')
+        ttk.Label(left, textvariable=self.status, foreground='#8cc7ff', wraplength=450).pack(anchor='w')
+        self.log_box = tk.Text(left, height=7, width=55, bg='#0d131d', fg='#becde0', font=('Consolas', 9), state='disabled', wrap='word')
+        self.log_box.pack(fill='both', expand=True, pady=(8, 0))
+        self.instruction = tk.StringVar(value='Screenshot preview for calibration and recognition checks.\nIt is not a second game window. Dragging selects a region.')
+        ttk.Label(right, textvariable=self.instruction, wraplength=480, foreground='#c2d4e9').pack(fill='x', pady=(0, 8))
+        self.canvas = tk.Canvas(right, bg='#090e16', highlightthickness=1, highlightbackground='#35445b')
+        self.canvas.pack(fill='both', expand=True)
+        self.canvas.bind('<ButtonPress-1>', self.begin_selection)
+        self.canvas.bind('<B1-Motion>', self.move_selection)
+        self.canvas.bind('<ButtonRelease-1>', self.end_selection)
+        self.canvas.bind('<Configure>', lambda e: self.render())
+        footer = ttk.Frame(right); footer.pack(fill='x', pady=(7, 0))
+        ttk.Button(footer, text='Scroll up', command=lambda: self.manual_scroll(False)).pack(side='left')
+        ttk.Button(footer, text='Scroll down', command=lambda: self.manual_scroll(True)).pack(side='left', padx=6)
+        self.accept_button = ttk.Button(footer, text='Save selection', command=self.accept)
+        self.accept_button.pack(side='left')
+        ttk.Button(footer, text='Cancel', command=self.cancel).pack(side='left', padx=6)
+
+    def toggle_preview(self):
+        if self.preview_visible.get():
+            self.compact_height=self.winfo_height()
+            height=max(850,self.winfo_height())
+            self.control_panel.pack_configure(fill='y',expand=False,padx=(0,14))
+            self.preview_panel.pack(side='right',fill='both',expand=True)
+            self.minsize(1040,850)
+            self.geometry(f'1200x{height}')
+        else:
+            self.preview_panel.pack_forget()
+            self.control_panel.pack_configure(fill='both',expand=True,padx=0)
+            height=max(800,getattr(self,'compact_height',820))
+            self.minsize(560,800)
+            self.geometry(f'600x{height}')
+        self.after_idle(self.render)
+
+    def show_preview(self):
+        if not self.preview_visible.get():
+            self.preview_visible.set(True)
+            self.toggle_preview()
+
+    def log(self, value):
+        value = f'{time.strftime("%H:%M:%S")}  {value}'
+        self.log_box.configure(state='normal')
+        self.log_box.insert('end', value+'\n'); self.log_box.see('end')
+        self.log_box.configure(state='disabled')
+        with (data_dir()/'runner.log').open('a', encoding='utf-8') as f:
+            f.write(value+'\n')
+
+    def async_job(self, work, done=None):
+        if self.busy or self.running:
+            return
+        self.busy = True
+        def worker():
+            try:
+                self.events.put(('done', (done, work())))
+            except Exception as exc:
+                self.events.put(('error', str(exc)))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def get_adb(self):
+        if not Path(self.adb_var.get()).is_file():
+            raise ValueError('Select LDPlayer’s adb.exe using Browse.')
+        return Adb(self.adb_var.get(), self.device_var.get())
+
+    def browse(self):
+        if self.running or self.busy: return
+        p = filedialog.askopenfilename(title='Select LDPlayer adb.exe', filetypes=[('ADB', 'adb.exe')])
+        if p: self.adb_var.set(p)
+
+    def find_devices(self):
+        try: adb = self.get_adb()
+        except Exception as exc: return self.error(str(exc))
+        def done(devices):
+            self.device_box['values'] = devices
+            if devices:
+                if self.device_var.get() not in devices: self.device_var.set(devices[0])
+                self.status.set('LDPlayer connected. Capturing the preview automatically…')
+                self.capture()
+            else:
+                self.error('No device found. Enable LDPlayer ADB debugging with a local connection, then try Connect port.')
+        self.async_job(adb.devices, done)
+
+    def connect_port(self):
+        try: adb, port = self.get_adb(), int(self.port.get())
+        except Exception as exc: return self.error(str(exc))
+        self.async_job(lambda: adb.connect_local(port), lambda value: (self.log(value.strip()), self.find_devices()))
+
+    def capture(self):
+        try: adb = self.get_adb()
+        except Exception as exc: return self.error(str(exc))
+        def captured(im):
+            self.set_picture(im)
+            self.status.set('LDPlayer connected. Preview ready.')
+        self.async_job(lambda: normalized(adb.screenshot()), captured)
+
+    def set_picture(self, im):
+        self.picture = im
+        self.selection = None
+        self.render()
+
+    def render(self):
+        if self.picture is None or not self.preview_visible.get(): return
+        w, h = max(1, self.canvas.winfo_width()), max(1, self.canvas.winfo_height())
+        self.display_scale = min(w/self.picture.width, h/self.picture.height)
+        size = (max(1, round(self.picture.width*self.display_scale)), max(1, round(self.picture.height*self.display_scale)))
+        self.photo = ImageTk.PhotoImage(self.picture.resize(size, Image.Resampling.LANCZOS))
+        self.canvas.delete('all'); self.canvas.create_image(0, 0, anchor='nw', image=self.photo)
+        box = pixel_box(self.cfg['panel'], self.picture)
+        self.canvas.create_rectangle(*(v*self.display_scale for v in box), outline='#48bfd5', width=2)
+        if self.selection:
+            self.canvas.create_rectangle(*(v*self.display_scale for v in self.selection), outline='#ffd36a', width=2, tags='selection')
+
+    def image_xy(self, event):
+        return (max(0, min(self.picture.width-1, event.x/self.display_scale)),
+                max(0, min(self.picture.height-1, event.y/self.display_scale)))
+
+    def begin_selection(self, event):
+        if self.picture is None or self.running or self.busy or not self.mode: return
+        self.drag_start = self.image_xy(event)
+        self.selection = (*self.drag_start, *self.drag_start)
+
+    def move_selection(self, event):
+        if not self.selection or not self.mode or self.busy or self.running: return
+        x, y = self.image_xy(event); x0, y0 = self.drag_start
+        self.selection = (min(x,x0), min(y,y0), max(x,x0), max(y,y0))
+        self.render()
+
+    def end_selection(self, event):
+        if self.mode == 'restart' and self.picture is not None and not self.busy and not self.running:
+            x, y = self.image_xy(event)
+            self.selection = (max(0,x-60), max(0,y-22), min(self.picture.width,x+60), min(self.picture.height,y+22))
+            self.tap_point = (x, y)
+            self.render()
+
+    def select_mode(self, mode):
+        if self.running or self.busy: return
+        if self.picture is None: return self.error('Capture the game first.')
+        self.show_preview()
+        self.mode, self.selection = mode, None
+        self.accept_button.configure(text='Save selection')
+        text = {'panel': 'Drag around ONLY the scrollable boss rows, below the DG Goal header. Include portraits and Go/skull markers.',
+                'go': 'Drag tightly around the Go marker. A distinctive lower portion works if the top row is partly covered.',
+                'skull': 'Drag tightly around the skull marker. A distinctive lower portion works if the top row is partly covered.'}
+        self.instruction.set(text[mode])
+
+    def open_setup(self):
+        if self.running or self.busy:
+            return self.error('Stop the run before changing setup.')
+        if self.setup_window is not None and self.setup_window.winfo_exists():
+            self.setup_window.lift()
+            return
+        window=tk.Toplevel(self)
+        self.setup_window=window
+        window.title('Setup')
+        window.transient(self)
+        window.resizable(False,False)
+        body=ttk.Frame(window,padding=16); body.pack(fill='both',expand=True)
+        def close():
+            self.setup_window=None
+            window.destroy()
+        def choose(action):
+            close()
+            action()
+        for label,action in [('Boss panel',lambda:self.select_mode('panel')),
+                             ('Go icon',lambda:self.select_mode('go')),
+                             ('Skull icon',lambda:self.select_mode('skull')),
+                             ('Teach restart',self.teach_restart),
+                             ('Check setup',self.check_setup)]:
+            ttk.Button(body,text=label,width=24,command=lambda action=action:choose(action)).pack(fill='x',pady=4)
+        ttk.Button(body,text='Close',command=close).pack(fill='x',pady=(12,0))
+        window.protocol('WM_DELETE_WINDOW',close)
+
+    def collect(self):
+        n, runs = self.boss_var.get(), self.runs_var.get()
+        if not 1 <= n <= 40 or not 0 <= runs <= 9999: raise ValueError('Choose 1–40 bosses and 0–9999 dungeons.')
+        limit = self.max_var.get()
+        if not 10 <= limit <= 7200: raise ValueError('Visual timeout must be 10–7200 seconds.')
+        self.cfg.update(adb=self.adb_var.get(), serial=self.device_var.get(), bosses=n, runs=runs,
+                        mode=self.wait_mode.get(), max_wait=limit)
+        while len(self.cfg['waits']) < n: self.cfg['waits'].append([90, 120])
+        self.cfg['waits'] = self.cfg['waits'][:n]
+        save(self.cfg)
+
+    def teach_roster(self):
+        if self.running or self.busy: return
+        try: self.collect()
+        except Exception as exc: return self.error(str(exc))
+        if self.picture is None: return self.error('Capture the game first.')
+        self.show_preview()
+        self.mode, self.recorded, self.selection = 'roster', [], None
+        self.accept_button.configure(text='Save boss portrait')
+        self.roster_prompt()
+
+    def roster_prompt(self):
+        names=self.cfg.get('boss_names',[])
+        name=names[len(self.recorded)] if len(self.recorded)<len(names) else ''
+        self.instruction.set(f'Teach boss {len(self.recorded)+1} of {self.cfg["bosses"]}: {name}. Drag a tight rectangle around its portrait (a visible distinctive portion is okay), then Save. Use Scroll up/down to reach hidden rows. This does not start an encounter.')
+
+    def teach_restart(self):
+        if self.running or self.busy: return
+        if self.picture is None: return self.error('Capture the game first.')
+        self.show_preview()
+        self.mode, self.recorded, self.selection = 'restart', [], None
+        self.control = Control()
+        self.accept_button.configure(text='Save step and tap')
+        self.restart_prompt()
+
+    def restart_prompt(self):
+        self.instruction.set(f'Restart step {len(self.recorded)+1}/{len(STEPS)}: {STEPS[len(self.recorded)]}. Start with a completed dungeon. Click the CENTER of that button in this preview, then “Save step and tap”. This sends a real tap. Wait for the next dialog before saving its step.')
+
+    def accept(self):
+        if self.running or self.busy or not self.mode or not self.selection: return
+        box = tuple(round(v) for v in self.selection)
+        if box[2]-box[0] < 8 or box[3]-box[1] < 8: return self.error('Select a region at least 8 by 8 pixels.')
+        crop = self.picture.crop(box)
+        if self.mode == 'panel':
+            self.cfg['panel'] = [v/(self.picture.width if i%2 == 0 else self.picture.height) for i,v in enumerate(box)]
+            self.cfg['screen_ratio'] = self.picture.height/self.picture.width
+            self.cfg['calibrated'] = True
+            self.cancel()
+        elif self.mode in ('go', 'skull'):
+            crop.save(data_dir()/f'{self.mode}.png')
+            self.cancel()
+        elif self.mode == 'roster':
+            center = ((box[0]+box[2])/2, (box[1]+box[3])/2)
+            markers = []
+            for kind in ('go', 'skull'):
+                markers.extend(matches(self.picture, Image.open(template_path(kind)), self.cfg['panel'], self.cfg['threshold']))
+            candidates = [h for h in markers if h.x > center[0]+30 and abs(h.y-center[1]) < 36]
+            if not candidates: return self.error('No Go/skull found alongside that portrait. Check the marker crops and use Check setup.')
+            hit = min(candidates, key=lambda h: abs(h.y-center[1]))
+            # Reject repeated crops before saving an ambiguous boss order.
+            for row in self.recorded:
+                old = Image.open(resolve_template(row['template']))
+                if matches(self.picture, old, (box[0]/self.picture.width, max(0,(box[1]-5)/self.picture.height),
+                                              box[2]/self.picture.width, min(1,(box[3]+5)/self.picture.height)), .9, scales=(1,)):
+                    return self.error('This looks like a boss already taught. Select the next boss in order.')
+            filename = f'portrait-{uuid.uuid4().hex}.png'
+            crop.save(data_dir()/filename)
+            names=self.cfg.get('boss_names',[])
+            name=names[len(self.recorded)] if len(self.recorded)<len(names) else f'Boss {len(self.recorded)+1}'
+            self.recorded.append({'template': filename, 'status_dy': hit.y-center[1], 'name':name})
+            self.selection = None
+            if len(self.recorded) == self.cfg['bosses']:
+                self.cfg['roster'] = self.recorded
+                if not self.cfg.get('catalog_id'): self.cfg['profile']='Custom dungeon'
+                self.cfg.pop('dungeon_template',None)
+                self.cfg.pop('panel_header_template',None)
+                self.cfg['screen_ratio'] = self.picture.height/self.picture.width
+                self.cfg['calibrated'] = True
+                self.cancel(); self.log('Boss order saved. Each row will be verified before a tap.')
+            else: self.roster_prompt()
+        elif self.mode == 'restart':
+            try: adb = self.get_adb()
+            except Exception as exc: return self.error(str(exc))
+            index = len(self.recorded)
+            filename = f'restart-{uuid.uuid4().hex}.png'
+            crop.save(data_dir()/filename)
+            x, y = self.tap_point
+            native_factor = None
+            step = {'name': STEPS[index], 'template': filename, 'point': [x/self.picture.width, y/self.picture.height],
+                    'offset': [x-(box[0]+box[2])/2, y-(box[1]+box[3])/2], 'delay': self.cfg['step_delay'],
+                    'optional':index in (5,6,8),'auto_wait':index==5}
+            expected = self.picture.copy()
+            def work():
+                self.control.check()
+                fresh_native = adb.screenshot()
+                fresh = normalized(fresh_native)
+                if fresh.size != expected.size: raise ValueError('Resolution changed. Capture and select again.')
+                region = [max(0,step['point'][0]-.15), max(0,step['point'][1]-.06), min(1,step['point'][0]+.15), min(1,step['point'][1]+.06)]
+                hits = matches(fresh, crop, region, self.cfg['threshold'], scales=(1,))
+                if not hits: raise ValueError('That button changed since capture. Capture again before teaching it.')
+                hit = max(hits, key=lambda h:h.score)
+                self.control.check()
+                factor = fresh_native.width/780
+                adb.tap((hit.x+step['offset'][0])*factor, (hit.y+step['offset'][1])*factor)
+                self.control.wait(step['delay'])
+                return normalized(adb.screenshot())
+            def done(im):
+                self.recorded.append(step); self.set_picture(im)
+                if len(self.recorded) == len(STEPS):
+                    self.cfg['restart'] = self.recorded
+                    save(self.cfg); self.cancel(); self.log('All restart steps saved.')
+                else: self.restart_prompt()
+            self.async_job(work, done)
+            return
+        save(self.cfg); self.render()
+
+    def cancel(self):
+        if self.busy: return
+        self.mode, self.selection = None, None
+        self.accept_button.configure(text='Save selection')
+        self.instruction.set('Preview only. Capture refreshes the screen. Boss selection follows skulls; shared restart steps are included.')
+        self.render()
+
+    def manual_scroll(self, down):
+        if self.running or self.busy: return
+        try: adb = self.get_adb()
+        except Exception as exc: return self.error(str(exc))
+        if self.picture is None: return
+        self.control = Control()
+        cfg = copy.deepcopy(self.cfg)
+        def work():
+            runner = Runner(adb, cfg, self.control)
+            runner.screen(); runner.scroll(down)
+            return runner.screen()
+        self.async_job(work, self.set_picture)
+
+    def edit_waits(self):
+        if self.running or self.busy: return
+        try: self.collect()
+        except Exception as exc: return self.error(str(exc))
+        window = tk.Toplevel(self); window.title('Random per-boss waits'); window.geometry('420x580')
+        ttk.Label(window, text='Seconds after clicking Go to start each encounter.\nA fresh value is chosen between min and max.', padding=12).pack()
+        canvas = tk.Canvas(window, bg='#141b26', highlightthickness=0)
+        scroll = ttk.Scrollbar(window, orient='vertical', command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right', fill='y'); canvas.pack(fill='both', expand=True)
+        frame = ttk.Frame(canvas); canvas.create_window((0,0), window=frame, anchor='nw')
+        values = []
+        for i, pair in enumerate(self.cfg['waits']):
+            names=self.cfg.get('boss_names',[])
+            name=names[i] if i<len(names) else f'Boss {i+1}'
+            ttk.Label(frame, text=f'{i+1}. {name}', padding=8).grid(row=i,column=0)
+            fields = [tk.StringVar(value=str(v)) for v in pair]
+            values.append(fields)
+            for j, v in enumerate(fields): ttk.Entry(frame, textvariable=v, width=10).grid(row=i,column=j+1,padx=5)
+        frame.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
+        def finish():
+            try:
+                waits = [[float(v.get()) for v in pair] for pair in values]
+                if any(not 1 <= a <= b <= 7200 for a,b in waits): raise ValueError('Each row needs 1 ≤ minimum ≤ maximum ≤ 7200 seconds.')
+                self.cfg['waits'] = waits; save(self.cfg); window.destroy()
+            except Exception as exc: messagebox.showerror('Waits', str(exc), parent=window)
+        ttk.Button(window, text='Save minimum / maximum', command=finish).pack(pady=10)
+
+    def settings(self):
+        if self.running or self.busy: return
+        window = tk.Toplevel(self); window.title('Settings')
+        fields = [('threshold','Go/skull and restart confidence', .65,.99), ('portrait_threshold','Portrait confidence', .7,.99),
+                  ('scroll_limit','Swipes per search pass (4 passes)', 2,60), ('step_delay','Wait after each restart tap',1,30), ('load_wait','Dungeon loading wait',2,120)]
+        variables = {}
+        for i,(key,label,low,high) in enumerate(fields):
+            ttk.Label(window,text=label,padding=8).grid(row=i,column=0,sticky='w')
+            v=tk.StringVar(value=str(self.cfg[key])); variables[key]=v
+            ttk.Entry(window,textvariable=v,width=10).grid(row=i,column=1,padx=10)
+        def finish():
+            try:
+                for key,label,low,high in fields:
+                    value=float(variables[key].get())
+                    if not low <= value <= high: raise ValueError(f'{label}: use {low}–{high}.')
+                    self.cfg[key]=int(value) if key=='scroll_limit' else value
+                save(self.cfg); window.destroy()
+            except Exception as exc: messagebox.showerror('Settings',str(exc),parent=window)
+        ttk.Button(window,text='Save',command=finish).grid(row=len(fields),column=0,columnspan=2,pady=10)
+
+    def load_preset(self):
+        if self.running or self.busy: return
+        apply_catalog_roster(self.cfg,{'id':'S_f1002','name':'Snakebog (Hero)'})
+        self.boss_var.set(self.cfg['bosses']); self.wait_mode.set(self.cfg['mode'])
+        save(self.cfg); self.render()
+        self.log('Loaded Snakebog (Hero): 8 ordered bosses and the recorded restart sequence.')
+
+    def catalog(self):
+        if self.running or self.busy: return
+        data=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))
+        window=tk.Toplevel(self); window.title('Dungeon boss catalog'); window.geometry('620x650')
+        ttk.Label(window,text='Game configuration snapshot · '+data['version']+' · '+data['retrieved'],padding=10).pack(anchor='w')
+        search=tk.StringVar()
+        ttk.Entry(window,textvariable=search).pack(fill='x',padx=10)
+        listing=tk.Listbox(window,bg='#1c2634',fg='white',height=10,exportselection=False)
+        listing.pack(fill='x',padx=10,pady=8)
+        details=tk.Text(window,bg='#0d131d',fg='#dbe8f7',height=14,wrap='word',font=('Segoe UI',11))
+        details.pack(fill='both',expand=True,padx=10)
+        shown=[]
+        def filter_rows(*args):
+            shown[:]=[d for d in data['dungeons'] if search.get().lower() in (d['name']+' '+d['id']).lower()]
+            listing.delete(0,'end')
+            for d in shown:
+                ready=' — skull order' if d['bosses'] else ' — set count manually'
+                listing.insert('end',f'{d["name"]}  ({len(d["bosses"])} bosses)  [{d["id"]}]{ready}')
+        def selected(event=None):
+            if not listing.curselection(): return
+            d=shown[listing.curselection()[0]]
+            details.delete('1.0','end')
+            details.insert('end','\n'.join(f'{i+1}. {b["name"]}' for i,b in enumerate(d['bosses'])))
+            details.insert('end','\n\nUses the boss count and selects the row directly below the preceding skull. Shared reward/restart menus are included. No portraits to teach. Other maps have not been individually play-tested.')
+            if not d['complete']: details.insert('end','\n\nSome entries have IDs only in this data snapshot.')
+        def use():
+            if not listing.curselection(): return
+            d=shown[listing.curselection()[0]]
+            ready=apply_catalog_roster(self.cfg,d)
+            self.boss_var.set(self.cfg['bosses']); save(self.cfg); window.destroy()
+            self.log(f'{d["name"]}: {self.cfg["bosses"]} bosses; follow skulls with shared restart menus.')
+        search.trace_add('write',filter_rows); listing.bind('<<ListboxSelect>>',selected); filter_rows()
+        ttk.Button(window,text='Use this roster',command=use).pack(pady=10)
+
+    def check_setup(self):
+        if self.running or self.busy or self.picture is None: return
+        self.show_preview()
+        counts = {name:len(matches(self.picture,Image.open(template_path(name)),self.cfg['panel'],self.cfg['threshold'])) for name in ('go','skull')}
+        self.log(f'Preview recognition: {counts["go"]} Go, {counts["skull"]} skull(s).')
+        if self.cfg['roster']:
+            runner=Runner(self.get_adb(),self.cfg,Control())
+            seen=runner.visible(self.picture)
+            self.log('Recognized portraits: '+(', '.join(f'{i+1}. {self.cfg["roster"][i].get("name","Boss")}' for i in seen) or 'none'))
+        self.render()
+        for name,color in [('go','#70ef90'),('skull','#ffacaa')]:
+            for h in matches(self.picture,Image.open(template_path(name)),self.cfg['panel'],self.cfg['threshold']):
+                self.canvas.create_rectangle(*[v*self.display_scale for v in (h.x-h.width/2,h.y-h.height/2,h.x+h.width/2,h.y+h.height/2)],outline=color,width=2)
+
+    def start(self):
+        if self.running or self.busy: return
+        try:
+            self.collect()
+            if self.cfg.get('selection_mode')!='skull_order' and len(self.cfg['roster']) != self.cfg['bosses']:
+                raise ValueError(f'{self.cfg.get("profile","This dungeon")}: {len(self.cfg["roster"])} of {self.cfg["bosses"]} portraits saved. Teach the missing boss portraits before starting.')
+            if self.cfg['runs'] != 1 and len(self.cfg['restart']) != len(STEPS): raise ValueError('Teach all restart steps before repeating dungeons.')
+            adb = self.get_adb()
+        except Exception as exc: return self.error(str(exc))
+        self.cancel(); self.control=Control(); self.running=True
+        self.start_button.configure(state='disabled'); self.status.set('Running. F8 pauses; F9 stops.')
+        cfg=copy.deepcopy(self.cfg)
+        def work():
+            runner=None
+            try:
+                runner=Runner(adb,cfg,self.control,lambda kind,value:self.events.put((kind,value)))
+                self.control.wait(3)
+                runner.run()
+                self.events.put(('finished','Requested run finished.'))
+            except Stopped: self.events.put(('finished','Stopped. No further taps will be sent.'))
+            except Exception as exc:
+                if runner and runner.last_image: runner.last_image.save(data_dir()/'last-issue.png')
+                self.events.put(('finished',str(exc)))
+        threading.Thread(target=work,daemon=True).start()
+
+    def pause(self):
+        if not self.running: return
+        if self.control.paused.is_set():
+            self.control.paused.clear(); self.pause_button.configure(text='Pause · F8'); self.status.set('Running.')
+        else:
+            self.control.paused.set(); self.pause_button.configure(text='Resume · F8'); self.status.set('Paused. A tap already sent may finish. F8 resumes.')
+
+    def stop(self):
+        self.control.stop.set(); self.control.paused.clear()
+        self.status.set('Stop requested. Waiting for any active Android command to return.')
+
+    def error(self, text):
+        self.status.set(text); self.log(text)
+
+    def poll(self):
+        try:
+            while True:
+                kind,value=self.events.get_nowait()
+                if kind=='done':
+                    self.busy=False
+                    callback,result=value
+                    if callback: callback(result)
+                elif kind=='error': self.busy=False; self.error(value)
+                elif kind=='image': self.set_picture(value)
+                elif kind=='log': self.log(value); self.status.set(value)
+                elif kind=='count': self.log(f'Completed dungeons: {value}')
+                elif kind=='attention':
+                    self.pause_button.configure(text='Resume · F8'); self.status.set(value); self.log(value)
+                elif kind=='finished':
+                    self.running=False; self.start_button.configure(state='normal'); self.pause_button.configure(text='Pause · F8')
+                    self.status.set(value); self.log(value)
+        except queue.Empty: pass
+        except Exception as exc: self.error(str(exc))
+        if self.hotkeys:
+            msg=wintypes.MSG()
+            while ctypes.windll.user32.PeekMessageW(ctypes.byref(msg),None,0x312,0x312,1):
+                if msg.wParam==801: self.pause()
+                elif msg.wParam==802: self.stop()
+        self.after(100,self.poll)
+
+    def _hotkeys(self):
+        if sys.platform=='win32':
+            for ident,key in [(801,0x77),(802,0x78)]:
+                if ctypes.windll.user32.RegisterHotKey(None,ident,0x4000,key): self.hotkeys.append(ident)
+            if len(self.hotkeys)!=2: self.log('Some global hotkeys are unavailable. Use the visible Pause / Stop buttons.')
+
+    def guide(self):
+        base=Path(getattr(sys,'_MEIPASS',Path(__file__).parent))
+        os.startfile(str(base/'GUIDE.html'))
+
+    def close(self):
+        self.control.stop.set(); self.control.paused.clear()
+        if '--smoke-test' not in sys.argv:
+            try: self.collect()
+            except (ValueError, tk.TclError, OSError): pass
+        for ident in self.hotkeys: ctypes.windll.user32.UnregisterHotKey(None,ident)
+        self.destroy()
+
+
+if __name__=='__main__':
+    instance_mutex=None
+    if sys.platform=='win32' and '--self-test' not in sys.argv and '--smoke-test' not in sys.argv:
+        kernel=ctypes.windll.kernel32
+        kernel.CreateMutexW.restype=wintypes.HANDLE
+        kernel.CreateMutexW.argtypes=[ctypes.c_void_p,wintypes.BOOL,wintypes.LPCWSTR]
+        instance_mutex=kernel.CreateMutexW(None,False,'Local\\MiniLegionRunner')
+        if kernel.GetLastError()==183:
+            messagebox.showinfo('Mini Legion Runner','Mini Legion Runner is already open. Use its existing window.')
+            sys.exit(0)
+    if '--self-test' in sys.argv:
+        import tempfile
+        from legion.config import assets
+        for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
+        print('Mini Legion Runner assets and imports OK')
+    else:
+        try:
+            app=App()
+            if '--smoke-test' in sys.argv: app.after(1500,app.close)
+            app.mainloop()
+        except Exception as exc:
+            import traceback
+            (data_dir()/'startup-error.log').write_text(traceback.format_exc(),encoding='utf-8')
+            messagebox.showerror('Mini Legion Runner',f'{exc}\nDetails: {data_dir()/"startup-error.log"}')

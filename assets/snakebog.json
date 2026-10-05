@@ -1,0 +1,251 @@
+{
+  "profile": "Snakebog (Hero) \u2014 video preset",
+  "bosses": 8,
+  "waits": [
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ],
+    [
+      90,
+      120
+    ]
+  ],
+  "boss_names": [
+    "Sareal",
+    "Liora",
+    "Thalion",
+    "Eldrin",
+    "Vorgath",
+    "Vexis",
+    "Korsen the immortal",
+    "Algar the preyer"
+  ],
+  "catalog_id": "S_f1002",
+  "roster": [
+    {
+      "name": "Sareal",
+      "template": "snakebog/boss-1.png",
+      "status_dy": 9.0
+    },
+    {
+      "name": "Liora",
+      "template": "snakebog/boss-2.png",
+      "status_dy": 10.5
+    },
+    {
+      "name": "Thalion",
+      "template": "snakebog/boss-3.png",
+      "status_dy": 10.5
+    },
+    {
+      "name": "Eldrin",
+      "template": "snakebog/boss-4.png",
+      "status_dy": 10.5
+    },
+    {
+      "name": "Vorgath",
+      "template": "snakebog/boss-5.png",
+      "status_dy": 10.5
+    },
+    {
+      "name": "Vexis",
+      "template": "snakebog/boss-6.png",
+      "status_dy": 10.5
+    },
+    {
+      "name": "Korsen the immortal",
+      "template": "snakebog/boss-7.png",
+      "status_dy": 10.5
+    },
+    {
+      "name": "Algar the preyer",
+      "template": "snakebog/boss-8.png",
+      "status_dy": 10.5
+    }
+  ],
+  "restart": [
+    {
+      "name": "Red reward chest",
+      "template": "snakebog/step-1.png",
+      "point": [
+        0.06987179487179487,
+        0.47909156452775775
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": false,
+      "auto_wait": false
+    },
+    {
+      "name": "Open all",
+      "template": "snakebog/step-2.png",
+      "point": [
+        0.5,
+        0.6827685652487383
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": false,
+      "auto_wait": false
+    },
+    {
+      "name": "Confirm rewards",
+      "template": "snakebog/step-3.png",
+      "point": [
+        0.4980769230769231,
+        0.6467195385724586
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": false,
+      "auto_wait": false
+    },
+    {
+      "name": "Again (top)",
+      "template": "snakebog/step-4.png",
+      "point": [
+        0.2128205128205128,
+        0.04037490987743331
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": false,
+      "auto_wait": false
+    },
+    {
+      "name": "Challenge again",
+      "template": "snakebog/step-5.png",
+      "point": [
+        0.4980769230769231,
+        0.7108868060562364
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": false,
+      "auto_wait": false
+    },
+    {
+      "name": "Confirm clear reward",
+      "template": "snakebog/step-6.png",
+      "point": [
+        0.5,
+        0.6560922855082912
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": true,
+      "auto_wait": true
+    },
+    {
+      "name": "Confirm party reminder",
+      "template": "snakebog/step-7.png",
+      "point": [
+        0.36538461538461536,
+        0.564167267483778
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": true,
+      "auto_wait": false
+    },
+    {
+      "name": "Start dungeon",
+      "template": "snakebog/step-8.png",
+      "point": [
+        0.3282051282051282,
+        0.7566690699351117
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": false,
+      "auto_wait": false
+    },
+    {
+      "name": "Ready",
+      "template": "snakebog/step-9.png",
+      "point": [
+        0.4980769230769231,
+        0.6586157173756308
+      ],
+      "offset": [
+        0,
+        0
+      ],
+      "delay": 1.2,
+      "optional": true,
+      "auto_wait": false
+    }
+  ],
+  "panel": [
+    0.01282051282051282,
+    0.5695746214852199,
+    0.46153846153846156,
+    0.7209805335255948
+  ],
+  "screen_ratio": 1.778205128205128,
+  "calibrated": true,
+  "mode": "Visual skull detection",
+  "panel_header_template": "snakebog/header.png",
+  "panel_header_box": [
+    0.1,
+    0.52,
+    0.4,
+    0.58
+  ],
+  "dungeon_template": "snakebog/dungeon.png",
+  "dungeon_box": [
+    0.67,
+    0.22,
+    0.98,
+    0.3
+  ]
+}

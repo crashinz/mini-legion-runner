@@ -1,0 +1,119 @@
+{
+  "date": "2026-10-04",
+  "version": "0.1.5",
+  "regression_tests": 44,
+  "regression_result": "PASS",
+  "recording_portrait_checkpoints": 58,
+  "korsen_algar_misses": 0,
+  "live_checks": [
+    "ADB screenshots at 900x1600",
+    "Held drag over boss names",
+    "Locate first boss, last boss, then first boss without Go taps"
+  ],
+  "packaging": [
+    "Source UI smoke test passed",
+    "Packaged asset/import test passed",
+    "Packaged UI smoke test passed",
+    "Installed UI smoke test passed",
+    "Installed EXE SHA256 matched built EXE"
+  ],
+  "not_yet_verified": [
+    "Full live fight-and-restart cycle",
+    "Other dungeon portrait profiles",
+    "AoE dodging (deferred)"
+  ],
+  "ui_update_0.1.1": {
+    "checks": [
+      "Compact and expanded preview layouts verified",
+      "Open guide visible at top at 560x850 minimum size",
+      "Installed UI smoke check passed",
+      "Installed executable hash matched build"
+    ],
+    "changes": [
+      "Removed redundant Snakebog preset button; catalog retains Hero preset",
+      "Optional preview, hidden by default",
+      "Automatic connection labels and completion status",
+      "Start encounter and defeated wording"
+    ]
+  },
+  "catalog_fix_0.1.2": {
+    "regression_tests": 31,
+    "result": "PASS",
+    "checks": [
+      "Both Snakebog entries have identical ordered game portrait IDs",
+      "Both catalog selections load eight saved portraits",
+      "Saved zero-portrait Snakebog selection repaired automatically",
+      "Custom waits and run settings retained",
+      "Installed UI smoke and executable hash checks passed"
+    ]
+  },
+  "skull_order_0.1.3": {
+    "regression_tests": 40,
+    "result": "PASS",
+    "checks": [
+      "Every nonempty catalog entry supplies boss count and shared restart setup",
+      "Six unknown bosses with sticky scrolling, mid-dungeon start, and two repeated runs",
+      "Scroll jump recovers previous skull; no skull prevents advancement",
+      "Red reward alert matched live failure screenshot and six recording checkpoints, scores 0.936 to 0.942",
+      "Red alert-only click and native chest fallback regression tests",
+      "Source, packaged, installed UI smoke checks passed; installed EXE hash matches build"
+    ],
+    "live_evidence": "0.1.2 log confirms all eight encounters defeated; failed chest recognition replaced with stable red alert. 0.1.3 live restart check found gear screen open and sent no clicks.",
+    "limitations": [
+      "Generic mode has not been play-tested on every map",
+      "Complete live restart check not finished because gear screen was open",
+      "AoE dodging remains deferred"
+    ]
+  },
+  "scroll_edges_0.1.4": {
+    "regression_tests": 44,
+    "result": "PASS",
+    "changes": [
+      "Removed unconditional startup upward drags; confirm stationary rows with three edge checks",
+      "Use visible final-row margin matching sampled portrait and status marker bounds",
+      "Removed setup summary label under Check setup"
+    ],
+    "live_check": {
+      "top_seconds": 27.4,
+      "all_seconds": 74.9,
+      "statuses": [
+        "skull",
+        "skull",
+        "skull",
+        "skull",
+        "skull",
+        "skull",
+        "skull",
+        "skull"
+      ],
+      "taps": 0
+    },
+    "packaging": [
+      "Source, packaged, and installed UI smoke checks passed",
+      "Installed EXE SHA256 matches build",
+      "Desktop shortcut updated to 0.1.4"
+    ]
+  },
+  "setup_popup_0.1.5": {
+    "regression_tests": 44,
+    "result": "PASS",
+    "ui_check": {
+      "default": "Visual skull detection",
+      "popup_actions": [
+        "panel",
+        "go",
+        "skull",
+        "restart",
+        "check"
+      ],
+      "required_height": 795,
+      "running_app_untouched": true
+    },
+    "packaging": [
+      "Separate data directory for smoke checks; active installation not closed or reconfigured",
+      "Packaged and installed UI smoke checks passed",
+      "Installed executable hash matched build",
+      "Desktop shortcut updated for next launch"
+    ]
+  }
+}

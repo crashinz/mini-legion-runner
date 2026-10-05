@@ -1,0 +1,20 @@
+.venv/
+build/
+dist/
+__pycache__/
+*.spec
+test-output/
+inspection/
+release/
+# Local recording analysis and future-video references stay on this computer.
+inspect_*.py
+prepare_*.py
+verify_recording.py
+future_work.json
+# Runtime data and credentials never belong in the repository.
+settings.json
+*.log
+.env
+.env.*
+*.mp4
+*.apk

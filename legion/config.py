@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import sys
+import copy
+
+SNAKEBOG_IDS = {'f1002', 'S_f1002'}
+
+STEPS = ["Red reward chest", "Open all", "Confirm rewards", "Again (top)",
+         "Challenge again", "Confirm clear reward", "Confirm party reminder", "Start dungeon", "Ready"]
+
+
+def assets():
+    return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent)) / "assets"
+
+
+def data_dir():
+    result = Path(os.environ.get("MINILEGION_DATA", str(Path(os.environ.get("APPDATA", str(Path.home()))) / "MiniLegionRunner")))
+    result.mkdir(parents=True, exist_ok=True)
+    return result
+
+
+def defaults():
+    return {"adb": "", "serial": "", "bosses": 4, "runs": 1, "mode": "Visual skull detection",
+            "waits": [[90, 120] for _ in range(4)], "max_wait": 600, "panel": [12/900, 908/1600, 416/900, 1149/1600],
+            "threshold": .84, "restart": [], "screen_ratio": None, "scroll_limit": 16,
+            "step_delay": 2.5, "load_wait": 12, "calibrated": False, "roster": [], "portrait_threshold": .88}
+
+
+def load():
+    config = defaults()
+    path = data_dir() / "settings.json"
+    if path.exists():
+        config.update(json.loads(path.read_text(encoding="utf-8")))
+    elif (assets()/'snakebog.json').exists():
+        config.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf-8')))
+    # Versions 0.1.0/0.1.1 cleared the portraits when the plain Snakebog entry
+    # was selected. Repair that saved selection without resetting run options.
+    if config.get('catalog_id') in SNAKEBOG_IDS and not config.get('roster'):
+        apply_catalog_roster(config, {'id': config['catalog_id'],
+                                     'name': 'Snakebog' if config['catalog_id']=='f1002' else 'Snakebog (Hero)'})
+        save(config)
+    if not config.get('selection_mode'):
+        config['selection_mode']='skull_order'
+        shared_setup(config)
+        save(config)
+    return config
+
+
+def shared_setup(config):
+    preset=json.loads((assets()/'snakebog.json').read_text(encoding='utf-8'))
+    for key in ('panel','screen_ratio','panel_header_template','panel_header_box'):
+        if not config.get('calibrated') or key not in config:
+            config[key]=copy.deepcopy(preset[key])
+    if len(config.get('restart', [])) != len(STEPS):
+        config['restart']=copy.deepcopy(preset['restart'])
+    config['calibrated']=True
+    config.pop('dungeon_template',None)
+
+
+def apply_catalog_roster(config, dungeon):
+    """Select catalog metadata and attach known image samples when available."""
+    if dungeon['id'] in SNAKEBOG_IDS:
+        preset=json.loads((assets()/'snakebog.json').read_text(encoding='utf-8'))
+        names=preset['boss_names']
+        existing_names=config.get('boss_names', [])
+        same_order=existing_names==names
+        # Keep custom samples and timing choices for this same known roster.
+        preserve={}
+        if same_order and len(config.get('waits', []))==8:
+            preserve['waits']=copy.deepcopy(config['waits'])
+        if same_order and config.get('catalog_id') in SNAKEBOG_IDS and len(config.get('roster', []))==8:
+            for key in ('roster','panel','screen_ratio'):
+                if key in config: preserve[key]=copy.deepcopy(config[key])
+        if len(config.get('restart', []))==len(STEPS) and config.get('catalog_id') in SNAKEBOG_IDS:
+            preserve['restart']=copy.deepcopy(config['restart'])
+        # The user's timing mode is independent of selecting a dungeon.
+        if 'mode' in config: preserve['mode']=config['mode']
+        config.update(preset)
+        config.update(preserve)
+        config.update(profile='Snakebog (Normal / Hero) — configured',catalog_id=dungeon['id'],
+                      dungeon_template='snakebog/dungeon-family.png')
+        config['selection_mode']='skull_order'
+        shared_setup(config)
+        return True
+    names=[boss['name'] for boss in dungeon['bosses']]
+    keep=config.get('catalog_id')==dungeon['id'] and config.get('boss_names')==names
+    config.update(profile=dungeon['name'],catalog_id=dungeon['id'],boss_names=names,bosses=len(names))
+    if not keep:
+        config.update(roster=[],waits=[[90,120] for _ in names])
+        config.pop('dungeon_template',None)
+        config.pop('panel_header_template',None)
+    config['selection_mode']='skull_order'
+    shared_setup(config)
+    return bool(names)
+
+
+def save(config):
+    path = data_dir() / "settings.json"
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(config, indent=2), encoding="utf-8")
+    temp.replace(path)
+
+
+def template_path(name):
+    custom = data_dir() / f"{name}.png"
+    return custom if custom.exists() else assets() / f"{name}.png"
+
+
+def resolve_template(filename):
+    local = data_dir()/filename
+    return local if local.exists() else assets()/filename

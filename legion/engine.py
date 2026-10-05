@@ -1,0 +1,457 @@
+from __future__ import annotations
+
+import threading
+import time
+import random
+from PIL import Image
+
+from .config import data_dir, template_path, resolve_template
+from .vision import normalized, matches, first_target, pixel_box
+
+
+class Stopped(Exception):
+    pass
+
+
+class RunError(RuntimeError):
+    pass
+
+
+class Control:
+    def __init__(self):
+        self.stop = threading.Event()
+        self.paused = threading.Event()
+        self.paused_seconds = 0.
+
+    def check(self):
+        start=time.monotonic()
+        paused=self.paused.is_set()
+        while self.paused.is_set() and not self.stop.is_set():
+            self.stop.wait(.1)
+        if paused: self.paused_seconds += time.monotonic()-start
+        if self.stop.is_set():
+            raise Stopped()
+
+    def active_time(self):
+        return time.monotonic()-self.paused_seconds
+
+    def wait(self, seconds):
+        remaining = float(seconds)
+        while remaining > 0:
+            self.check()
+            start = time.monotonic()
+            self.stop.wait(min(.1, remaining))
+            if not self.paused.is_set():
+                remaining -= time.monotonic() - start
+        self.check()
+
+
+class Runner:
+    def __init__(self, adb, config, control, emit=lambda *args: None):
+        self.adb, self.cfg, self.control, self.emit = adb, config, control, emit
+        self.go = Image.open(template_path("go")).convert("RGB")
+        self.skull = Image.open(template_path("skull")).convert("RGB")
+        self.native_size = None
+        self.last_image = None
+        self.portraits = [Image.open(resolve_template(row['template'])).convert('RGB') for row in config.get('roster', [])]
+        self.skull_order = config.get('selection_mode') == 'skull_order'
+
+    def log(self, text):
+        self.emit("log", text)
+
+    def screen(self):
+        self.control.check()
+        image = self.adb.screenshot()
+        if self.native_size and image.size != self.native_size:
+            raise RunError("LDPlayer resolution changed. Recalibrate before continuing.")
+        self.native_size = image.size
+        expected = self.cfg.get("screen_ratio")
+        if expected and abs(image.height / image.width - expected) > .025:
+            raise RunError("The screen shape changed. Recalibrate the boss panel.")
+        self.last_image = normalized(image)
+        self.emit("image", self.last_image)
+        return self.last_image
+
+    def tap(self, x, y, validator=None):
+        self.control.check()
+        if validator:
+            point=validator(self.screen())
+            if point is None: return False
+            x,y=point
+        self.control.check()
+        factor = self.native_size[0] / 780
+        self.adb.tap(x * factor, y * factor)
+        return True
+
+    def recover(self, work):
+        while True:
+            try:
+                return work()
+            except RunError as exc:
+                if self.last_image:
+                    self.last_image.save(data_dir()/'last-issue.png')
+                self.control.paused.set()
+                self.emit('attention', str(exc) + ' Paused; fix the screen and press F8 to retry this stage.')
+                self.control.check()
+
+    def scroll(self, down, distance=.25):
+        self.control.check()
+        self.ensure_dungeon_screen(self.screen())
+        left, top, right, bottom = pixel_box(self.cfg["panel"], self.last_image)
+        x = left + (right-left) * .40
+        y1, y2 = top + (bottom-top)*.75, top + (bottom-top)*(.75-distance)
+        if not down:
+            y1, y2 = y2, y1
+        factor = self.native_size[0] / 780
+        self.control.check()
+        self.adb.swipe(x*factor, y1*factor, x*factor, y2*factor, 650)
+        self.control.wait(.8)
+
+    def panel_same(self, first, second):
+        import numpy as np
+        box = pixel_box(self.cfg["panel"], first)
+        a, b = np.array(first.crop(box), dtype=float), np.array(second.crop(box), dtype=float)
+        return abs(a-b).mean() < 2.5
+
+    def visible(self, image):
+        result = {}
+        left,top,right,bottom=self.cfg['panel']
+        portrait_box=(left,top,left+(right-left)*.25,bottom)
+        for index, portrait in enumerate(self.portraits):
+            hits = matches(image, portrait, portrait_box, self.cfg['portrait_threshold'], scales=(1,))
+            if len(hits) > 1:
+                raise RunError(f"Boss {index+1}'s portrait matches multiple rows. Teach a more distinctive crop.")
+            if hits:
+                result[index] = hits[0]
+        return result
+
+    def ensure_dungeon_screen(self,image):
+        if self.cfg.get('dungeon_template'):
+            template=Image.open(resolve_template(self.cfg['dungeon_template']))
+            if not matches(image,template,self.cfg['dungeon_box'],self.cfg['threshold']):
+                raise RunError('The selected dungeon name is not visible. Close menus or choose the correct profile.')
+        if self.cfg.get('panel_header_template'):
+            template=Image.open(resolve_template(self.cfg['panel_header_template']))
+            if not matches(image,template,self.cfg['panel_header_box'],self.cfg['threshold']):
+                raise RunError('DG Goal is covered, collapsed, or on another screen. Close menus and expand the list.')
+
+    def rewind(self):
+        current = self.screen()
+        for _ in range(self.cfg["scroll_limit"]):
+            if 0 in self.visible(current):
+                return current
+            self.scroll(False)
+            current = self.screen()
+        raise RunError("Could not find the taught first boss. Check DG Goal and your portrait crops.")
+
+    def row_status(self, image, index, portrait):
+        expected_y = portrait.y + self.cfg['roster'][index]['status_dy']
+        go = matches(image, self.go, self.cfg['panel'], self.cfg['threshold'])
+        skull = matches(image, self.skull, self.cfg['panel'], self.cfg['threshold'])
+        nearby = [(kind, h) for kind, hits in [('go', go), ('skull', skull)] for h in hits
+                  if abs(h.y-expected_y) < 18 and h.x > portrait.x + 30]
+        if len(nearby) != 1:
+            return None, None
+        return nearby[0]
+
+    def status_rows(self, image):
+        """Use a common row center: the tight Go sample sits above the skull sample."""
+        left,top,right,bottom=self.cfg['panel']
+        box=(left+(right-left)*.75,top,right,bottom)
+        rows=[(kind,hit,hit.y+(6.5 if kind=='go' else 0))
+              for kind,template in [('go',self.go),('skull',self.skull)]
+              for hit in matches(image,template,box,self.cfg['threshold'])]
+        rows.sort(key=lambda row:row[2])
+        if any(b[2]-a[2]<35 for a,b in zip(rows,rows[1:])):
+            raise RunError('Overlapping Go/skull detections. Recheck the DG Goal list.')
+        return rows
+
+    def begin_ordered_list(self):
+        """Return to the top before counting, including when starting mid-dungeon."""
+        self.log('Returning DG Goal to the top before counting bosses.')
+        self.portraits=[]
+        self.cfg['roster']=[]
+        stable=0
+        for attempt in range(max(self.cfg['scroll_limit'],self.cfg['bosses']*2+3)):
+            before=self.screen(); self.ensure_dungeon_screen(before)
+            # A longer final drag distinguishes the edge from an occasional sticky drag.
+            self.scroll(False, distance=.40 if stable>=2 else .25)
+            after=self.screen(); self.ensure_dungeon_screen(after)
+            left,top,right,bottom=pixel_box(self.cfg['panel'],after)
+            stable=stable+1 if self.rows_stationary(before,after) else 0
+            if stable>=3:
+                rows=self.status_rows(after)
+                if rows and 20<=rows[0][2]-top<=50:
+                    self.remember_row(after,rows[0][2])
+                    self.log('Top confirmed; following boss rows downward.')
+                    return
+            if attempt and attempt%6==0:
+                self.log('Still locating the top of DG Goal.')
+        raise RunError('Could not confirm the top of DG Goal. Expand the list and retry.')
+
+    def rows_stationary(self,before,after):
+        """Compare face patches at the same coordinates, ignoring marquee names/world."""
+        left,top,right,bottom=pixel_box(self.cfg['panel'],before)
+        rows=self.status_rows(before)
+        checked=0
+        for kind,hit,center in rows:
+            if center-20<top or center>bottom-18:
+                continue
+            box=(left+30,round(center-20),left+55,round(center-1))
+            patch=before.crop(box)
+            region=((box[0]-2)/before.width,(box[1]-2)/before.height,
+                    (box[2]+2)/before.width,(box[3]+2)/before.height)
+            found=matches(after,patch,region,.94,scales=(1,))
+            if not found or abs(found[0].y-(box[1]+box[3])/2)>1:
+                return False
+            checked+=1
+        return checked>=min(2,self.cfg['bosses'])
+
+    def remember_row(self,image,center):
+        left,top,right,bottom=pixel_box(self.cfg['panel'],image)
+        if center-20<top or center>bottom-18:
+            raise RunError('The next boss row is clipped. Scroll it fully into view.')
+        # Temporary visual anchor, sampled automatically; no catalog portrait required.
+        box=(left+30,round(center-20),left+55,round(center-1))
+        portrait=image.crop(box).convert('RGB')
+        import numpy as np
+        if np.array(portrait).std()<8:
+            raise RunError('The boss row is obscured. Waiting for a clear DG Goal list.')
+        self.portraits.append(portrait)
+        self.cfg['roster'].append({'name':f'Boss {len(self.portraits)}','status_dy':10.5})
+
+    def seek_ordered(self,index):
+        if index<len(self.portraits):
+            return self.seek(index)
+        if index!=len(self.portraits) or not index:
+            raise RunError('Boss order needs to be initialized from the top.')
+        for attempt in range(self.cfg['scroll_limit']*4):
+            image=self.screen(); self.ensure_dungeon_screen(image)
+            seen=self.visible(image)
+            previous=seen.get(index-1)
+            if previous:
+                kind,hit=self.row_status(image,index-1,previous)
+                if kind!='skull':
+                    raise RunError('The preceding boss has no confirmed skull yet.')
+                rows=self.status_rows(image)
+                following=[row for row in rows if 45<=row[2]-hit.y<=70]
+                _,top,_,bottom=pixel_box(self.cfg['panel'],image)
+                if len(following)==1 and following[0][2]<=bottom-18:
+                    self.control.wait(.6)
+                    fresh=self.screen(); self.ensure_dungeon_screen(fresh)
+                    seen2=self.visible(fresh)
+                    if index-1 in seen2:
+                        kind2,hit2=self.row_status(fresh,index-1,seen2[index-1])
+                        rows2=self.status_rows(fresh)
+                        next2=[r for r in rows2 if kind2=='skull' and 45<=r[2]-hit2.y<=70]
+                        if len(next2)==1 and next2[0][0]==following[0][0] and abs(next2[0][2]-following[0][2])<4:
+                            self.remember_row(fresh,next2[0][2])
+                            return self.seek(index)
+                self.scroll(True)
+            else:
+                # A drag may jump over the boundary: recover the previous row first.
+                self.log('Rechecking the previous skull after scrolling.')
+                self.seek(index-1)
+        raise RunError('Could not find the row directly below the previous skull after four search passes.')
+
+    def seek(self, index):
+        image = self.screen()
+        self.ensure_dungeon_screen(image)
+        # Alternate bounded sweeps; finicky drags can miss a row without ending a run.
+        previous_visible = {}
+        overlap_lost = False
+        for page in range(self.cfg["scroll_limit"] * 4):
+            self.ensure_dungeon_screen(image)
+            if page and page % 6 == 0:
+                self.log(f'Boss {index+1}: still searching up/down, drag {page}.')
+            before = self.visible(image)
+            edge_direction=None
+            if index in before and not overlap_lost:
+                kind, hit = self.row_status(image, index, before[index])
+                _,top,_,bottom=pixel_box(self.cfg['panel'],image)
+                if kind and hit.y > bottom-18:
+                    edge_direction=True
+                    kind=None
+                elif kind and hit.y < top+14:
+                    edge_direction=False
+                    kind=None
+                if kind:
+                    self.control.wait(.6)
+                    fresh = self.screen()
+                    visible = self.visible(fresh)
+                    if index in visible:
+                        kind2, hit2 = self.row_status(fresh, index, visible[index])
+                        if kind2 == kind and abs(hit2.y-hit.y) < 4:
+                            return kind, hit2
+                    self.log("Row is moving; waiting and searching again.")
+                    self.control.wait(.8)
+            down = (page // self.cfg['scroll_limit']) % 2 == 0
+            # Prefer the direction indicated by known neighbors.
+            if before:
+                if index < min(before):
+                    down = False
+                elif index > max(before):
+                    down = True
+            if edge_direction is not None:
+                down=edge_direction
+            self.scroll(down)
+            next_image = self.screen()
+            after = self.visible(next_image)
+            overlap_lost = bool(before and after and not set(before).intersection(after))
+            if overlap_lost:
+                self.log("Scroll jumped past the overlapping rows; searching back for the expected portrait.")
+            image = next_image
+        raise RunError(f"Could not verify boss {index+1} after four search passes. Check its taught portrait or list position.")
+
+    def wait_for_boss(self, index, hit):
+        low, high = self.cfg["waits"][index]
+        seconds = random.uniform(low, high)
+        timed = self.cfg["mode"] == "Per-boss timers"
+        if timed:
+            self.log(f"Boss {index+1}: random wait {seconds:.1f}s ({low:g}–{high:g}s), then checking its skull.")
+            self.control.wait(seconds)
+            budget = 8
+        else:
+            self.log(f"Boss {index+1}: watching for its skull (limit {self.cfg['max_wait']} seconds).")
+            budget = self.cfg["max_wait"]
+        elapsed, consecutive, missing = 0., 0, 0
+        while elapsed < budget:
+            started=self.control.active_time()
+            image = self.screen()
+            visible = self.visible(image)
+            missing=missing+1 if index not in visible else 0
+            if missing >= 3:
+                self.log(f'Boss {index+1}: portrait obscured or moved; searching the list again.')
+                self.seek(index)
+                image=self.last_image
+                visible=self.visible(image)
+                missing=0
+            killed = index in visible and self.row_status(image, index, visible[index])[0] == 'skull'
+            consecutive = consecutive + 1 if killed else 0
+            if consecutive >= 2:
+                self.log(f"Boss {index+1}: defeated (skull confirmed).")
+                return
+            self.control.wait(1.2)
+            elapsed += max(1.2,self.control.active_time()-started)
+        raise RunError(f"Boss {index+1}: no confirmed skull. Stopped before selecting another boss. Adjust the wait or check the game.")
+
+    def restart(self):
+        for index, step in enumerate(self.cfg["restart"]):
+            self.log(f"Restart: {step['name']}")
+            self.recover(lambda: self.restart_step(index, step))
+        self.control.wait(self.cfg["load_wait"])
+
+    def step_hit(self, image, step):
+        if step['template']=='snakebog/step-1.png':
+            alert=Image.open(resolve_template('snakebog/reward-alert.png')).convert('RGB')
+            badges=matches(image,alert,(.03,.40,.17,.53),self.cfg['threshold'])
+            if len(badges)==1:
+                return badges[0]
+        template = Image.open(resolve_template(step['template'])).convert('RGB')
+        x, y = step['point']
+        box = [max(0,x-.10),max(0,y-.055),min(1,x+.10),min(1,y+.055)]
+        hits = matches(image, template, box, self.cfg['threshold'], scales=(1,))
+        if step['template']=='snakebog/step-1.png':
+            # Native capture without the bright sparkle baked into the video sample.
+            alternate=Image.open(resolve_template('snakebog/chest-native.png')).convert('RGB')
+            hits += matches(image,alternate,box,self.cfg['threshold'],scales=(1,))
+        return max(hits,key=lambda h:h.score) if hits else None
+
+    def later_optional_screen(self, image, index):
+        for later in self.cfg['restart'][index+1:]:
+            if self.step_hit(image,later):
+                return later['name']
+            if not later.get('optional'):
+                break
+        if index == len(self.cfg['restart'])-1 and self.portraits:
+            if self.skull_order:
+                try:
+                    self.ensure_dungeon_screen(image)
+                    rows=self.status_rows(image)
+                    if rows and all(row[0]=='go' for row in rows): return 'new dungeon Go list'
+                except RunError:
+                    pass
+                return None
+            visible=self.visible(image)
+            if 0 in visible and self.row_status(image,0,visible[0])[0] == 'go':
+                return 'first boss'
+        return None
+
+    def restart_step(self, index, step):
+        confirmed = None
+        for _ in range(45):
+            image=self.screen()
+            if step.get('auto_wait'):
+                next_screen=self.later_optional_screen(image,index)
+                if next_screen:
+                    self.log(f"Timed reward screen passed; recognized {next_screen}.")
+                    return
+                self.control.wait(.35)
+                continue
+            hit=self.step_hit(image,step)
+            if hit:
+                if confirmed and abs(hit.x-confirmed.x)<5 and abs(hit.y-confirmed.y)<5:
+                    # Recheck immediately before tapping: Clear Reward can vanish in five seconds.
+                    self.control.check()
+                    fresh=self.screen()
+                    current=self.step_hit(fresh,step)
+                    if current:
+                        self.tap(current.x+step['offset'][0],current.y+step['offset'][1])
+                        self.control.wait(step['delay'])
+                        return
+                    confirmed=None
+                    continue
+                confirmed=hit
+            else:
+                confirmed=None
+                if step.get('optional'):
+                    next_screen=self.later_optional_screen(image,index)
+                    if next_screen:
+                        self.log(f"{step['name']} already passed; recognized {next_screen}.")
+                        return
+            self.control.wait(.35)
+        raise RunError(f"Could not recognize '{step['name']}' or its allowed next screen.")
+
+    def run(self):
+        completed = 0
+        while self.cfg["runs"] == 0 or completed < self.cfg["runs"]:
+            self.log(f"Dungeon {completed+1}: finding the first unfinished boss.")
+            if self.skull_order:
+                self.recover(self.begin_ordered_list)
+            for index in range(self.cfg["bosses"]):
+                kind, hit = self.recover(lambda: self.seek_ordered(index) if self.skull_order else self.seek(index))
+                if kind == 'skull':
+                    self.log(f"Boss {index+1}: portrait and existing skull confirmed; already defeated.")
+                    continue
+                self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")
+                def validate(image):
+                    self.ensure_dungeon_screen(image)
+                    visible=self.visible(image)
+                    if index in visible:
+                        kind,current=self.row_status(image,index,visible[index])
+                        if kind=='go': return current.x,current.y
+                        if kind=='skull': return None
+                    raise RunError(f'Boss {index+1} changed before starting the encounter. Rechecking required.')
+                tapped=self.recover(lambda: self.tap(hit.x, hit.y, validate))
+                if tapped is False:
+                    self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
+                    continue
+                self.control.wait(2)
+                self.recover(lambda: self.wait_for_boss(index, hit))
+            completed += 1
+            self.emit("count", completed)
+            # Loot is claimed on the final run, but never enter a surplus dungeon.
+            final = self.cfg["runs"] and completed >= self.cfg["runs"]
+            if self.cfg["restart"]:
+                original = self.cfg["restart"]
+                if final:
+                    self.cfg["restart"] = original[:3]
+                try:
+                    self.restart()
+                finally:
+                    self.cfg["restart"] = original
+            elif not final:
+                raise RunError("Teach the restart sequence before repeating dungeons.")
+            if final:
+                self.log("Finished the requested dungeon count." + ("" if self.cfg["restart"] else " Reward chest was left for you."))
+                return

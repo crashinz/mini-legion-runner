@@ -1,0 +1,23 @@
+# Mini Legion Runner
+
+A Windows helper for repeating Mini Legion dungeons in LDPlayer.
+
+## Run the app
+
+Download the Windows ZIP from this private repository's Releases page. Extract the whole folder, then open **Mini Legion Runner.exe**. Keep the `_internal` folder beside the executable. Python is not required.
+
+Enable local ADB debugging in LDPlayer. Open the dungeon with DG Goal expanded, select a dungeon from the catalog or enter its boss count, choose the number of repeats, and press **Start**.
+
+**F8** pauses or resumes; **F9** stops. Visual skull detection is selected at launch. Per-boss timers support fresh random minimum/maximum waits and still verify the skull before advancing.
+
+The runner follows the boss list in order, confirms defeated bosses by their skulls, recovers from missed scrolling, and uses the shared reward/restart menus. The reward chest's red **!** is recognized directly. Optional calibration controls are grouped under **Setup**. Use **Open guide** in the app for details.
+
+Settings and logs are saved locally in `%APPDATA%\MiniLegionRunner`. The app does not upload gameplay screenshots or account data. This repository includes small game UI recognition samples and cropped regression fixtures; raw recordings, full screenshots, emulator packages, personal settings, and local analysis files are excluded.
+
+## Develop and build
+
+Python 3.12 is used for development. From PowerShell, run `./build.ps1` to create a virtual environment if needed, install dependencies, run the regression suite, and build the Windows folder in `dist/Mini Legion Runner`.
+
+Run tests directly with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`.
+
+The GUI can be checked with `--smoke-test`. Set `MINILEGION_DATA` to a temporary directory when testing alongside an existing installation so its settings and logs stay separate.
