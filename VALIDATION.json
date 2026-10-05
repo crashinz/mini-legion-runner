@@ -1,7 +1,7 @@
 {
-  "date": "2026-10-04",
-  "version": "0.2.0",
-  "regression_tests": 65,
+  "date": "2026-10-05",
+  "version": "0.2.1",
+  "regression_tests": 79,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
   "korsen_algar_misses": 0,
@@ -132,5 +132,28 @@
       "Neither live party movement nor damage avoided has been measured yet"
     ],
     "installed_exe_sha256": "209474EB81B864079E7E07442816A36A350010DFEC4FB2F23E6190A319DC4383"
+  },
+  "map_navigation_0.2.1": {
+    "checks": [
+      "79 automated tests pass",
+      "Snakebog Normal/Hero share map resource 2002: 117x73 cells, 2645 statically walkable",
+      "Scenery alignment agrees with independently visible minimap location (104,46)",
+      "Camera translation, blank-frame rejection, obstacle crossings and map-edge clipping covered",
+      "8 of 10 checked warning frames produced a mapped escape target with projected party clearance; 2 uncertain fits produced no input",
+      "Actual recruitment-banner failure frame accepted after corroborating visible boss markers; dimmed and missing panels rejected"
+    ],
+    "scope": "Bundled map navigation for Snakebog Normal/Hero; other maps retain visual ground estimates",
+    "limits": [
+      "Live movement and party damage avoidance require another supervised run",
+      "Static map excludes dynamic gates and actors",
+      "Straight visible routes only; no stale alignment reuse",
+      "Party formation and warning extents are estimated"
+    ],
+    "packaging": [
+      "Packaged and installed map/import self-tests passed",
+      "Packaged and installed UI smoke checks passed with isolated settings",
+      "Installed executable and navigation asset hashes match build",
+      "Windows ZIP integrity passed; desktop shortcut points to 0.2.1"
+    ]
   }
 }

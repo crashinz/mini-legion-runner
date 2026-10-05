@@ -1,0 +1,28 @@
+Snakebog static navigation reference (Normal and Hero, map resource 2002)
+
+snakebog.npz contains the decoded 117 x 73 walkability grid, world dimensions
+7000 x 4343, cell size 60 x 60, and 24,000 SIFT scenery feature points/descriptors.
+It contains no account state or gameplay screenshots. The reference is bundled;
+the runner does not download map assets at runtime.
+
+Source: the installed client MapBgLayer.ts, ThingUtils.ts, MapTile.ts and the
+public game assets that those modules load:
+https://yx-res.tdynast.com/azeroth_res/remote_res_haiwai/config/2002.bin
+https://yx-res.tdynast.com/azeroth_res/remote_res_haiwai/map/2002/r1_c1.jpg
+(tile rows 1-9, columns 1-14; 512 pixels per tile)
+
+Version-8 grid data uses little-endian fields and run-length (uint16 state,
+uint8 repetition count) pairs. Terrain is (state >> 1) & 127; values below
+ROADTYPE.HINDER (6) are statically walkable. The array has 2,645 walkable cells.
+Coordinates are map pixels from the top-left; the client uses negative Y in
+world space and converts abs(Y) to the grid row.
+
+Reference generation: assemble tiles at their map coordinates, crop to world
+dimensions, convert to grayscale, resize by 0.5, then SIFT_create with
+nfeatures=24000 and contrastThreshold=.035. Multiply extracted point positions
+by two; store descriptors as uint8, loading as float32 for FLANN matching.
+
+Camera registration is recomputed on each planned movement, without process
+memory, network interception, or injected game code. A weak or missing fit is
+not reused. These are static obstacles: runtime gates, actors, warning areas,
+and party formation are not encoded in this reference.

@@ -21,6 +21,7 @@ class DodgePlan:
     reason: str = ''
     party: tuple[tuple[int,int], ...] = ()
     whole_party_clear: bool = False
+    mapped_ground: np.ndarray | None = None
 
 
 def world_mask(size, panel):
@@ -87,8 +88,13 @@ def party_positions(image,allowed,anchor):
     return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
 
 
-def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140):
-    ground=plausible_ground(image,allowed)
+def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None):
+    if mapped_ground is None:
+        ground=plausible_ground(image,allowed)
+    else:
+        # The map remains readable beneath characters, red fill, and spell effects.
+        edge=cv2.distanceTransform((mapped_ground>0).astype(np.uint8),cv2.DIST_L2,5)
+        ground=((edge>=12)&(allowed>0)).astype(np.uint8)*255
     clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
     safe=(ground>0)&(clearance>=32)
     ax,ay=anchor
@@ -109,12 +115,17 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
             x=round(ax+distance*math.cos(angle)); y=round(ay+distance*math.sin(angle))
             if not (15<=x<image.width-15 and 15<=y<image.height-15) or not safe[y,x]:
                 continue
-            # Skip the unit-occluded area around the anchor, then require a visible route.
+            # Map-backed routes check the complete segment, including the obscured
+            # area around the party. A red warning never makes a wall traversable.
             route=[]
-            for fraction in np.linspace(min(.85,85/distance),1,14):
+            fractions=(np.linspace(0,1,math.ceil(distance/5)+1) if mapped_ground is not None
+                       else np.linspace(min(.85,85/distance),1,14))
+            for fraction in fractions:
                 px=round(ax+(x-ax)*fraction); py=round(ay+(y-ay)*fraction)
-                route.append(bool(ground[py,px] or danger[py,px]))
-            if sum(route)/len(route)<.80:
+                route.append(bool(mapped_ground[py,px]) if mapped_ground is not None
+                             else bool(ground[py,px] or danger[py,px]))
+            route_clear=all(route) if mapped_ground is not None else sum(route)/len(route)>=.80
+            if not route_clear:
                 continue
             group_clearance=formation_clearance(x,y)
             score=distance-min(group_clearance,100)*.12
@@ -127,10 +138,11 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
 
 
 class AvoidanceObserver:
-    def __init__(self, panel, anchor=(.5,.53),party_radius=140):
+    def __init__(self, panel, anchor=(.5,.53),party_radius=140,navigator=None):
         self.panel=panel
         self.anchor_fraction=anchor
         self.party_radius=party_radius
+        self.navigator=navigator
         self.reset()
 
     def reset(self):
@@ -166,11 +178,16 @@ class AvoidanceObserver:
             self.confirmed_at=now
             self.last_danger=expanded.copy()
             self.clear_since=None
-            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius)
+            view=self.navigator.locate(image,self.panel) if self.navigator else None
+            if self.navigator and view is None:
+                return DodgePlan('blocked',expanded,anchor,reason='Warning confirmed; map position could not be verified.',party=party)
+            ground=view.walkable if view is not None else None
+            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground)
             return DodgePlan('candidate' if target else 'blocked',expanded,anchor,target,
                              ('Projected party clearance; verifying after movement.' if whole_party_clear
                               else 'Moving farther out; followers still need rechecking.') if target
-                             else 'Warning confirmed, but no clear ground route is visible.',party,whole_party_clear)
+                             else ('Warning confirmed; no straight walkable escape route found.' if view is not None
+                                   else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground)
         if near:
             return DodgePlan('checking',expanded,anchor,reason='Checking the warning on another frame.')
         # Keep a short hold through a warning's flashing/off phase; never plan from stale pixels.
@@ -222,7 +239,10 @@ class DodgeController:
         if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x] or plan.danger[y,x]:
             return []
         # Recheck terrain locally even if the caller hands us a modified plan.
-        if not plausible_ground(image,allowed)[y,x]: return []
+        if plan.mapped_ground is not None:
+            edge=cv2.distanceTransform((plan.mapped_ground>0).astype(np.uint8),cv2.DIST_L2,5)
+            if edge[y,x]<12: return []
+        elif not plausible_ground(image,allowed)[y,x]: return []
         self.last_move=now; self.attempts+=1
         # The first ground click can be ignored during Auto; the second requests movement.
         return [(x,y),(x,y)]

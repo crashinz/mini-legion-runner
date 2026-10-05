@@ -318,7 +318,7 @@ class App(tk.Tk):
         row=ttk.Frame(body); row.pack(fill='x',pady=(10,0))
         ttk.Label(row,text='Extra room for followers').pack(side='left')
         ttk.Spinbox(row,textvariable=clearance,from_=100,to=240,width=6).pack(side='left',padx=8)
-        ttk.Label(body,text='Uses the normal camera position for your character. At map edges,\nuse Pick character position to mark the feet in the preview.\nGround and warning edges are estimated from the screen;\nlive damage avoidance has not yet been verified.',wraplength=425).pack(anchor='w',pady=10)
+        ttk.Label(body,text='Snakebog uses its walkable map, aligned to visible scenery.\nOther maps currently use visual ground estimates.\nUses the normal camera position for your character; at map edges,\nPick character position can mark the feet in the preview.\nLive party clearance still needs verification.',wraplength=425).pack(anchor='w',pady=10)
         def pick():
             if self.picture is None:
                 return messagebox.showinfo('Avoidance','Capture the game first.',parent=window)
@@ -692,6 +692,8 @@ if __name__=='__main__':
         import av
         av.CodecContext.create('h264','r')
         from legion.config import assets
+        from legion.navigation import MapNavigator
+        MapNavigator(assets()/'navigation'/'snakebog.npz')
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         print('Mini Legion Runner assets and imports OK')
     else:

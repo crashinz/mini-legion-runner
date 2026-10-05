@@ -1,0 +1,126 @@
+import unittest
+from unittest.mock import Mock
+
+import cv2
+import numpy as np
+from PIL import Image, ImageEnhance
+
+from legion.avoidance import AvoidanceObserver, DodgeController, choose_destination, world_mask
+from legion.config import assets
+from legion.engine import Runner, RunError
+from legion.navigation import MapNavigator, project_walkable, valid_transform, navigator_for_config
+from test_avoidance import PANEL, scene
+from test_runner import config, fixture, Device, FastControl
+
+
+class MapTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.navigator=MapNavigator(assets()/'navigation'/'snakebog.npz')
+
+    def test_real_scenery_aligns_with_minimap_position_and_terrain(self):
+        view=self.navigator.locate(fixture('snakebog-scenery'),PANEL)
+        self.assertIsNotNone(view)
+        position=view.screen_to_map @ np.array([390,735,1])
+        # Independently visible minimap coordinates in the source capture: (104,46).
+        self.assertEqual(tuple(np.floor(position/60).astype(int)),(104,46))
+        self.assertEqual(view.walkable[300,120],0)  # cliff
+        self.assertEqual(view.walkable[300,450],255)  # stone floor
+        self.assertLess(view.error,2.5)
+
+    def test_camera_translation_is_recomputed(self):
+        im=fixture('snakebog-scenery')
+        first=self.navigator.locate(im,PANEL)
+        shifted=Image.fromarray(cv2.warpAffine(np.asarray(im),np.float32([[1,0,-60],[0,1,45]]),im.size))
+        second=self.navigator.locate(shifted,PANEL)
+        self.assertIsNotNone(second)
+        original=first.screen_to_map @ np.array([350,300,1])
+        moved=second.screen_to_map @ np.array([290,345,1])
+        self.assertLess(np.linalg.norm(original-moved),3)
+
+    def test_blank_screen_does_not_reuse_previous_alignment(self):
+        self.navigator.locate(fixture('snakebog-scenery'),PANEL)
+        self.assertIsNone(self.navigator.locate(Image.new('RGB',(780,1387)),PANEL))
+
+    def test_out_of_bounds_and_partial_edge_cells_are_blocked(self):
+        grid=np.ones((2,2),bool)
+        result=project_walkable(grid,(10,10),(15,15),np.float32([[1,0,-5],[0,1,-5]]),(30,30))
+        self.assertEqual(result[0,0],0)
+        self.assertEqual(result[19,19],255)
+        self.assertEqual(result[20,20],0)
+
+    def test_repeated_texture_cluster_and_rotated_fit_are_rejected(self):
+        source=np.float32([(x,y) for x in range(0,300,30) for y in range(0,300,30)])
+        selected=np.ones((len(source),1),np.uint8)
+        identity=np.float32([[1,0,0],[0,1,0]])
+        self.assertIsNotNone(valid_transform(source,source,identity,selected))
+        self.assertIsNone(valid_transform(source*.1,source*.1,identity,selected))
+        rotated=np.float32([[0,-1,0],[1,0,0]])
+        self.assertIsNone(valid_transform(source,source@rotated[:,:2].T,rotated,selected))
+
+    def test_off_and_other_dungeons_do_not_load_snakebog_map(self):
+        self.assertIsNone(navigator_for_config({'catalog_id':'S_f1002','avoidance_mode':'Off'}))
+        self.assertIsNone(navigator_for_config({'catalog_id':'f1003','avoidance_mode':'Dodge'}))
+
+
+class MappedRouteTests(unittest.TestCase):
+    def test_map_can_find_ground_hidden_by_spell_colours(self):
+        im=scene('circle',ground=(15,175,150))
+        allowed=world_mask(im.size,PANEL)
+        danger=np.zeros((im.height,im.width),np.uint8);danger[610:820,300:500]=255
+        ground=np.full_like(danger,255)
+        target,whole=choose_destination(im,allowed,danger,(390,735),mapped_ground=ground)
+        self.assertIsNotNone(target)
+        self.assertTrue(whole)
+
+    def test_warning_never_makes_a_wall_crossable(self):
+        im=scene('circle');allowed=world_mask(im.size,PANEL)
+        danger=np.zeros((im.height,im.width),np.uint8);danger[600:860,250:530]=255
+        ground=np.full_like(danger,255)
+        cv2.rectangle(ground,(360,705),(420,765),0,8)
+        target,_=choose_destination(im,allowed,danger,(390,735),mapped_ground=ground)
+        self.assertIsNone(target)
+
+    def test_uncertain_map_alignment_does_not_fall_back_to_colour_guess(self):
+        navigator=Mock();navigator.locate.return_value=None
+        observer=AvoidanceObserver(PANEL,navigator=navigator)
+        observer.update(scene(),0)
+        plan=observer.update(scene('circle'),.3)
+        self.assertEqual(plan.state,'blocked')
+        self.assertIn('map position',plan.reason)
+        self.assertEqual(DodgeController(PANEL).points(scene('circle'),plan,.4,.3),[])
+
+
+class HeaderGuardTests(unittest.TestCase):
+    def image(self):
+        image=fixture('last-alive')
+        image.paste(Image.new('RGB',(260,80)),(70,725))
+        image.paste(fixture('obscured-dg-header'),(130,752))
+        return image
+
+    def test_recruitment_banner_with_visible_rows_is_accepted(self):
+        runner=Runner(None,config(),FastControl())
+        runner.ensure_dungeon_screen(self.image())
+
+    def test_obscured_title_without_boss_rows_is_rejected(self):
+        image=self.image();image.paste(Image.new('RGB',(360,215)),(0,790))
+        with self.assertRaises(RunError):Runner(None,config(),FastControl()).ensure_dungeon_screen(image)
+
+    def test_dimmed_panel_behind_menu_is_rejected(self):
+        image=ImageEnhance.Brightness(self.image()).enhance(.45)
+        with self.assertRaises(RunError):Runner(None,config(),FastControl()).ensure_dungeon_screen(image)
+
+    def test_temporary_obstruction_retries_without_any_taps(self):
+        cfg=config();cfg['avoidance_mode']='Preview'
+        device=Device([Image.new('RGB',(780,1387)),fixture('last-dead')])
+        runner=Runner(device,cfg,FastControl());runner.wait_for_boss(7,None)
+        self.assertEqual(device.taps,[])
+        self.assertGreaterEqual(device.index,3)
+
+    def test_persistent_obstruction_still_pauses(self):
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        device=Device([Image.new('RGB',(780,1387))])
+        runner=Runner(device,cfg,FastControl())
+        with self.assertRaises(RunError):runner.wait_for_boss(7,None)
+        self.assertEqual(device.index,4)
+        self.assertEqual(device.taps,[])

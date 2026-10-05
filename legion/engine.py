@@ -8,6 +8,7 @@ from PIL import Image
 from .config import data_dir, template_path, resolve_template
 from .vision import normalized, matches, first_target, pixel_box
 from .avoidance import AvoidanceObserver, DodgeController, draw_plan
+from .navigation import navigator_for_config
 
 
 class Stopped(Exception):
@@ -60,7 +61,7 @@ class Runner:
         self.capture_started=0.
         self.avoidance_mode=config.get('avoidance_mode','Off')
         self.avoidance=AvoidanceObserver(config['panel'],config.get('avoidance_anchor',[.5,.53]),
-                                        config.get('avoidance_party_radius',140))
+                                        config.get('avoidance_party_radius',140),navigator_for_config(config))
         self.dodging=DodgeController(config['panel'])
         self.last_avoidance_log=0.
         self.live_capture=None
@@ -152,7 +153,18 @@ class Runner:
         if self.cfg.get('panel_header_template'):
             template=Image.open(resolve_template(self.cfg['panel_header_template']))
             if not matches(image,template,self.cfg['panel_header_box'],self.cfg['threshold']):
-                raise RunError('DG Goal is covered, collapsed, or on another screen. Close menus and expand the list.')
+                # Recruitment text may cross the title while the list remains usable.
+                # A weaker title requires two independently recognized status rows.
+                title=matches(image,template,self.cfg['panel_header_box'],.70)
+                statuses=matches(image,self.go,self.cfg['panel'],self.cfg['threshold'])
+                statuses+=matches(image,self.skull,self.cfg['panel'],self.cfg['threshold'])
+                left,top,right,bottom=pixel_box(self.cfg['panel'],image)
+                rows=[]
+                for marker in statuses:
+                    if marker.x>left+.75*(right-left) and all(abs(marker.y-y)>30 for y in rows):
+                        rows.append(marker.y)
+                if not title or len(rows)<2:
+                    raise RunError('DG Goal could not be verified. Close menus and expand the list, then retry.')
 
     def rewind(self):
         current = self.screen()
@@ -375,7 +387,7 @@ class Runner:
         self.emit('image',draw_plan(image,plan,self.avoidance_mode))
         if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:
             self.log(f'Avoidance {self.avoidance_mode.lower()}: '+
-                     (f'ground candidate {plan.destination}.' if plan.destination else plan.reason))
+                     (f'{"walkable-map" if plan.mapped_ground is not None else "visual ground"} candidate {plan.destination}.' if plan.destination else plan.reason))
             self.last_avoidance_log=now
         if self.avoidance_mode!='Dodge': return
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started)
@@ -403,9 +415,18 @@ class Runner:
                  (f' Random wait {minimum:.1f}s.' if timed else ''))
         started=self.control.active_time()
         consecutive=missing=0
+        obscured=0
         while self.control.active_time()-started<budget:
             image=self.screen()
-            self.ensure_dungeon_screen(image)
+            try:
+                self.ensure_dungeon_screen(image)
+                obscured=0
+            except RunError:
+                obscured+=1
+                if obscured>=4: raise
+                self.avoidance.reset()
+                self.control.wait(.25)
+                continue
             visible=self.visible(image)
             defeated=index in visible and self.row_status(image,index,visible[index])[0]=='skull'
             consecutive=consecutive+1 if defeated else 0
