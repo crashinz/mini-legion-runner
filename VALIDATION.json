@@ -1,7 +1,7 @@
 {
   "date": "2026-10-05",
-  "version": "0.2.1",
-  "regression_tests": 79,
+  "version": "0.2.2",
+  "regression_tests": 84,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
   "korsen_algar_misses": 0,
@@ -154,6 +154,27 @@
       "Packaged and installed UI smoke checks passed with isolated settings",
       "Installed executable and navigation asset hashes match build",
       "Windows ZIP integrity passed; desktop shortcut points to 0.2.1"
+    ]
+  },
+  "algar_warning_0.2.2": {
+    "cause": "Pink-only pixel test rejected orange-red warning blended over yellow floor",
+    "fix": "Compare current pixels with registered normal map colours; unchanged scenery remains excluded",
+    "checks": [
+      "84 tests pass",
+      "Algar recording replay: candidates at 32.25-33.0 seconds and 57.25-58.25 seconds",
+      "Recorded Algar frame passes the full observer/controller path and requests two simulated movement taps; no live input sent",
+      "Local replay mean frame processing 347ms; max 522ms",
+      "Warning-animation JSON confirms expanding and fading rings then translucent fill; code supports five shape types and scales duration to castingTime",
+      "Original Sareal and Eldrin recording checkpoints remain detected; colour branches cannot erase existing pink detections"
+    ],
+    "limits": [
+      "Live movement and party clearance still need a new supervised trial",
+      "Early thin rings are still filtered to avoid the permanent target circle; recognition currently depends on a sufficiently large visible warning area"
+    ],
+    "packaging": [
+      "Packaged and installed map-colour import and UI smoke tests passed",
+      "Installed EXE and colour-reference hashes match build",
+      "ZIP integrity test passed"
     ]
   }
 }

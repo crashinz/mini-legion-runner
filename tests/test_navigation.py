@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageEnhance
 
-from legion.avoidance import AvoidanceObserver, DodgeController, choose_destination, world_mask
+from legion.avoidance import AvoidanceObserver, DodgeController, choose_destination, world_mask, warning_regions
 from legion.config import assets
 from legion.engine import Runner, RunError
 from legion.navigation import MapNavigator, project_walkable, valid_transform, navigator_for_config
@@ -64,6 +64,38 @@ class MapTests(unittest.TestCase):
 
 
 class MappedRouteTests(unittest.TestCase):
+    def test_extra_ground_colour_evidence_preserves_existing_pink_detection(self):
+        image=scene('circle');allowed=world_mask(image.size,PANEL)
+        original=warning_regions(image,allowed)
+        background=np.full((image.height,image.width,3),(235,195,115),np.uint8)
+        combined=warning_regions(image,allowed,background,allowed)
+        self.assertGreater(np.count_nonzero(original),2500)
+        self.assertTrue(np.all(combined[original>0]>0))
+
+    def test_recorded_algar_warning_requires_background_colour_comparison(self):
+        warning=fixture('algar-warning-floor')
+        normal=np.asarray(fixture('algar-normal-floor'))
+        allowed=np.full((warning.height,warning.width),255,np.uint8)
+        self.assertEqual(np.count_nonzero(warning_regions(warning,allowed)),0)
+        self.assertGreater(np.count_nonzero(warning_regions(warning,allowed,normal,allowed)),2500)
+
+    def test_unchanged_orange_ground_is_not_a_warning(self):
+        normal=fixture('algar-normal-floor')
+        allowed=np.full((normal.height,normal.width),255,np.uint8)
+        self.assertEqual(np.count_nonzero(warning_regions(normal,allowed,np.asarray(normal),allowed)),0)
+
+    def test_new_blue_spell_colour_is_not_a_red_warning(self):
+        image=Image.new('RGB',(160,100),(80,80,220))
+        normal=np.full((100,160,3),(230,185,110),np.uint8)
+        allowed=np.full((100,160),255,np.uint8)
+        self.assertEqual(np.count_nonzero(warning_regions(image,allowed,normal,allowed)),0)
+
+    def test_static_map_colour_reference_is_bundled(self):
+        nav=MapNavigator(assets()/'navigation'/'snakebog.npz')
+        self.assertIsNotNone(nav.colour)
+        view=nav.locate(fixture('snakebog-scenery'),PANEL)
+        self.assertEqual(view.background.shape,(1387,780,3))
+
     def test_map_can_find_ground_hidden_by_spell_colours(self):
         im=scene('circle',ground=(15,175,150))
         allowed=world_mask(im.size,PANEL)

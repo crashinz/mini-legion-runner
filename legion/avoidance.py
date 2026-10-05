@@ -43,8 +43,24 @@ def warning_pixels(image):
     return ((red-green>18)&(blue-green>4)&(red-blue>10)&(red>100)&(red<240)).astype(np.uint8)*255
 
 
-def warning_regions(image, allowed):
-    pixels=cv2.bitwise_and(warning_pixels(image),allowed)
+def warning_regions(image, allowed, background=None, walkable=None):
+    original=filled_regions(warning_pixels(image),allowed)
+    if background is not None:
+        # The same red overlay is pink on stone and orange-red on yellow earth.
+        # Compare against the registered map so existing warm scenery is not danger.
+        current=cv2.GaussianBlur(np.asarray(image.convert('RGB'),dtype=np.float32),(5,5),0)
+        normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
+        r,g,b=current[:,:,0],current[:,:,1],current[:,:,2]
+        br,bg,bb=normal[:,:,0],normal[:,:,1],normal[:,:,2]
+        changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&
+                 (b<bb*1.2+8)&(r>br*.72)&(r>110))
+        if walkable is not None: changed&=walkable>0
+        return cv2.bitwise_or(original,filled_regions(changed.astype(np.uint8)*255,allowed))
+    return original
+
+
+def filled_regions(pixels,allowed):
+    pixels=cv2.bitwise_and(pixels,allowed)
     # Thin permanent target rings and isolated damage text do not survive this step.
     clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
     clean=cv2.morphologyEx(clean,cv2.MORPH_CLOSE,np.ones((11,11),np.uint8))
@@ -156,7 +172,9 @@ class AvoidanceObserver:
     def update(self,image,now):
         allowed=world_mask(image.size,self.panel)
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
-        raw=warning_regions(image,allowed)
+        view=self.navigator.locate(image,self.panel) if self.navigator else None
+        raw=warning_regions(image,allowed,view.background if view is not None else None,
+                            view.walkable if view is not None else None)
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
         expanded=(distance<=90).astype(np.uint8)*255
@@ -178,7 +196,6 @@ class AvoidanceObserver:
             self.confirmed_at=now
             self.last_danger=expanded.copy()
             self.clear_since=None
-            view=self.navigator.locate(image,self.panel) if self.navigator else None
             if self.navigator and view is None:
                 return DodgePlan('blocked',expanded,anchor,reason='Warning confirmed; map position could not be verified.',party=party)
             ground=view.walkable if view is not None else None

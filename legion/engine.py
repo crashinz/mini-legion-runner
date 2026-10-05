@@ -64,6 +64,7 @@ class Runner:
                                         config.get('avoidance_party_radius',140),navigator_for_config(config))
         self.dodging=DodgeController(config['panel'])
         self.last_avoidance_log=0.
+        self.last_stale_warning_log=0.
         self.live_capture=None
         self.last_video_frame=0.
 
@@ -391,6 +392,10 @@ class Runner:
             self.last_avoidance_log=now
         if self.avoidance_mode!='Dodge': return
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started)
+        if plan.destination and not points and time.monotonic()-self.capture_started>.9:
+            if now-self.last_stale_warning_log>2:
+                self.log('Warning detected, but the image became too old to use. Refreshing before movement.')
+                self.last_stale_warning_log=now
         if points:
             self.log(f'Dodge: ground {plan.destination}; {len(plan.party)}/5 party positions visible; '+
                      ('projected clearance reached' if plan.whole_party_clear else 'moving farther out')+

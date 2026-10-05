@@ -14,6 +14,7 @@ class MapView:
     walkable: np.ndarray
     inliers: int
     error: float
+    background: np.ndarray | None = None
 
 
 def registration_mask(size, panel):
@@ -69,12 +70,17 @@ def project_walkable(grid, cell_size, world_size, matrix, size):
 
 class MapNavigator:
     def __init__(self, path):
+        from pathlib import Path
+        path=Path(path)
         with np.load(path, allow_pickle=False) as data:
             self.points = data['points'].astype(np.float32)
             self.descriptors = data['descriptors'].astype(np.float32)
             self.grid = data['walkable'].astype(bool)
             self.cell_size = data['cell_size']
             self.world_size = data['world_size']
+        from PIL import Image
+        colour_path=path.with_name(path.stem+'-colour.webp')
+        self.colour=np.asarray(Image.open(colour_path).convert('RGB')) if colour_path.exists() else None
         self.detector = cv2.SIFT_create(nfeatures=2600, contrastThreshold=.04)
         self.full_detector = cv2.SIFT_create(nfeatures=5000, contrastThreshold=.04)
         self.matcher = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=50))
@@ -106,7 +112,13 @@ class MapNavigator:
             if quality is None:
                 continue
             walkable = project_walkable(self.grid, self.cell_size, self.world_size, matrix, image.size)
-            return MapView(matrix, walkable, *quality)
+            background=None
+            if self.colour is not None:
+                yy,xx=np.indices((image.height,image.width),dtype=np.float32)
+                mx=(matrix[0,0]*xx+matrix[0,1]*yy+matrix[0,2])*(self.colour.shape[1]/self.world_size[0])
+                my=(matrix[1,0]*xx+matrix[1,1]*yy+matrix[1,2])*(self.colour.shape[0]/self.world_size[1])
+                background=cv2.remap(self.colour,mx.astype(np.float32),my.astype(np.float32),cv2.INTER_LINEAR)
+            return MapView(matrix, walkable, *quality, background)
         return None
 
 

@@ -4,6 +4,9 @@ snakebog.npz contains the decoded 117 x 73 walkability grid, world dimensions
 7000 x 4343, cell size 60 x 60, and 24,000 SIFT scenery feature points/descriptors.
 It contains no account state or gameplay screenshots. The reference is bundled;
 the runner does not download map assets at runtime.
+snakebog-colour.webp is the static map artwork resized to 3500 x 2172. It lets
+warning detection compare the current ground colour against its normal colour,
+including orange-red warnings on yellow terrain. It contains no player imagery.
 
 Source: the installed client MapBgLayer.ts, ThingUtils.ts, MapTile.ts and the
 public game assets that those modules load:

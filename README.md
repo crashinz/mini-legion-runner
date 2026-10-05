@@ -16,6 +16,8 @@ The runner follows the boss list in order, confirms defeated bosses by their sku
 
 Scrolling recruitment text can temporarily overlap DG Goal. The runner can verify a partially obscured title using two distinct boss status rows, and briefly retries unverified frames before pausing. Dimmed menus and missing boss rows remain rejected.
 
+Snakebog warning detection compares the current ground with its registered normal map colour. This includes Algar's orange-red warning on yellow terrain, which the earlier pink-only detector missed. A stale movement frame is explicitly logged and refreshed before input.
+
 Settings and logs are saved locally in `%APPDATA%\MiniLegionRunner`. The app does not upload gameplay screenshots or account data. This repository includes small game UI recognition samples and cropped regression fixtures; raw recordings, full screenshots, emulator packages, personal settings, and local analysis files are excluded.
 
 ## Develop and build
