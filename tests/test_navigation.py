@@ -47,6 +47,7 @@ class MapTests(unittest.TestCase):
         first=nav.locate(fixture('snakebog-scenery'),PANEL)
         shifted=Image.fromarray(cv2.warpAffine(np.asarray(fixture('snakebog-scenery')),
                                np.float32([[1,0,-30],[0,1,25]]),(780,1387)))
+        nav.tracking_at-=3
         second=nav.locate(shifted,PANEL)
         self.assertIsNotNone(second)
         self.assertEqual(second.method,'regional')
@@ -55,6 +56,18 @@ class MapTests(unittest.TestCase):
             self.assertIsNone(nav.regional_reference((780,1387)))
         nav.reset()
         self.assertIsNone(nav.regional_reference((780,1387)))
+
+    def test_fast_tracking_recomputes_transform_and_requires_absolute_refresh(self):
+        nav=MapNavigator(assets()/'navigation'/'snakebog.npz')
+        image=fixture('snakebog-scenery');first=nav.locate(image,PANEL)
+        shifted=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float32([[1,0,8],[0,1,-5]]),image.size))
+        second=nav.locate(shifted,PANEL)
+        self.assertEqual(second.method,'tracked')
+        self.assertLess(np.linalg.norm(first.screen_to_map@np.array([350,300,1])-second.screen_to_map@np.array([358,295,1])),2)
+        nav.tracking_at-=3
+        third=nav.locate(shifted,PANEL)
+        self.assertNotEqual(third.method,'tracked')
+        nav.reset();self.assertIsNone(nav.tracking)
 
     def test_out_of_bounds_and_partial_edge_cells_are_blocked(self):
         grid=np.ones((2,2),bool)
@@ -163,7 +176,7 @@ class HeaderGuardTests(unittest.TestCase):
         self.assertEqual(device.taps,[])
         self.assertGreaterEqual(device.index,3)
 
-    def test_persistent_obstruction_still_pauses(self):
+    def test_persistent_obstruction_returns_to_recovery_without_clicking(self):
         cfg=config();cfg['avoidance_mode']='Dodge'
         device=Device([Image.new('RGB',(780,1387))])
         runner=Runner(device,cfg,FastControl())

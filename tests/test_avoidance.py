@@ -34,6 +34,25 @@ def scene(shape=None,ground=(180,180,185)):
 
 
 class WarningTests(unittest.TestCase):
+    def test_cropped_analysis_matches_full_frame_at_ui_boundaries(self):
+        image=scene('circle');allowed=world_mask(image.size,PANEL)
+        background=np.asarray(scene())
+        cropped=warning_regions(image,allowed,background,allowed,early=True)
+        clickable=visible_map_ground(image,background,allowed)
+        with patch('legion.avoidance.analysis_box',return_value=None):
+            np.testing.assert_array_equal(cropped,warning_regions(image,allowed,background,allowed,early=True))
+            np.testing.assert_array_equal(clickable,visible_map_ground(image,background,allowed))
+
+    def test_escape_direction_preference_preserves_verified_ground_checks(self):
+        image=scene('circle');allowed=world_mask(image.size,PANEL)
+        danger=warning_regions(image,allowed);walkable=np.full_like(allowed,255)
+        target,_=choose_destination(image,allowed,danger,(390,735),mapped_ground=walkable,
+            clickable_ground=allowed,preferred=(390,440))
+        self.assertIsNotNone(target);self.assertLess(target[1],600)
+        target,_=choose_destination(image,allowed,danger,(390,735),mapped_ground=walkable,
+            clickable_ground=np.zeros_like(allowed),preferred=(390,440))
+        self.assertIsNone(target)
+
     def test_occluded_live_warning_is_kept_but_sparse_attack_slash_is_not(self):
         partial=np.asarray(fixture('algar-partial-mask').convert('L'))
         slash=np.asarray(fixture('algar-slash-mask').convert('L'))

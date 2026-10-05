@@ -24,6 +24,11 @@ class EncounterChanged(RunError):
     pass
 
 
+class SetupError(RunError):
+    """A changed coordinate system needs calibration, not recognition retries."""
+    pass
+
+
 class Control:
     def __init__(self):
         self.stop = threading.Event()
@@ -95,11 +100,11 @@ class Runner:
         else:
             image = capture()
         if self.native_size and image.size != self.native_size:
-            raise RunError("LDPlayer resolution changed. Recalibrate before continuing.")
+            raise SetupError("LDPlayer resolution changed. Recalibrate before continuing.")
         self.native_size = image.size
         expected = self.cfg.get("screen_ratio")
         if expected and abs(image.height / image.width - expected) > .025:
-            raise RunError("The screen shape changed. Recalibrate the boss panel.")
+            raise SetupError("The screen shape changed. Recalibrate the boss panel.")
         self.last_image = normalized(image)
         self.emit("image", self.last_image)
         return self.last_image
@@ -116,15 +121,25 @@ class Runner:
         return True
 
     def recover(self, work):
+        attempts = 0
         while True:
+            self.control.check()
             try:
-                return work()
-            except RunError as exc:
-                if self.last_image:
-                    self.last_image.save(data_dir()/'last-issue.png')
+                result = work()
+                if attempts:
+                    self.log('Screen verified again; continuing the same stage.')
+                return result
+            except SetupError as exc:
                 self.control.paused.set()
-                self.emit('attention', str(exc) + ' Paused; fix the screen and press F8 to retry this stage.')
+                self.emit('attention', str(exc) + ' Paused; correct the layout and press F8 to retry.')
                 self.control.check()
+            except RunError as exc:
+                attempts += 1
+                if self.last_image and (attempts == 1 or attempts % 10 == 0):
+                    self.last_image.save(data_dir()/'last-issue.png')
+                delay = min(5., 1. + attempts*.5)
+                self.log(f'{exc} Automatic retry {attempts} in {delay:g}s; waiting for a verified screen. F8 pauses; F9 stops.')
+                self.control.wait(delay)
 
     def scroll(self, down, distance=.25):
         self.control.check()
@@ -407,7 +422,7 @@ class Runner:
                 return
             self.control.wait(1.2)
             elapsed += max(1.2,self.control.active_time()-started)
-        raise RunError(f"Boss {index+1}: no confirmed skull. Stopped before selecting another boss. Adjust the wait or check the game.")
+        raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
     def observe_warning(self,image):
         self.ensure_dungeon_screen(image)

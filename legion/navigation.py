@@ -58,7 +58,9 @@ def valid_transform(source, target, matrix, inliers):
 def project_walkable(grid, cell_size, world_size, matrix, size):
     """Project collision cells, clipping the partial cells at the map boundary."""
     w, h = size
-    yy, xx = np.indices((h, w), dtype=np.float32)
+    matrix=np.asarray(matrix,dtype=np.float32)
+    yy=np.arange(h,dtype=np.float32)[:,None]
+    xx=np.arange(w,dtype=np.float32)[None,:]
     mx = matrix[0, 0]*xx + matrix[0, 1]*yy + matrix[0, 2]
     my = matrix[1, 0]*xx + matrix[1, 1]*yy + matrix[1, 2]
     cx = np.floor(mx/cell_size[0]).astype(np.int32)
@@ -92,10 +94,13 @@ class MapNavigator:
         self.hint_at=0.
         self.region=None
         self.regional_detector=cv2.SIFT_create(nfeatures=5000,contrastThreshold=.012)
+        self.tracking=None
+        self.tracking_at=0.
 
     def reset(self):
         self.hint=None
         self.region=None
+        self.tracking=None
 
     def regional_reference(self,size):
         if self.hint is None or self.colour is None or time.monotonic()-self.hint_at>3: return None
@@ -120,6 +125,10 @@ class MapNavigator:
     def locate(self, image, panel):
         gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
         mask = registration_mask(image.size, panel)
+        tracked=self.track(gray,mask)
+        if tracked is not None:
+            matrix,quality=tracked
+            return self.project(matrix,quality,image.size,'tracked')
         # Small frames closely match the reference feature scale. Full-size fallback
         # handles zoom changes and scenes whose small features disappear on resize.
         regional=self.regional_reference(image.size)
@@ -150,15 +159,51 @@ class MapNavigator:
                 if np.linalg.norm((matrix-self.hint)@center)>300:continue
             self.hint=matrix.copy()
             self.hint_at=time.monotonic()
-            walkable = project_walkable(self.grid, self.cell_size, self.world_size, matrix, image.size)
-            background=None
-            if self.colour is not None:
-                yy,xx=np.indices((image.height,image.width),dtype=np.float32)
-                mx=(matrix[0,0]*xx+matrix[0,1]*yy+matrix[0,2])*(self.colour.shape[1]/self.world_size[0])
-                my=(matrix[1,0]*xx+matrix[1,1]*yy+matrix[1,2])*(self.colour.shape[0]/self.world_size[1])
-                background=cv2.remap(self.colour,mx.astype(np.float32),my.astype(np.float32),cv2.INTER_LINEAR)
-            return MapView(matrix, walkable, *quality, background,method)
+            selected=inliers.ravel().astype(bool)
+            self.tracking=(gray,source[selected],target[selected])
+            self.tracking_at=time.monotonic()
+            return self.project(matrix,quality,image.size,method)
+        self.tracking=None
         return None
+
+    def track(self,gray,mask):
+        """Track only map-verified scenery; reject drift and refresh absolute matches."""
+        if self.tracking is None or time.monotonic()-self.tracking_at>2:
+            return None
+        old,source,target=self.tracking
+        if old.shape!=gray.shape: return None
+        points,status,error=cv2.calcOpticalFlowPyrLK(old,gray,source,None,
+            winSize=(21,21),maxLevel=3)
+        if points is None:return None
+        back,reverse,_=cv2.calcOpticalFlowPyrLK(gray,old,points,None,
+            winSize=(21,21),maxLevel=3)
+        if back is None:return None
+        good=(status.ravel()>0)&(reverse.ravel()>0)&(error.ravel()<15)
+        good&=np.linalg.norm(back-source,axis=1)<1
+        xy=np.rint(points).astype(int)
+        inside=(xy[:,0]>=0)&(xy[:,0]<gray.shape[1])&(xy[:,1]>=0)&(xy[:,1]<gray.shape[0])
+        good&=inside
+        good[inside]&=mask[xy[inside,1],xy[inside,0]]>0
+        if np.count_nonzero(good)<18 or np.count_nonzero(good)<len(source)*.6:return None
+        current=points[good];mapped=target[good]
+        matrix,inliers=cv2.estimateAffinePartial2D(current,mapped,method=cv2.RANSAC,
+            ransacReprojThreshold=3,maxIters=1000,confidence=.995)
+        quality=valid_transform(current,mapped,matrix,inliers)
+        if quality is None:return None
+        selected=inliers.ravel().astype(bool)
+        self.tracking=(gray,current[selected],mapped[selected])
+        self.hint=matrix.copy();self.hint_at=time.monotonic()
+        return matrix,quality
+
+    def project(self,matrix,quality,size,method):
+        walkable=project_walkable(self.grid,self.cell_size,self.world_size,matrix,size)
+        background=None
+        if self.colour is not None:
+            colour_matrix=matrix*np.array([self.colour.shape[1]/self.world_size[0],
+                                          self.colour.shape[0]/self.world_size[1]])[:,None]
+            background=cv2.warpAffine(self.colour,colour_matrix,size,
+                flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP)
+        return MapView(matrix,walkable,*quality,background,method)
 
 
 def navigator_for_config(config):

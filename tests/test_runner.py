@@ -75,6 +75,58 @@ class VisionTests(unittest.TestCase):
 
 
 class StateTests(unittest.TestCase):
+    def test_recovery_keeps_retrying_same_stage_without_pausing_or_tapping(self):
+        from unittest.mock import Mock
+        device=Device([]);control=FastControl();runner=Runner(device,config(),control)
+        work=Mock(side_effect=[RunError('DG Goal unavailable') for _ in range(15)]+['verified'])
+        self.assertEqual(runner.recover(work),'verified')
+        self.assertEqual(work.call_count,16)
+        self.assertFalse(control.paused.is_set())
+        self.assertEqual(len(control.waits),15)
+        self.assertLessEqual(max(control.waits),5)
+        self.assertEqual(device.taps,[])
+
+    def test_stop_interrupts_recovery_backoff(self):
+        from unittest.mock import Mock
+        control=FastControl();runner=Runner(Device([]),config(),control)
+        work=Mock(side_effect=RunError('missing'))
+        def wait(seconds):control.stop.set();control.check()
+        control.wait=wait
+        with self.assertRaises(Stopped):runner.recover(work)
+        self.assertEqual(work.call_count,1)
+
+    def test_recovery_waits_through_covering_menu_then_clicks_verified_boss(self):
+        from unittest.mock import Mock
+        device=Device([Image.new('RGB',(780,1387)) for _ in range(6)]+[fixture('last-alive')])
+        runner=Runner(device,config(),FastControl())
+        runner.seek=Mock(return_value=('go',Hit(1,2,1,40,16)))
+        self.assertIsNotNone(runner.recover(lambda:runner.start_encounter(7)))
+        self.assertEqual(len(device.taps),1)
+        self.assertGreater(device.taps[0][0],250)
+        self.assertGreater(device.taps[0][1],900)
+        self.assertFalse(runner.control.paused.is_set())
+
+    def test_manual_pause_is_preserved_during_recovery(self):
+        from unittest.mock import Mock
+        control=Control();control.paused.set();runner=Runner(Device([]),config(),control)
+        work=Mock(return_value='ready');done=[]
+        thread=threading.Thread(target=lambda:done.append(runner.recover(work)))
+        thread.start();time.sleep(.05)
+        self.assertEqual(work.call_count,0)
+        control.paused.clear();thread.join(2)
+        self.assertEqual(done,['ready'])
+
+    def test_coordinate_changes_still_require_attention(self):
+        from legion.engine import SetupError
+        from unittest.mock import Mock
+        control=FastControl();events=[]
+        def emit(kind,value):
+            events.append(kind)
+            if kind=='attention':control.stop.set()
+        runner=Runner(Device([]),config(),control,emit)
+        with self.assertRaises(Stopped):runner.recover(Mock(side_effect=SetupError('resolution changed')))
+        self.assertTrue(control.paused.is_set());self.assertIn('attention',events)
+
     def test_encounter_reacquires_same_boss_after_list_jumps_to_top(self):
         from unittest.mock import Mock
         device=Device([fixture('top'),fixture('last-alive')])

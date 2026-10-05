@@ -1,6 +1,6 @@
 {
   "date": "2026-10-05",
-  "version": "0.2.2",
+  "version": "0.2.6",
   "regression_tests": 84,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
@@ -250,5 +250,68 @@
       "Installed EXE hash matches build; desktop shortcut targets 0.2.5",
       "Windows ZIP integrity passed"
     ]
+  },
+  "retry_and_fast_avoidance_0.2.6": {
+    "changes": [
+      "Recoverable recognition failures retry the same stage indefinitely with interruptible 1.5-5 second backoff; changed screen geometry still pauses for calibration",
+      "Forward/backward optical flow tracks map-verified scenery between absolute registrations, with unchanged transform quality checks and a two-second absolute refresh bound",
+      "Warning and clickability analysis excludes HUD work while preserving filter neighborhoods; affine colour projection avoids full-frame remap coordinate allocation",
+      "Mapped escape planning briefly prefers the existing direction while requiring fresh destination and route verification"
+    ],
+    "checks": [
+      "110 automated tests passed",
+      "Six covering-menu frames followed by a valid boss frame recover without a guessed input; prolonged retry, Stop, manual Pause and calibration cases covered",
+      "Tracked camera translation, blank-screen rejection, absolute refresh and cropped/full-frame analysis equivalence passed"
+    ],
+    "replay": {
+      "Sareal": {
+        "aligned": 29,
+        "frames": 29,
+        "candidate_frames": [
+          "frame-014",
+          "frame-015"
+        ],
+        "average_processing_ms": 474
+      },
+      "Liora": {
+        "aligned": 41,
+        "frames": 41,
+        "candidate_frames": [
+          "frame-017",
+          "frame-027",
+          "frame-028",
+          "frame-029"
+        ],
+        "average_processing_ms": 381
+      },
+      "Thalion": {
+        "aligned": 38,
+        "frames": 38,
+        "candidate_frames": [],
+        "average_processing_ms": 341
+      },
+      "Algar": {
+        "aligned": 70,
+        "frames": 70,
+        "candidate_frames": [
+          "frame-027",
+          "frame-028",
+          "frame-063"
+        ],
+        "average_processing_ms": 365
+      }
+    },
+    "limits": [
+      "Sareal still first recognized on the same saved warning frame; improvements reduce processing delay and reversal tendency, not proof of earlier telegraph recognition",
+      "Thin rings and warnings hidden by characters or DG Goal remain limitations",
+      "Replay processing timings exclude capture and input latency and do not prove live damage avoidance",
+      "Full-party damage avoidance remains unverified"
+    ],
+    "packaging": [
+      "Packaged and installed self-tests and UI smoke checks passed with isolated settings",
+      "Installed EXE hash matches build; desktop shortcut targets 0.2.6",
+      "Windows ZIP integrity passed"
+    ],
+    "zip_sha256": "3ec99f44dbdac9a75081db670faf527e7ba18b3d315b47dec28a36036d676d06"
   }
 }

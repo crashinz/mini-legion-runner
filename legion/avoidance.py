@@ -46,6 +46,14 @@ def warning_pixels(image):
 
 
 def warning_regions(image, allowed, background=None, walkable=None,early=False):
+    box=analysis_box(allowed)
+    if box is not None:
+        x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
+        result=np.zeros_like(allowed)
+        result[sl]=warning_regions(image.crop(box),allowed[sl],
+            background[sl] if background is not None else None,
+            walkable[sl] if walkable is not None else None,early)
+        return result
     original=filled_regions(warning_pixels(image),allowed)
     if background is not None:
         # The same red overlay is pink on stone and orange-red on yellow earth.
@@ -67,6 +75,14 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False):
             result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True))
         return result
     return original
+
+
+def analysis_box(allowed):
+    """Avoid processing excluded HUD pixels; padding preserves filter neighborhoods."""
+    x,y,w,h=cv2.boundingRect(allowed)
+    height,width=allowed.shape
+    box=(max(0,x-24),max(0,y-24),min(width,x+w+24),min(height,y+h+24))
+    return box if w and h and (box[2]-box[0])*(box[3]-box[1])<width*height*.8 else None
 
 
 def filled_regions(pixels,allowed,allow_clipped=False):
@@ -111,6 +127,12 @@ def visible_map_ground(image,background,allowed):
     Require a broad patch matching registered scenery, not just its collision cell.
     This also excludes health bars, names, spell effects and interactable actors.
     """
+    box=analysis_box(allowed)
+    if box is not None:
+        x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
+        result=np.zeros_like(allowed)
+        result[sl]=visible_map_ground(image.crop(box),background[sl],allowed[sl])
+        return result
     current=cv2.GaussianBlur(np.asarray(image.convert('RGB'),dtype=np.float32),(5,5),0)
     normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
     agreement=(np.max(np.abs(current-normal),axis=2)<38).astype(np.float32)
@@ -133,7 +155,7 @@ def party_positions(image,allowed,anchor):
     return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
 
 
-def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None):
+def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None,preferred=None):
     if mapped_ground is None:
         ground=plausible_ground(image,allowed)
     else:
@@ -175,6 +197,12 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
                 continue
             group_clearance=formation_clearance(x,y)
             score=distance-min(group_clearance,100)*.12
+            # A growing/partly hidden warning must not alternate escape directions.
+            # Preference never bypasses current ground, route or clearance checks.
+            if preferred is not None and math.dist(preferred,anchor)>60:
+                dx,dy=preferred[0]-ax,preferred[1]-ay
+                cosine=((x-ax)*dx+(y-ay)*dy)/(distance*math.hypot(dx,dy))
+                score+=200*(1-max(-1,min(1,cosine)))
             if group_clearance>=0 and (best is None or score<best[0]): best=(score,(x,y))
             gain=group_clearance-current
             if gain>=40 and (progress is None or gain>progress[0]): progress=(gain,(x,y))
@@ -199,6 +227,8 @@ class AvoidanceObserver:
         self.clear_since=None
         self.previous_had_warning=None
         self.diagnostic={}
+        self.escape_world=None
+        self.escape_at=0.
 
     def update(self,image,now):
         allowed=world_mask(image.size,self.panel)
@@ -238,7 +268,14 @@ class AvoidanceObserver:
             clickable=(visible_map_ground(image,view.background,allowed)
                        if view is not None and view.background is not None
                        else plausible_ground(image,allowed))
-            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable)
+            preferred=None
+            if view is not None and self.escape_world is not None and now-self.escape_at<2:
+                inverse=cv2.invertAffineTransform(view.screen_to_map)
+                preferred=tuple(inverse@np.append(self.escape_world,1))
+            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable,preferred)
+            if target is not None and view is not None and preferred is None:
+                self.escape_world=view.screen_to_map@np.array([*target,1])
+                self.escape_at=now
             return DodgePlan('candidate' if target else 'blocked',expanded,anchor,target,
                              ('Projected party clearance; verifying after movement.' if whole_party_clear
                               else 'Moving farther out; followers still need rechecking.') if target
@@ -252,6 +289,7 @@ class AvoidanceObserver:
         if self.confirmed_at is not None and now-self.confirmed_at<1.0:
             return DodgePlan('holding',self.last_danger,anchor,reason='Warning flicker; awaiting a fresh view.',party=party,
                              screen_to_map=view.screen_to_map if view is not None else None)
+        self.escape_world=None
         return DodgePlan('clear',np.zeros_like(raw),anchor,reason='No confirmed large warning near the character anchor.',party=party,
                          screen_to_map=view.screen_to_map if view is not None else None)
 
