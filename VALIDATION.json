@@ -2051,5 +2051,37 @@
         "No proof of warning coverage for every boss on other maps."
       ]
     }
+  },
+  "current_test_candidate": "0.3.0rc2",
+  "panel_reopen_0.3.0rc2": {
+    "date": "2026-10-06",
+    "status": "INSTALLED_AND_OPENED",
+    "diagnosis": "Reported run used the existing 0.2.9 process. Post-fight red objects were classified as small enemy health bars, preventing DG Goal reopening.",
+    "change": "After observing the top boss health bar, its absence for 1.5 seconds permits skull inspection despite other red objects. A returning boss bar resets that timer; two skull confirmations remain required.",
+    "regression_tests": 197,
+    "regression_result": "PASS",
+    "saved_screen_check": {
+      "postfight_frames": 119,
+      "frames_with_false_red_bars": 119,
+      "reopen_requests": 111,
+      "unreadable_copied_during_write": [
+        "frame-059.json"
+      ]
+    },
+    "warning_detector": "Unchanged from 0.3.0rc1. Its previous recording results remain in development_candidate; timing replays were not repeated for this panel-only fix.",
+    "packaging": {
+      "packaged_self_test_and_ui": "PASS",
+      "extracted_installed_self_test_and_ui": "PASS",
+      "files_hash_verified": 1168,
+      "executable_sha256": "ab09e06d73bba0cb2ccef53f438e9cacc6f2534c470bb69cda38f942cd97c67a",
+      "archive_sha256": "8c5e32e707439284ff8d851c78f258e0f9231a1e45812f499620c94543c398bf"
+    },
+    "reopened_title": "Mini Legion Runner 0.3.0rc2",
+    "live_dungeon_started": false,
+    "source_sha256": {
+      "legion\\combat_panel.py": "1aef143535b103a6ac140663f07e025a2ba7372e1fa73ca47d9d1d026b7e024a",
+      "legion\\engine.py": "4be2ca5d95b20bd31a1f82b7d9aa7947705e9a207735cd722844da2d81264d34",
+      "legion\\__init__.py": "26a54c028532b17816f523a6d3e432688d7d80eefec19c7a2612cf1c3db84b5f"
+    }
   }
 }

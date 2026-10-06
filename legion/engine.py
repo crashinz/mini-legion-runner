@@ -691,7 +691,8 @@ class Runner:
             if consecutive>=2 and self.control.active_time()-started>=minimum:
                 self.log(f'Boss {index+1}: defeated (skull confirmed).')
                 return
-            action=self.panel_policy.update(boss_bar(image) or enemy_bars(image),time.monotonic())
+            boss_visible=boss_bar(image)
+            action=self.panel_policy.update(boss_visible or enemy_bars(image),time.monotonic(),boss=boss_visible)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
             if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and self.fast_warning_mask is None:
                 if self.toggle_boss_panel(image,action):

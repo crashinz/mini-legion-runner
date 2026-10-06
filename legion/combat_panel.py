@@ -58,8 +58,17 @@ class PanelPolicy:
         self.changed_at=-float('inf')
         self.absent_since=None
         self.present_frames=0
+        self.boss_seen=False
 
-    def update(self,enemies,now):
+    def update(self,enemies,now,boss=None):
+        if boss is not None:
+            self.boss_seen=self.boss_seen or bool(boss)
+            # Red resources, equipment and scenery can resemble small enemy
+            # bars. Once the top boss bar was seen, its sustained disappearance
+            # must allow a skull inspection even if those red objects remain.
+            # Opening the list never establishes defeat; the runner still needs
+            # two independent skull checks before advancing.
+            if self.boss_seen:enemies=bool(boss)
         if enemies:
             self.absent_since=None;self.present_frames+=1
         else:
@@ -75,3 +84,4 @@ class PanelPolicy:
     def changed(self,hidden,now):
         self.hidden=hidden;self.changed_at=now
         self.absent_since=None;self.present_frames=0
+        if not hidden:self.boss_seen=False

@@ -12,6 +12,31 @@ from test_avoidance import scene,PANEL
 
 
 class CombatPanelTests(unittest.TestCase):
+    def test_stale_red_objects_cannot_keep_list_hidden_after_boss_bar_disappears(self):
+        policy=PanelPolicy()
+        policy.update(4,10,boss=True)
+        self.assertEqual(policy.update(4,10.1,boss=True),'collapse')
+        policy.changed(True,10.1)
+        for t in (11,11.7,12.4):self.assertIsNone(policy.update(4,t,boss=False))
+        self.assertEqual(policy.update(4,12.5,boss=False),'expand')
+        policy.changed(False,12.5)
+        self.assertFalse(policy.boss_seen)
+
+    def test_boss_bar_return_resets_absence_and_blocks_panel_reopening(self):
+        policy=PanelPolicy();policy.update(1,10,boss=True);policy.changed(True,10)
+        self.assertIsNone(policy.update(4,11,boss=False))
+        self.assertIsNone(policy.update(4,12.4,boss=True))
+        self.assertIsNone(policy.update(4,13,boss=False))
+        self.assertIsNone(policy.update(4,14.4,boss=False))
+        self.assertEqual(policy.update(4,14.5,boss=False),'expand')
+
+    def test_unseen_boss_still_uses_approach_enemy_bars(self):
+        policy=PanelPolicy();policy.changed(True,10)
+        self.assertIsNone(policy.update(1,11,boss=False))
+        self.assertIsNone(policy.update(1,30,boss=False))
+        self.assertIsNone(policy.update(0,31,boss=False))
+        self.assertEqual(policy.update(0,32.5,boss=False),'expand')
+
     def test_combat_guard_checks_expected_control_and_rechecks_changed_state(self):
         runner=Runner(Device([scene()]),config(),FastControl())
         runner.ensure_dungeon_screen=Mock()
