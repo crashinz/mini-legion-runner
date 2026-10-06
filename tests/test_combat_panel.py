@@ -3,7 +3,7 @@ from unittest.mock import Mock,patch
 import time
 import numpy as np
 from PIL import ImageDraw
-from legion.combat_panel import PanelPolicy, enemy_bars, control, dungeon_visible, template
+from legion.combat_panel import PanelPolicy, enemy_bars, boss_bar, control, dungeon_visible, template
 from legion.avoidance import world_mask
 from legion.navigation import registration_mask
 from legion.engine import Runner,Stopped
@@ -12,16 +12,28 @@ from test_avoidance import scene,PANEL
 
 
 class CombatPanelTests(unittest.TestCase):
-    def test_panel_policy_waits_for_enemy_bars_and_absence_then_checks_periodically(self):
+    def test_panel_stays_hidden_through_long_fights_and_brief_bar_occlusion(self):
         p=PanelPolicy()
         self.assertIsNone(p.update(0,0));self.assertIsNone(p.update(1,1))
         self.assertEqual(p.update(1,1.1),'collapse');p.changed(True,1.1)
         self.assertIsNone(p.update(0,2));self.assertIsNone(p.update(0,2.4))
-        self.assertEqual(p.update(0,2.8),'expand')
+        self.assertIsNone(p.update(0,2.8))
+        self.assertEqual(p.update(0,3.6),'expand')
         p.changed(False,2.8)
         self.assertIsNone(p.update(1,3));self.assertIsNone(p.update(1,4))
         self.assertEqual(p.update(1,5),'collapse');p.changed(True,5)
-        self.assertEqual(p.update(1,17),'expand')
+        self.assertIsNone(p.update(1,17))
+        self.assertIsNone(p.update(1,120))
+        self.assertIsNone(p.update(0,121))
+        self.assertIsNone(p.update(1,122))
+
+    def test_top_boss_bar_keeps_combat_visible_when_world_bars_are_covered(self):
+        image=scene();draw=ImageDraw.Draw(image)
+        self.assertFalse(boss_bar(image))
+        draw.rectangle((110,171,360,187),fill=(205,30,40))
+        self.assertTrue(boss_bar(image))
+        self.assertEqual(enemy_bars(image),0)
+        self.assertFalse(boss_bar(scene('circle')))
 
     def test_hidden_panel_exposes_floor_but_keeps_auto_and_minimap_excluded(self):
         for mask in (world_mask,registration_mask):

@@ -1,7 +1,7 @@
 {
   "date": "2026-10-05",
-  "version": "0.2.8",
-  "regression_tests": 145,
+  "version": "0.2.9",
+  "regression_tests": 153,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
   "korsen_algar_misses": 0,
@@ -386,5 +386,28 @@
       "bytes": 107062490,
       "sha256": "231833fdef2f720087397cf6f70a7d876b5b9c2b07de02bdf5b57cb8a60f8f48"
     }
+  },
+  "health_and_combat_panel_0.2.9": {
+    "regression_tests": 153,
+    "result": "PASS",
+    "changes": [
+      "Read the main character health percentage on the independent video scanner; confirm two readings and report drops, including drops without a matched warning.",
+      "Track minimum health in bounded warning windows so healing does not erase an observed drop; unknown readings and other party members remain unverified.",
+      "Keep DG Goal hidden while the top boss health bar or in-world enemy bars remain visible; remove periodic combat reopening."
+    ],
+    "checks": [
+      "302 saved combat frames: 289 percentages returned and 13 rejected as unclear.",
+      "51 manually inspected HUD crops covering each boss and observed value group are regression fixtures.",
+      "Health-reading mean time measured 0.86 ms on saved frames; live overhead unverified.",
+      "Regression cases cover healing, missed warnings, one-frame OCR errors, unreadable labels, long gaps, and sustained combat health bars.",
+      "Packaged asset/import and UI smoke checks passed.",
+      "Installed UI smoke check passed; executable SHA256 matched the build."
+    ],
+    "limits": [
+      "The user reported unsuccessful avoidance in the full 0.2.8 run.",
+      "Late and missed warning reactions remain unresolved.",
+      "Character health changes cannot establish the damage source or full-party clearance.",
+      "No supervised live validation of 0.2.9 yet."
+    ]
   }
 }

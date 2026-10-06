@@ -9,6 +9,7 @@ import numpy as np
 from .avoidance import warning_regions, world_mask
 from .vision import normalized
 from .navigation import registration_mask, valid_transform
+from .health import CharacterHealth, read_health
 
 
 class SceneryReference:
@@ -83,6 +84,8 @@ class FastWarningScanner:
         self.frames = self.hits = 0
         self.first_at = self.last_at = None
         self.error = None
+        self.health = CharacterHealth()
+        self.health_readable_frames = 0
         self.thread = threading.Thread(target=self._run, daemon=True, name='Warning scan')
         self.thread.start()
 
@@ -108,8 +111,12 @@ class FastWarningScanner:
             elapsed = (self.last_at-self.first_at) if self.frames > 1 else 0
             return dict(frames=self.frames, confirmed_frames=self.hits,
                         map_frames=self.map_frames,
+                        health_readable_frames=self.health_readable_frames,
                         checks_per_second=round((self.frames-1)/elapsed, 1) if elapsed else 0,
                         error=self.error)
+
+    def health_events(self):
+        with self.lock:return self.health.drain()
 
     def _run(self):
         last = 0.
@@ -122,8 +129,11 @@ class FastWarningScanner:
                     image = normalized(native)
                     with self.lock:detector,reference=self.detector,self.reference
                     mask = detector.observe(image, captured, reference)
+                    health = read_health(image)
                     last = captured
                     with self.lock:
+                        self.health.observe(health,captured,warning=mask is not None)
+                        self.health_readable_frames += int(health is not None)
                         self.frames += 1
                         self.map_frames += int(detector.map_aligned)
                         if self.first_at is None: self.first_at = captured
@@ -141,3 +151,4 @@ class FastWarningScanner:
         self.thread.join(timeout=2)
         with self.lock:
             self.signal = None
+            self.health.finish()

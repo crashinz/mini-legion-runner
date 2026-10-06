@@ -40,11 +40,13 @@ The catalog also shows candidate warning definitions from the game configuration
 
 A separate warning scanner checks the live video independently of map matching and route planning. It retains a confirmed flash with its exact image for at most 350 milliseconds so the planner can catch a brief on-phase. The planner still verifies that image, map position and input freshness before clicking. The log reports actual scan rate and confirmed-frame counts. A read-only live-feed check measured 14 checks per second; combat load can change this rate. More frequent sampling does not guarantee recognition of broken or obscured outlines.
 
-During Dodge mode the runner hides DG Goal after enemy health bars appear, opening up that floor area for warning detection and movement. After bars disappear briefly it reopens the list and still requires two skull checks before advancing. A periodic list check covers obscured bars, and panel changes are deferred during a detected warning. Only recognized controls on a verified dungeon screen are clicked; Preview does not hide the list.
+During Dodge mode the runner hides DG Goal after enemy health bars appear, opening up that floor area for warning detection and movement. The top boss health bar also keeps the panel hidden. After both the boss bar and in-world enemy bars disappear for 1.5 seconds, it reopens the list and still requires two skull checks before advancing. It no longer reopens on a timer during combat. Panel changes are deferred during a detected warning. Only recognized controls on a verified dungeon screen are clicked; Preview does not hide the list.
 
 The fast warning scanner now compares against a recent verified map reference, tracking scenery into each new video frame. It rejects stale or uncertain tracking, and logs how many frames had valid map comparison. Smaller early red patches must preserve the floor colour proportions to distinguish them from orange actors and fire. The saved Algar replay detects the warning about 1.4 seconds earlier; live full-party escape is still unverified.
 
 Reverse-route movement checks intermediate points between recorded approach samples. When the preferred route has no visible ground click, a currently verified automatic escape remains available and can continue through flash-off phases. No visible click point means the route is offscreen or covered; it does not imply that the game added a barrier.
+
+Character health evidence reads only your bottom-left health percentage. It logs confirmed drops, including drops without a matched warning, and records before/minimum/last health around detected warnings. Two matching readings are required; unclear digits are unknown. A drop does not identify its damage source. Unchanged health is not a successful dodge: healing and missed samples can conceal damage, and the other four characters are not measured. These checks do not resolve late or missed warning reactions.
 
 ## Develop and build
 

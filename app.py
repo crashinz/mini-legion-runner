@@ -781,6 +781,8 @@ if __name__=='__main__':
         from legion.combat_panel import template
         for name in ('expand','collapse','leave'): template(name).load()
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
+        from legion.health import glyphs
+        glyphs()
         print('Mini Legion Runner assets and imports OK')
     else:
         try:
