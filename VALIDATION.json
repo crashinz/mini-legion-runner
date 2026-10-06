@@ -411,21 +411,25 @@
     ]
   },
   "development_candidate": {
-    "version": "0.3.0.dev2",
+    "date": "2026-10-06",
+    "version": "0.3.0.dev3",
     "status": "DEVELOPMENT_ONLY_NOT_INSTALLED",
+    "source_sha256": {
+      "legion\\avoidance.py": "d08df112b9120c1d4a3cc3418fd70586284fa6f7d8105ea5bac3128080f1998d",
+      "legion\\warning_scan.py": "609344e6a18cae38020bbb0d0c92fc95e6f294a861e13e9eb3d5dd3a2e0fe800",
+      "legion\\__init__.py": "09918a3fb052c75561df6540b45fe5e327f643020240ce72b458f428c084160e"
+    },
     "implementation": [
-      "Independent background map matching; processed-frame handoff distinct from raw capture cursor",
-      "Bounded map-space flash retention and current-camera verification",
-      "Prepared Go retreat and vectorized terrain candidates",
-      "Timing from Go and first confirmed enemy bars; no timed-only dodge trigger",
-      "Real-time replay device records taps without ADB access",
-      "Map-relative partial red arcs with camera-compensated expansion or repeated large-ring evidence; small expanding spell impacts excluded.",
-      "White/yellow glow rejection before floor tint analysis.",
-      "Half-resolution floor scan with scaled shape thresholds, full-resolution map and movement checks.",
-      "Skip hidden preview rendering and duplicate automatic route search; crop health-bar and party recognition before conversion.",
-      "Repeatable readiness gate using manual first-visible onset intervals, not detector confirmation timestamps."
+      "Separate partial floor-tint proposals from ordinary filled/outline/ring recognition.",
+      "Require three distinct, recent map-space observations for small partial warnings; reject brief moving red attack effects.",
+      "Allow an occluded patch to shrink only with strong containment in the previous footprint.",
+      "Extend confirmed DG Goal boundary fragments into a bounded hidden-area danger envelope before party-distance rejection; click exclusions stay intact."
     ],
-    "reaction_benchmark": {
+    "readiness_gate": "NOT_PASSED",
+    "regression_tests": 181,
+    "regression_result": "PASS",
+    "asset_import_self_test": "PASS",
+    "original_recording_gate": {
       "passed": false,
       "target_seconds": 0.5,
       "trials": [
@@ -439,10 +443,10 @@
                 0.567,
                 0.6
               ],
-              "first_input": 1.312,
+              "first_input": 1.204,
               "delay_interval": [
-                0.712,
-                0.745
+                0.604,
+                0.637
               ],
               "passed": false
             }
@@ -450,55 +454,7 @@
           "unexpected_inputs": [],
           "errors": {},
           "unscorable_after_video": [],
-          "scanner_fps": 10.5,
-          "guard_failures": 0
-        },
-        {
-          "boss": "Sareal",
-          "trial": 2,
-          "passed": false,
-          "episodes": [
-            {
-              "onset_interval": [
-                0.567,
-                0.6
-              ],
-              "first_input": 1.265,
-              "delay_interval": [
-                0.665,
-                0.698
-              ],
-              "passed": false
-            }
-          ],
-          "unexpected_inputs": [],
-          "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 11.7,
-          "guard_failures": 0
-        },
-        {
-          "boss": "Sareal",
-          "trial": 3,
-          "passed": false,
-          "episodes": [
-            {
-              "onset_interval": [
-                0.567,
-                0.6
-              ],
-              "first_input": 1.109,
-              "delay_interval": [
-                0.509,
-                0.542
-              ],
-              "passed": false
-            }
-          ],
-          "unexpected_inputs": [],
-          "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 11.5,
+          "scanner_fps": 9.0,
           "guard_failures": 0
         },
         {
@@ -511,66 +467,21 @@
                 5.9,
                 6.0
               ],
-              "first_input": 6.703,
+              "first_input": 7.157,
               "delay_interval": [
-                0.703,
-                0.803
+                1.157,
+                1.257
               ],
               "passed": false
             }
           ],
           "unexpected_inputs": [],
           "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 11.8,
-          "guard_failures": 0
-        },
-        {
-          "boss": "Eldrin",
-          "trial": 2,
-          "passed": false,
-          "episodes": [
-            {
-              "onset_interval": [
-                5.9,
-                6.0
-              ],
-              "first_input": 6.812,
-              "delay_interval": [
-                0.812,
-                0.912
-              ],
-              "passed": false
-            }
+          "unscorable_after_video": [
+            9.827999999979511,
+            9.827999999979511
           ],
-          "unexpected_inputs": [],
-          "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 12.0,
-          "guard_failures": 0
-        },
-        {
-          "boss": "Eldrin",
-          "trial": 3,
-          "passed": false,
-          "episodes": [
-            {
-              "onset_interval": [
-                5.9,
-                6.0
-              ],
-              "first_input": 6.797,
-              "delay_interval": [
-                0.797,
-                0.897
-              ],
-              "passed": false
-            }
-          ],
-          "unexpected_inputs": [],
-          "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 12.2,
+          "scanner_fps": 8.6,
           "guard_failures": 0
         },
         {
@@ -583,10 +494,10 @@
                 30.833,
                 30.9
               ],
-              "first_input": 31.594,
+              "first_input": 32.718,
               "delay_interval": [
-                0.694,
-                0.761
+                1.818,
+                1.885
               ],
               "passed": false
             },
@@ -595,10 +506,10 @@
                 55.867,
                 55.933
               ],
-              "first_input": 57.0,
+              "first_input": 56.671,
               "delay_interval": [
-                1.067,
-                1.133
+                0.738,
+                0.804
               ],
               "passed": false
             }
@@ -606,110 +517,14 @@
           "unexpected_inputs": [],
           "errors": {},
           "unscorable_after_video": [],
-          "scanner_fps": 12.3,
-          "guard_failures": 9
-        },
-        {
-          "boss": "Algar",
-          "trial": 2,
-          "passed": false,
-          "episodes": [
-            {
-              "onset_interval": [
-                30.833,
-                30.9
-              ],
-              "first_input": 31.625,
-              "delay_interval": [
-                0.725,
-                0.792
-              ],
-              "passed": false
-            },
-            {
-              "onset_interval": [
-                55.867,
-                55.933
-              ],
-              "first_input": 56.641,
-              "delay_interval": [
-                0.708,
-                0.774
-              ],
-              "passed": false
-            }
-          ],
-          "unexpected_inputs": [],
-          "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 12.8,
-          "guard_failures": 7
-        },
-        {
-          "boss": "Algar",
-          "trial": 3,
-          "passed": false,
-          "episodes": [
-            {
-              "onset_interval": [
-                30.833,
-                30.9
-              ],
-              "first_input": 32.203,
-              "delay_interval": [
-                1.303,
-                1.37
-              ],
-              "passed": false
-            },
-            {
-              "onset_interval": [
-                55.867,
-                55.933
-              ],
-              "first_input": 56.75,
-              "delay_interval": [
-                0.817,
-                0.883
-              ],
-              "passed": false
-            }
-          ],
-          "unexpected_inputs": [],
-          "errors": {},
-          "unscorable_after_video": [],
-          "scanner_fps": 12.3,
-          "guard_failures": 8
+          "scanner_fps": 8.6,
+          "guard_failures": 5
         }
       ],
       "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
       "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
     },
-    "readiness_gate": "NOT_PASSED",
-    "limits": [
-      "No live dungeon entries used; installed 0.2.9 unchanged; no executable built or installed for this candidate.",
-      "Measured times end at simulated dispatch. Android input latency, movement and full-party clearance are unverified.",
-      "Early response remains above the 0.5-second target; do not describe the candidate as ready for another limited-entry run.",
-      "Original clips include party spell effects, floating numbers and the open DG Goal panel.",
-      "Short clips have unreadable character-health labels; Algar health readings do not identify the damage source.",
-      "Manual first-visible annotations are conservative intervals; party occlusion can hide earlier warning pixels.",
-      "Algar replay rejects a short covered dungeon-name interval away from the annotated warnings; it resumes when visible.",
-      "Other bosses and non-circular warning shapes have not passed this continuous-video gate."
-    ],
-    "game_code_findings": [
-      "Countdown bars use player/user/clone types, not monsters; bars display icon and seconds.",
-      "Monster skill announcements use size 30 pink-red text; party announcements use size 20 class colours.",
-      "Boss announcement path is restricted to some instant skills; Snakebog warning-start announcements remain unverified.",
-      "DMG setting filters floating numbers. SFX controls audio; no working party-spell filter found in current visible Options.",
-      "The circular warning animation has expanding rings before its filled layer. Waiting for solid fill discards part of the warning window."
-    ],
-    "regression_tests": 173,
-    "regression_result": "PASS",
-    "asset_import_self_test": "PASS",
-    "clean_full_run_20261005": {
-      "date": "2026-10-06",
-      "candidate": "0.3.0.dev2",
-      "candidate_commit": "a749ac7442f1b2d73223587804cc4d80744db533",
+    "full_run": {
       "recording": "Screen Recording 2026-10-05 235442.mp4",
       "crop": [
         6,
@@ -717,12 +532,7 @@
         784,
         1378
       ],
-      "normalized_size": [
-        780,
-        1377
-      ],
-      "method": "One real-time offline replay per boss using production scanner and movement decision code; recorded device logs simulated taps only. Independent visual review of full-resolution frames and quarter-second contact sheets.",
-      "readiness": "NOT_PASSED",
+      "method": "One real-time production-pipeline replay per boss. Recorded device only; no ADB.",
       "results": [
         {
           "boss": "Sareal",
@@ -730,25 +540,28 @@
             20,
             55
           ],
-          "status": "simulated_movement",
-          "observation": "Visible circle; simulated movement dispatched.",
-          "first_simulated_input_video_seconds": 37.109,
-          "simulated_taps": 16,
+          "review_window": [
+            35,
+            43
+          ],
+          "first_simulated_input_video_seconds": 37.094,
+          "simulated_taps": 14,
           "scanner": {
-            "frames": 375,
-            "confirmed_frames": 19,
-            "map_frames": 287,
+            "frames": 405,
+            "confirmed_frames": 23,
+            "map_frames": 319,
             "map_rejections": {
-              "no-reference": 3,
-              "scenery-track-lost": 73,
-              "expired-reference": 12
+              "no-reference": 4,
+              "scenery-track-lost": 82
             },
             "health_readable_frames": 0,
-            "checks_per_second": 10.7,
+            "checks_per_second": 11.6,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         },
         {
           "boss": "Liora",
@@ -756,24 +569,28 @@
             56,
             90
           ],
-          "status": "simulated_movement",
-          "observation": "Visible circle; simulated movement dispatched.",
-          "first_simulated_input_video_seconds": 74.828,
+          "review_window": [
+            72,
+            80.5
+          ],
+          "first_simulated_input_video_seconds": 74.703,
           "simulated_taps": 16,
           "scanner": {
-            "frames": 378,
-            "confirmed_frames": 13,
-            "map_frames": 234,
+            "frames": 410,
+            "confirmed_frames": 16,
+            "map_frames": 265,
             "map_rejections": {
-              "no-reference": 4,
-              "scenery-track-lost": 140
+              "no-reference": 3,
+              "scenery-track-lost": 142
             },
             "health_readable_frames": 0,
-            "checks_per_second": 11.1,
+            "checks_per_second": 12.0,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         },
         {
           "boss": "Thalion",
@@ -781,24 +598,28 @@
             91,
             120
           ],
-          "status": "missed_visible_warning",
-          "observation": "Visible red cone at 104.467s; no confirmed detection or movement. Map alignment available during warning.",
-          "first_simulated_input_video_seconds": null,
-          "simulated_taps": 0,
+          "review_window": [
+            102,
+            109
+          ],
+          "first_simulated_input_video_seconds": 104.75,
+          "simulated_taps": 14,
           "scanner": {
-            "frames": 318,
-            "confirmed_frames": 0,
-            "map_frames": 231,
+            "frames": 335,
+            "confirmed_frames": 8,
+            "map_frames": 255,
             "map_rejections": {
-              "no-reference": 4,
-              "scenery-track-lost": 83
+              "no-reference": 3,
+              "scenery-track-lost": 77
             },
             "health_readable_frames": 0,
-            "checks_per_second": 11.0,
+            "checks_per_second": 11.5,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         },
         {
           "boss": "Eldrin",
@@ -806,25 +627,28 @@
             123,
             164
           ],
-          "status": "simulated_movement",
-          "observation": "Visible circle; simulated movement dispatched.",
-          "first_simulated_input_video_seconds": 142.609,
-          "simulated_taps": 14,
+          "review_window": [
+            139,
+            148
+          ],
+          "first_simulated_input_video_seconds": 141.922,
+          "simulated_taps": 16,
           "scanner": {
-            "frames": 453,
-            "confirmed_frames": 14,
-            "map_frames": 270,
+            "frames": 520,
+            "confirmed_frames": 15,
+            "map_frames": 322,
             "map_rejections": {
-              "no-reference": 4,
-              "scenery-track-lost": 175,
-              "expired-reference": 4
+              "no-reference": 3,
+              "scenery-track-lost": 195
             },
             "health_readable_frames": 0,
-            "checks_per_second": 11.0,
+            "checks_per_second": 12.7,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         },
         {
           "boss": "Vorgath",
@@ -832,24 +656,28 @@
             165,
             205
           ],
-          "status": "missed_visible_warning",
-          "observation": "Visible red circle at 184.2s, partly covered by DG Goal and party; no confirmed detection or movement. Map alignment available during warning.",
-          "first_simulated_input_video_seconds": null,
-          "simulated_taps": 0,
+          "review_window": [
+            181,
+            189
+          ],
+          "first_simulated_input_video_seconds": 184.875,
+          "simulated_taps": 12,
           "scanner": {
-            "frames": 467,
-            "confirmed_frames": 0,
-            "map_frames": 315,
+            "frames": 487,
+            "confirmed_frames": 1,
+            "map_frames": 340,
             "map_rejections": {
-              "no-reference": 4,
-              "scenery-track-lost": 148
+              "no-reference": 3,
+              "scenery-track-lost": 144
             },
             "health_readable_frames": 0,
-            "checks_per_second": 11.7,
+            "checks_per_second": 12.2,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         },
         {
           "boss": "Vexis",
@@ -857,24 +685,28 @@
             207,
             250
           ],
-          "status": "detected_but_no_movement",
-          "observation": "Confirmed warning fragment below DG Goal; near_party remained false. At 227.533s the detected fragment omits the hidden circle footprint. Party foot estimates may also be inaccurate.",
-          "first_simulated_input_video_seconds": null,
-          "simulated_taps": 0,
+          "review_window": [
+            224,
+            233
+          ],
+          "first_simulated_input_video_seconds": 227.672,
+          "simulated_taps": 14,
           "scanner": {
-            "frames": 492,
-            "confirmed_frames": 17,
-            "map_frames": 372,
+            "frames": 435,
+            "confirmed_frames": 14,
+            "map_frames": 321,
             "map_rejections": {
-              "no-reference": 5,
-              "scenery-track-lost": 115
+              "no-reference": 4,
+              "scenery-track-lost": 110
             },
             "health_readable_frames": 0,
-            "checks_per_second": 11.4,
+            "checks_per_second": 10.1,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         },
         {
           "boss": "Korsen",
@@ -882,24 +714,25 @@
             251,
             294
           ],
-          "status": "visually_inconclusive",
-          "observation": "No confirmed detection or movement. A distinct large warning could not be confidently identified in the reviewed frames; do not count this as a confirmed detector miss.",
+          "review_window": null,
           "first_simulated_input_video_seconds": null,
           "simulated_taps": 0,
           "scanner": {
-            "frames": 450,
+            "frames": 387,
             "confirmed_frames": 0,
-            "map_frames": 383,
+            "map_frames": 328,
             "map_rejections": {
-              "no-reference": 4,
-              "scenery-track-lost": 63
+              "no-reference": 6,
+              "scenery-track-lost": 53
             },
             "health_readable_frames": 0,
-            "checks_per_second": 10.4,
+            "checks_per_second": 9.0,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 0
+          "guard_failures": 0,
+          "inputs_outside_review_window": [],
+          "assessment": "Warning visibility inconclusive; no claim of a miss or successful coverage."
         },
         {
           "boss": "Algar",
@@ -907,45 +740,42 @@
             295,
             347
           ],
-          "status": "simulated_movement",
-          "observation": "Visible circle; simulated movement dispatched.",
-          "first_simulated_input_video_seconds": 319.531,
+          "review_window": [
+            316,
+            326
+          ],
+          "first_simulated_input_video_seconds": 319.5,
           "simulated_taps": 16,
           "scanner": {
-            "frames": 602,
-            "confirmed_frames": 20,
-            "map_frames": 391,
+            "frames": 521,
+            "confirmed_frames": 16,
+            "map_frames": 320,
             "map_rejections": {
-              "no-reference": 5,
-              "scenery-track-lost": 204,
-              "expired-reference": 2
+              "no-reference": 4,
+              "scenery-track-lost": 197
             },
             "health_readable_frames": 0,
-            "checks_per_second": 11.6,
+            "checks_per_second": 10.0,
             "error": null
           },
           "map_error": null,
-          "guard_failures": 2
+          "guard_failures": 2,
+          "inputs_outside_review_window": [],
+          "assessment": "Simulated movement attempted."
         }
       ],
-      "limitations": [
-        "No live inputs or dungeon entries used; installed 0.2.9 unchanged.",
-        "Simulated input does not prove Android response, movement, avoided damage or full-party clearance.",
-        "Times are video timestamps, not warning reaction delays. Exact first-visible onset intervals are not yet annotated for this recording.",
-        "One trial per boss; no repeated timing or complete false-positive assessment.",
-        "Open DG Goal and party effects obscure warning areas. Replay cannot reveal pixels behind the panel or simulate a changed party position.",
-        "Health reader returned no values at this recording crop geometry; automated damage verification is unavailable.",
-        "Approach tracking gaps caused automatic route fallback in positive replays; this recording does not validate the three-second reverse approach route.",
-        "First enemy health bars can belong to approach mobs; their timestamps do not establish first boss cast delay."
-      ],
-      "next_validation_priorities": [
-        "Recognize partially occluded cone and circle warnings without waiting for solid fill.",
-        "Infer complete hazard extent from confirmed partial geometry before party-distance rejection.",
-        "Check party foot estimates against visible sprites and preserve conservative group clearance.",
-        "Recover continuous approach tracking before claiming a reverse route is available.",
-        "Annotate independent first-visible intervals and repeat readiness benchmarks, retaining spell-effect negative cases."
-      ]
-    }
+      "review_window_note": "Broad independently reviewed warning-event windows include post-warning follower movement. They are not first-visible onset annotations and cannot establish reaction speed."
+    },
+    "limits": [
+      "The 0.5-second reaction gate still fails; no executable built, installed or released.",
+      "Installed 0.2.9 app left running/untouched; no live game inputs or dungeon entries used.",
+      "Simulated taps do not demonstrate Android input latency, character movement, full-party clearance or damage avoidance.",
+      "Korsen warning visibility remains inconclusive in this recording.",
+      "The open DG Goal panel and party effects obscure the early warning phase; detection of a later visible fragment does not imply early detection.",
+      "Health reader has no accepted readings at the cleaner recording crop geometry; no automated damage outcome claim.",
+      "Approach tracking gaps and party-foot estimates remain limitations; these changes do not validate the three-second reverse route.",
+      "No proof of warning coverage for every boss on other maps."
+    ]
   },
   "previous_development_candidate": {
     "version": "0.3.0.dev1",
@@ -1006,5 +836,544 @@
     "regression_tests": 161,
     "regression_result": "PASS",
     "asset_import_self_test": "PASS"
+  },
+  "development_candidate_history": {
+    "0.3.0.dev2": {
+      "version": "0.3.0.dev2",
+      "status": "DEVELOPMENT_ONLY_NOT_INSTALLED",
+      "implementation": [
+        "Independent background map matching; processed-frame handoff distinct from raw capture cursor",
+        "Bounded map-space flash retention and current-camera verification",
+        "Prepared Go retreat and vectorized terrain candidates",
+        "Timing from Go and first confirmed enemy bars; no timed-only dodge trigger",
+        "Real-time replay device records taps without ADB access",
+        "Map-relative partial red arcs with camera-compensated expansion or repeated large-ring evidence; small expanding spell impacts excluded.",
+        "White/yellow glow rejection before floor tint analysis.",
+        "Half-resolution floor scan with scaled shape thresholds, full-resolution map and movement checks.",
+        "Skip hidden preview rendering and duplicate automatic route search; crop health-bar and party recognition before conversion.",
+        "Repeatable readiness gate using manual first-visible onset intervals, not detector confirmation timestamps."
+      ],
+      "reaction_benchmark": {
+        "passed": false,
+        "target_seconds": 0.5,
+        "trials": [
+          {
+            "boss": "Sareal",
+            "trial": 1,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  0.567,
+                  0.6
+                ],
+                "first_input": 1.312,
+                "delay_interval": [
+                  0.712,
+                  0.745
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 10.5,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Sareal",
+            "trial": 2,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  0.567,
+                  0.6
+                ],
+                "first_input": 1.265,
+                "delay_interval": [
+                  0.665,
+                  0.698
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 11.7,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Sareal",
+            "trial": 3,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  0.567,
+                  0.6
+                ],
+                "first_input": 1.109,
+                "delay_interval": [
+                  0.509,
+                  0.542
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 11.5,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Eldrin",
+            "trial": 1,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  5.9,
+                  6.0
+                ],
+                "first_input": 6.703,
+                "delay_interval": [
+                  0.703,
+                  0.803
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 11.8,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Eldrin",
+            "trial": 2,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  5.9,
+                  6.0
+                ],
+                "first_input": 6.812,
+                "delay_interval": [
+                  0.812,
+                  0.912
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 12.0,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Eldrin",
+            "trial": 3,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  5.9,
+                  6.0
+                ],
+                "first_input": 6.797,
+                "delay_interval": [
+                  0.797,
+                  0.897
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 12.2,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Algar",
+            "trial": 1,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  30.833,
+                  30.9
+                ],
+                "first_input": 31.594,
+                "delay_interval": [
+                  0.694,
+                  0.761
+                ],
+                "passed": false
+              },
+              {
+                "onset_interval": [
+                  55.867,
+                  55.933
+                ],
+                "first_input": 57.0,
+                "delay_interval": [
+                  1.067,
+                  1.133
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 12.3,
+            "guard_failures": 9
+          },
+          {
+            "boss": "Algar",
+            "trial": 2,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  30.833,
+                  30.9
+                ],
+                "first_input": 31.625,
+                "delay_interval": [
+                  0.725,
+                  0.792
+                ],
+                "passed": false
+              },
+              {
+                "onset_interval": [
+                  55.867,
+                  55.933
+                ],
+                "first_input": 56.641,
+                "delay_interval": [
+                  0.708,
+                  0.774
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 12.8,
+            "guard_failures": 7
+          },
+          {
+            "boss": "Algar",
+            "trial": 3,
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  30.833,
+                  30.9
+                ],
+                "first_input": 32.203,
+                "delay_interval": [
+                  1.303,
+                  1.37
+                ],
+                "passed": false
+              },
+              {
+                "onset_interval": [
+                  55.867,
+                  55.933
+                ],
+                "first_input": 56.75,
+                "delay_interval": [
+                  0.817,
+                  0.883
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "unscorable_after_video": [],
+            "scanner_fps": 12.3,
+            "guard_failures": 8
+          }
+        ],
+        "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+        "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+      },
+      "readiness_gate": "NOT_PASSED",
+      "limits": [
+        "No live dungeon entries used; installed 0.2.9 unchanged; no executable built or installed for this candidate.",
+        "Measured times end at simulated dispatch. Android input latency, movement and full-party clearance are unverified.",
+        "Early response remains above the 0.5-second target; do not describe the candidate as ready for another limited-entry run.",
+        "Original clips include party spell effects, floating numbers and the open DG Goal panel.",
+        "Short clips have unreadable character-health labels; Algar health readings do not identify the damage source.",
+        "Manual first-visible annotations are conservative intervals; party occlusion can hide earlier warning pixels.",
+        "Algar replay rejects a short covered dungeon-name interval away from the annotated warnings; it resumes when visible.",
+        "Other bosses and non-circular warning shapes have not passed this continuous-video gate."
+      ],
+      "game_code_findings": [
+        "Countdown bars use player/user/clone types, not monsters; bars display icon and seconds.",
+        "Monster skill announcements use size 30 pink-red text; party announcements use size 20 class colours.",
+        "Boss announcement path is restricted to some instant skills; Snakebog warning-start announcements remain unverified.",
+        "DMG setting filters floating numbers. SFX controls audio; no working party-spell filter found in current visible Options.",
+        "The circular warning animation has expanding rings before its filled layer. Waiting for solid fill discards part of the warning window."
+      ],
+      "regression_tests": 173,
+      "regression_result": "PASS",
+      "asset_import_self_test": "PASS",
+      "clean_full_run_20261005": {
+        "date": "2026-10-06",
+        "candidate": "0.3.0.dev2",
+        "candidate_commit": "a749ac7442f1b2d73223587804cc4d80744db533",
+        "recording": "Screen Recording 2026-10-05 235442.mp4",
+        "crop": [
+          6,
+          5,
+          784,
+          1378
+        ],
+        "normalized_size": [
+          780,
+          1377
+        ],
+        "method": "One real-time offline replay per boss using production scanner and movement decision code; recorded device logs simulated taps only. Independent visual review of full-resolution frames and quarter-second contact sheets.",
+        "readiness": "NOT_PASSED",
+        "results": [
+          {
+            "boss": "Sareal",
+            "clip": [
+              20,
+              55
+            ],
+            "status": "simulated_movement",
+            "observation": "Visible circle; simulated movement dispatched.",
+            "first_simulated_input_video_seconds": 37.109,
+            "simulated_taps": 16,
+            "scanner": {
+              "frames": 375,
+              "confirmed_frames": 19,
+              "map_frames": 287,
+              "map_rejections": {
+                "no-reference": 3,
+                "scenery-track-lost": 73,
+                "expired-reference": 12
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 10.7,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Liora",
+            "clip": [
+              56,
+              90
+            ],
+            "status": "simulated_movement",
+            "observation": "Visible circle; simulated movement dispatched.",
+            "first_simulated_input_video_seconds": 74.828,
+            "simulated_taps": 16,
+            "scanner": {
+              "frames": 378,
+              "confirmed_frames": 13,
+              "map_frames": 234,
+              "map_rejections": {
+                "no-reference": 4,
+                "scenery-track-lost": 140
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 11.1,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Thalion",
+            "clip": [
+              91,
+              120
+            ],
+            "status": "missed_visible_warning",
+            "observation": "Visible red cone at 104.467s; no confirmed detection or movement. Map alignment available during warning.",
+            "first_simulated_input_video_seconds": null,
+            "simulated_taps": 0,
+            "scanner": {
+              "frames": 318,
+              "confirmed_frames": 0,
+              "map_frames": 231,
+              "map_rejections": {
+                "no-reference": 4,
+                "scenery-track-lost": 83
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 11.0,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Eldrin",
+            "clip": [
+              123,
+              164
+            ],
+            "status": "simulated_movement",
+            "observation": "Visible circle; simulated movement dispatched.",
+            "first_simulated_input_video_seconds": 142.609,
+            "simulated_taps": 14,
+            "scanner": {
+              "frames": 453,
+              "confirmed_frames": 14,
+              "map_frames": 270,
+              "map_rejections": {
+                "no-reference": 4,
+                "scenery-track-lost": 175,
+                "expired-reference": 4
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 11.0,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Vorgath",
+            "clip": [
+              165,
+              205
+            ],
+            "status": "missed_visible_warning",
+            "observation": "Visible red circle at 184.2s, partly covered by DG Goal and party; no confirmed detection or movement. Map alignment available during warning.",
+            "first_simulated_input_video_seconds": null,
+            "simulated_taps": 0,
+            "scanner": {
+              "frames": 467,
+              "confirmed_frames": 0,
+              "map_frames": 315,
+              "map_rejections": {
+                "no-reference": 4,
+                "scenery-track-lost": 148
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 11.7,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Vexis",
+            "clip": [
+              207,
+              250
+            ],
+            "status": "detected_but_no_movement",
+            "observation": "Confirmed warning fragment below DG Goal; near_party remained false. At 227.533s the detected fragment omits the hidden circle footprint. Party foot estimates may also be inaccurate.",
+            "first_simulated_input_video_seconds": null,
+            "simulated_taps": 0,
+            "scanner": {
+              "frames": 492,
+              "confirmed_frames": 17,
+              "map_frames": 372,
+              "map_rejections": {
+                "no-reference": 5,
+                "scenery-track-lost": 115
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 11.4,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Korsen",
+            "clip": [
+              251,
+              294
+            ],
+            "status": "visually_inconclusive",
+            "observation": "No confirmed detection or movement. A distinct large warning could not be confidently identified in the reviewed frames; do not count this as a confirmed detector miss.",
+            "first_simulated_input_video_seconds": null,
+            "simulated_taps": 0,
+            "scanner": {
+              "frames": 450,
+              "confirmed_frames": 0,
+              "map_frames": 383,
+              "map_rejections": {
+                "no-reference": 4,
+                "scenery-track-lost": 63
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 10.4,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 0
+          },
+          {
+            "boss": "Algar",
+            "clip": [
+              295,
+              347
+            ],
+            "status": "simulated_movement",
+            "observation": "Visible circle; simulated movement dispatched.",
+            "first_simulated_input_video_seconds": 319.531,
+            "simulated_taps": 16,
+            "scanner": {
+              "frames": 602,
+              "confirmed_frames": 20,
+              "map_frames": 391,
+              "map_rejections": {
+                "no-reference": 5,
+                "scenery-track-lost": 204,
+                "expired-reference": 2
+              },
+              "health_readable_frames": 0,
+              "checks_per_second": 11.6,
+              "error": null
+            },
+            "map_error": null,
+            "guard_failures": 2
+          }
+        ],
+        "limitations": [
+          "No live inputs or dungeon entries used; installed 0.2.9 unchanged.",
+          "Simulated input does not prove Android response, movement, avoided damage or full-party clearance.",
+          "Times are video timestamps, not warning reaction delays. Exact first-visible onset intervals are not yet annotated for this recording.",
+          "One trial per boss; no repeated timing or complete false-positive assessment.",
+          "Open DG Goal and party effects obscure warning areas. Replay cannot reveal pixels behind the panel or simulate a changed party position.",
+          "Health reader returned no values at this recording crop geometry; automated damage verification is unavailable.",
+          "Approach tracking gaps caused automatic route fallback in positive replays; this recording does not validate the three-second reverse approach route.",
+          "First enemy health bars can belong to approach mobs; their timestamps do not establish first boss cast delay."
+        ],
+        "next_validation_priorities": [
+          "Recognize partially occluded cone and circle warnings without waiting for solid fill.",
+          "Infer complete hazard extent from confirmed partial geometry before party-distance rejection.",
+          "Check party foot estimates against visible sprites and preserve conservative group clearance.",
+          "Recover continuous approach tracking before claiming a reverse route is available.",
+          "Annotate independent first-visible intervals and repeat readiness benchmarks, retaining spell-effect negative cases."
+        ]
+      }
+    }
   }
 }

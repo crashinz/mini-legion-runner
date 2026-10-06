@@ -48,17 +48,20 @@ def warning_pixels(image):
     return ((red-green>18)&(blue-green>4)&(red-blue>10)&(red>100)&(red<240)).astype(np.uint8)*255
 
 
-def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=()):
+def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None):
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
         result=np.zeros_like(allowed)
         local_rings=[] if rings is not None else None
+        local_partials=[] if partials is not None else None
         result[sl]=warning_regions(image.crop(box),allowed[sl],
             background[sl] if background is not None else None,
             walkable[sl] if walkable is not None else None,early,local_rings,scale,
-            [(cx-x,cy-y,r) for cx,cy,r in ring_seeds])
+            [(cx-x,cy-y,r) for cx,cy,r in ring_seeds],local_partials)
         if rings is not None:rings.extend((cx+x,cy+y,r,support,run) for cx,cy,r,support,run in local_rings)
+        if local_partials:
+            fragment=np.zeros_like(allowed);fragment[sl]=local_partials[0];partials.append(fragment)
         return result
     if background is not None:
         # The same red overlay is pink on stone and orange-red on yellow earth.
@@ -80,6 +83,8 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         # pink character/spell pixels must not bypass that check.
         result=filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True,scale=scale)
         if early:
+            if partials is not None:
+                partials.append(partial_floor_regions(rgb,background,allowed,walkable,scale))
             # Faint fill over yellow earth keeps most of the original red channel.
             # Ordinary dark shadows lose red as well and fail this additional test.
             faint=((r-g>20)&((r-g)-(br-bg)>15)&(g<bg*.97)&(b>g*.4)&
@@ -89,8 +94,12 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
             # Early partial fill retains the floor's green/blue proportions under
             # a red tint. Orange skin and fire change those proportions instead.
             tint_consistent=np.abs(g/np.maximum(bg,1)-b/np.maximum(bb,1))<.15
-            result=cv2.bitwise_or(result,filled_regions((faint&tint_consistent).astype(np.uint8)*255,allowed,
-                                                       allow_clipped=True,min_area=1400,min_width=45,fragments=True,scale=scale))
+            fragments=filled_regions((faint&tint_consistent).astype(np.uint8)*255,allowed,
+                                     allow_clipped=True,min_area=1400,min_width=45,fragments=True,scale=scale)
+            if partials is not None:
+                partials[0]=cv2.bitwise_or(partials[0],fragments)
+            else:
+                result=cv2.bitwise_or(result,fragments)
             result=cv2.bitwise_or(result,warning_outlines(Image.fromarray(filtered.astype(np.uint8)),allowed,background,scale))
             if rings is not None and walkable is not None:
                 rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds))
@@ -98,6 +107,53 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
     original=filled_regions(warning_pixels(image),allowed)
     if early:original=cv2.bitwise_or(original,warning_outlines(image,allowed))
     return original
+
+
+def partial_floor_regions(rgb,background,allowed,walkable,scale=1.):
+    """Keep thick, map-relative red fragments obscured by actors or bright spells.
+
+    Warning textures also darken red and add blue. A ratio-only tint test loses
+    those fragments. Fit a translucent dark-red layer instead; gold/white spell
+    glow and unchanged red scenery do not fit this colour transformation.
+    Temporal confirmation still belongs to the scanner.
+    """
+    current=cv2.GaussianBlur(rgb.astype(np.float32),(3,3),0)
+    normal=cv2.GaussianBlur(background.astype(np.float32),(3,3),0)
+    r,g,b=cv2.split(current);br,bg,bb=cv2.split(normal)
+    rr,rg,rb=210-br,20-bg,45-bb
+    dr,dg,db=r-br,g-bg,b-bb
+    alpha=(dr*rr+dg*rg+db*rb)/np.maximum(rr*rr+rg*rg+rb*rb,1)
+    error=cv2.max(cv2.max(np.abs(dr-alpha*rr),np.abs(dg-alpha*rg)),np.abs(db-alpha*rb))
+    pixels=((alpha>.10)&(alpha<.85)&(error<22)&(g<bg*.94)&
+            (b>g*.5)&(b<bb*1.2+8)&(r>br*.72)&(r>110)&
+            ((r-g)-(br-bg)>20))
+    hot=(rgb[:,:,0]>235)&(rgb[:,:,1]>180)&(rgb[:,:,1]-background[:,:,1]>25)
+    glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(9*scale)|1,)*2,np.uint8))
+    pixels&=glow==0
+    if walkable is not None:pixels&=walkable>0
+    return filled_regions(pixels.astype(np.uint8)*255,allowed,allow_clipped=True,
+                          min_area=600,min_width=30,fragments=True,scale=scale,opening=3)
+
+
+def hidden_warning_extent(raw,allowed,panel):
+    """Bound uncertainty behind DG Goal without making it a clickable surface.
+
+    A confirmed fragment touching the panel cannot establish that the hidden
+    part is safe. Extend only into that occluder, up to one large warning radius.
+    This is a conservative envelope, not a claimed reconstruction of the shape.
+    """
+    if panel is None or not raw.any():return raw
+    height,width=raw.shape
+    _,top,right,bottom=[round(v*(width if i%2==0 else height)) for i,v in enumerate(panel)]
+    obscured=np.zeros_like(raw)
+    obscured[max(round(height*.27),top-46):min(round(height*.76),bottom+12),:min(width,right+10)]=255
+    edge=cv2.dilate(obscured,np.ones((7,7),np.uint8))
+    touching=cv2.bitwise_and(raw,edge)
+    if not touching.any():return raw
+    distance=cv2.distanceTransform((touching==0).astype(np.uint8),cv2.DIST_L2,5)
+    result=raw.copy()
+    result[(distance<=220)&(obscured>0)&(allowed==0)]=255
+    return result
 
 
 @lru_cache(maxsize=1)
@@ -185,10 +241,10 @@ def analysis_box(allowed):
     return box if w and h and (box[2]-box[0])*(box[3]-box[1])<width*height*.8 else None
 
 
-def filled_regions(pixels,allowed,allow_clipped=False,min_area=2500,min_width=65,fragments=False,scale=1.):
+def filled_regions(pixels,allowed,allow_clipped=False,min_area=2500,min_width=65,fragments=False,scale=1.,opening=7):
     pixels=cv2.bitwise_and(pixels,allowed)
     # Thin permanent target rings and isolated damage text do not survive this step.
-    clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(round(7*scale)|1,)*2))
+    clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(round(opening*scale)|1,)*2))
     clean=cv2.morphologyEx(clean,cv2.MORPH_CLOSE,np.ones((round(11*scale)|1,)*2,np.uint8))
     count,labels,stats,centers=cv2.connectedComponentsWithStats(clean)
     result=np.zeros_like(clean)
@@ -408,6 +464,7 @@ class AvoidanceObserver:
         fast_confirmed=fast_warning is not None and fast_warning.shape==raw.shape and bool(fast_warning.any())
         if fast_confirmed:
             raw=cv2.bitwise_or(raw,cv2.bitwise_and(fast_warning,allowed))
+            raw=hidden_warning_extent(raw,allowed,self.panel)
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         ax,ay=anchor
         party=party_positions(image,allowed,anchor)

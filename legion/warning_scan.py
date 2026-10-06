@@ -116,19 +116,65 @@ class GrowingRings:
         return cv2.bitwise_and(result,allowed)
 
 
+class PartialWarnings:
+    """Small exposed patches need stable map-space shape, not two red flashes.
+
+    Red spinning attacks can overlap for two frames. Require three distinct
+    observations across at least 0.18s with consistent area and footprint.
+    """
+    def __init__(self):self.history=[]
+
+    def observe(self,mask,view,captured):
+        result=np.zeros_like(mask)
+        if view is None:
+            self.history=[];return result
+        scale=float(np.linalg.norm(view.screen_to_map[:,0]))
+        self.history=[(at,items) for at,items in self.history if 0<captured-at<=.45]
+        current=[]
+        contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+        for contour in contours:
+            polygon=cv2.convexHull(cv2.transform(contour.astype(np.float32),view.screen_to_map))
+            area=cv2.contourArea(polygon)
+            if area<=0:continue
+            centre=polygon.reshape(-1,2).mean(axis=0)
+            observations=[]
+            for at,items in self.history:
+                if captured-at<.04:continue
+                for old,old_area,old_centre in items:
+                    ratio=area/old_area
+                    # The centroid of the *visible* patch shifts when an actor
+                    # covers one side. Containment below still bounds that shift.
+                    max_shift=35 if ratio<.65 else 14
+                    if not .25<=ratio<=1.55 or np.linalg.norm(centre-old_centre)>max_shift*scale:continue
+                    overlap,_=cv2.intersectConvexConvex(polygon,old)
+                    coverage=overlap/min(area,old_area)
+                    # Actors can cover most of an existing patch. Accept that
+                    # contraction only when the smaller patch stays inside the
+                    # old footprint; a sweeping slash cannot relocate evidence.
+                    if coverage>=(.94 if ratio<.65 else .6):
+                        observations.append(at);break
+            if len(observations)>=2 and captured-min(observations)>=.18:
+                cv2.drawContours(result,[contour],-1,255,cv2.FILLED)
+            current.append((polygon,area,centre))
+        # Repeated reads of one frame never contribute extra observations.
+        self.history.append((captured,current))
+        return result
+
+
 class FlashEvidence:
     def __init__(self, panel):
         self.panel = panel
         self.previous = None
         self.previous_at = None
         self.rings=GrowingRings()
+        self.partials=PartialWarnings()
 
     def observe(self, image, captured, reference=None):
         aligned=reference.align(image,captured,self.panel) if reference is not None else None
         self.view=aligned
         self.map_aligned=aligned is not None
         background,walkable=(aligned.background,aligned.walkable) if aligned is not None else (None,None)
-        allowed=world_mask(image.size,self.panel);rings=[]
+        allowed=world_mask(image.size,self.panel);rings=[];partials=[]
         if aligned is not None:
             # Half-resolution floor analysis retains full-resolution map matching
             # and scales shape-size thresholds back to the normalized viewport.
@@ -138,20 +184,23 @@ class FlashEvidence:
             sx,sy=image.width/size[0],image.height/size[1]
             seeds=[(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(aligned,captured)]
             mask=warning_regions(Image.fromarray(small(np.asarray(image))),small(allowed,cv2.INTER_NEAREST),small(background),
-                small(walkable,cv2.INTER_NEAREST),early=True,rings=rings,scale=.5,ring_seeds=seeds)
+                small(walkable,cv2.INTER_NEAREST),early=True,rings=rings,scale=.5,ring_seeds=seeds,partials=partials)
             rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
             mask=cv2.bitwise_and(cv2.resize(mask,image.size,interpolation=cv2.INTER_NEAREST),allowed)
         else:
             mask=warning_regions(image,allowed,early=True)
+        partial=partials[0] if partials else np.zeros_like(mask)
+        if partial.shape!=mask.shape:partial=cv2.resize(partial,image.size,interpolation=cv2.INTER_NEAREST)
+        partial_mask=self.partials.observe(partial,aligned,captured)
         ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed)
         self.ring_candidates=len(rings);self.ring_confirmed=bool(ring_mask.any())
-        self.raw=cv2.bitwise_or(mask,ring_mask)
+        self.raw=cv2.bitwise_or(cv2.bitwise_or(mask,ring_mask),partial_mask)
         fresh = self.previous_at is not None and .025 <= captured-self.previous_at <= .3
         confirmed = (fresh and self.previous is not None and
                      bool(cv2.bitwise_and(mask, self.previous).any()))
         self.previous, self.previous_at = mask, captured
-        if confirmed or self.ring_confirmed:
-            return cv2.bitwise_or(mask if confirmed else np.zeros_like(mask),ring_mask)
+        if confirmed or self.ring_confirmed or partial_mask.any():
+            return cv2.bitwise_or(cv2.bitwise_or(mask if confirmed else np.zeros_like(mask),ring_mask),partial_mask)
         return None
 
 

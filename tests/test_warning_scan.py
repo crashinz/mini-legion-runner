@@ -173,7 +173,10 @@ class FastScanTests(unittest.TestCase):
         self.assertIsNone(plain.observe(warning,.16))
         mapped=FlashEvidence(PANEL)
         mapped.observe(warning,.08,reference)
-        self.assertIsNotNone(mapped.observe(warning,.16,reference))
+        # Small fragments also occur in red attack effects. Map colour alone is
+        # insufficient: require three distinct frames across the consistency span.
+        self.assertIsNone(mapped.observe(warning,.16,reference))
+        self.assertIsNotNone(mapped.observe(warning,.28,reference))
         self.assertTrue(mapped.map_aligned)
 
     def test_map_reference_tracks_camera_and_rejects_stale_or_unmatched_scene(self):
