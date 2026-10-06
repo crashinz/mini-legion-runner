@@ -260,7 +260,7 @@ class App(tk.Tk):
         self.render()
 
     def end_selection(self, event):
-        if self.mode in ('restart','anchor') and self.picture is not None and not self.busy and not self.running:
+        if self.mode in ('restart','anchor','boss-position') and self.picture is not None and not self.busy and not self.running:
             x, y = self.image_xy(event)
             self.selection = (max(0,x-60), max(0,y-22), min(self.picture.width,x+60), min(self.picture.height,y+22))
             self.tap_point = (x, y)
@@ -300,6 +300,7 @@ class App(tk.Tk):
                              ('Skull icon',lambda:self.select_mode('skull')),
                              ('Teach restart',self.teach_restart),
                              ('Check setup',self.check_setup),
+                             ('Boss fight / escape positions',self.position_settings),
                              ('Avoidance',self.avoidance_settings)]:
             ttk.Button(body,text=label,width=24,command=lambda action=action:choose(action)).pack(fill='x',pady=4)
         ttk.Button(body,text='Close',command=close).pack(fill='x',pady=(12,0))
@@ -339,6 +340,52 @@ class App(tk.Tk):
             self.log(f'Avoidance: {mode.get()}. Applied to the next run.')
             window.destroy()
         ttk.Button(body,text='Save',command=finish).pack(anchor='e',pady=(12,0))
+
+    def position_settings(self,dungeon=None,boss_index=None):
+        if self.running or self.busy:return
+        from legion.positions import map_key
+        if dungeon is not None:self.position_edit_dungeon=dungeon
+        else:self.position_edit_dungeon=None
+        editing=copy.deepcopy(self.cfg)
+        if dungeon is not None:editing.update(catalog_id=dungeon['id'],boss_names=[b['name'] for b in dungeon['bosses']],bosses=len(dungeon['bosses']))
+        if map_key(editing)!='f1002':
+            return self.error('Saved map positions currently support Snakebog Normal / Hero.')
+        window=tk.Toplevel(self);window.title('Boss fight / escape positions');window.transient(self)
+        body=ttk.Frame(window,padding=16);body.pack(fill='both',expand=True)
+        ttk.Label(body,text='Choose two floor positions for each boss.',font=('Segoe UI',12,'bold')).pack(anchor='w')
+        ttk.Label(body,text='Optional override: normally the runner learns the Go approach\nand retreats three seconds or farther back along that route.\nCapture the boss area, then pick clear floor in the preview.\nFight = return position. Escape = warning destination.\nSaved automatically for future runs and app restarts.\nPicking does not tap the game. Test clearance for all five.',wraplength=460).pack(anchor='w',pady=10)
+        names=editing.get('boss_names',[])
+        choices=[f'{i+1}: {names[i] if i<len(names) else "Boss"}' for i in range(editing['bosses'])]
+        previous=getattr(self,'position_selection',(None,'0',None))
+        initial=min(int(previous[1]),len(choices)-1) if previous[0]==map_key(editing) else 0
+        if boss_index is not None:initial=boss_index
+        selected=tk.StringVar(value=choices[initial]);combo=ttk.Combobox(body,textvariable=selected,values=choices,state='readonly',width=35);combo.pack(anchor='w')
+        enabled=tk.BooleanVar();status=tk.StringVar()
+        def row():return self.cfg.setdefault('boss_positions',{}).setdefault(map_key(editing),{}).setdefault(str(combo.current()),{})
+        def refresh(*args):
+            values=row();enabled.set(values.get('enabled',False))
+            status.set('\n'.join(f'{k.title()}: {values.get(k,"not set")}' for k in ('fight','escape')))
+        combo.bind('<<ComboboxSelected>>',refresh);ttk.Label(body,textvariable=status).pack(anchor='w',pady=8)
+        def pick(kind):
+            if self.picture is None:return self.error('Capture the game first.')
+            self.position_selection=(map_key(editing),str(combo.current()),kind)
+            self.mode='boss-position';self.selection=None;self.show_preview()
+            self.accept_button.configure(text=f'Save {kind} position')
+            self.instruction.set(f'{selected.get()}: click clear floor for the {kind} position, then Save. This saves map coordinates without tapping the game.')
+            window.destroy()
+        buttons=ttk.Frame(body);buttons.pack(fill='x')
+        for kind in ('fight','escape'):
+            ttk.Button(buttons,text=f'Pick {kind} position',command=lambda k=kind:pick(k)).pack(side='left',padx=4)
+        def toggle():
+            values=row()
+            if enabled.get() and not all(values.get(k) for k in ('fight','escape')):
+                enabled.set(False);return self.error('Save both positions before enabling them.')
+            values['enabled']=enabled.get();save(self.cfg)
+        ttk.Checkbutton(body,text='Use these positions for this boss',variable=enabled,command=toggle).pack(anchor='w',pady=10)
+        def clear():
+            row().clear();save(self.cfg);refresh()
+        ttk.Button(body,text='Clear this boss’s positions',command=clear).pack(anchor='w')
+        ttk.Button(body,text='Close',command=window.destroy).pack(anchor='e');refresh()
 
     def toggle_avoidance(self):
         if self.running: return
@@ -386,6 +433,20 @@ class App(tk.Tk):
 
     def accept(self):
         if self.running or self.busy or not self.mode or not self.selection: return
+        if self.mode=='boss-position':
+            from legion.navigation import navigator_for_config
+            from legion.positions import record_point
+            try:
+                cfg=copy.deepcopy(self.cfg);cfg['avoidance_mode']='Dodge';cfg['catalog_id']=self.position_selection[0]
+                nav=navigator_for_config(cfg)
+                if nav is None:raise ValueError('Select Snakebog before saving map positions.')
+                point=record_point(self.picture,self.tap_point,self.cfg['panel'],nav.locate(self.picture,self.cfg['panel']))
+            except Exception as exc:return self.error(str(exc))
+            family,index,kind=self.position_selection
+            row=self.cfg.setdefault('boss_positions',{}).setdefault(family,{}).setdefault(index,{})
+            row[kind]=point;row['enabled']=all(row.get(k) for k in ('fight','escape'))
+            save(self.cfg);self.cancel();self.log(f'Boss {int(index)+1} {kind} position saved. '+('Both positions enabled.' if row['enabled'] else 'Save the other position to enable.'))
+            self.position_settings(getattr(self,'position_edit_dungeon',None),int(index));return
         if self.mode=='anchor':
             x,y=self.tap_point
             self.cfg['avoidance_anchor']=[x/self.picture.width,y/self.picture.height]
@@ -546,18 +607,32 @@ class App(tk.Tk):
     def catalog(self):
         if self.running or self.busy: return
         data=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))
-        window=tk.Toplevel(self); window.title('Dungeon boss catalog'); window.geometry('620x650')
+        window=tk.Toplevel(self); window.title('Dungeon boss catalog'); window.geometry('660x760')
         ttk.Label(window,text='Game configuration snapshot · '+data['version']+' · '+data['retrieved'],padding=10).pack(anchor='w')
         search=tk.StringVar()
         ttk.Entry(window,textvariable=search).pack(fill='x',padx=10)
         listing=tk.Listbox(window,bg='#1c2634',fg='white',height=10,exportselection=False)
         listing.pack(fill='x',padx=10,pady=8)
-        details=tk.Text(window,bg='#0d131d',fg='#dbe8f7',height=14,wrap='word',font=('Segoe UI',11))
+        bosses=tk.Listbox(window,bg='#1c2634',fg='white',height=8,exportselection=False)
+        bosses.pack(fill='x',padx=10,pady=4)
+        details=tk.Text(window,bg='#0d131d',fg='#dbe8f7',height=6,wrap='word',font=('Segoe UI',11))
         details.pack(fill='both',expand=True,padx=10)
         shown=[]
+        def boss_details(event=None):
+            if not listing.curselection() or not bosses.curselection():return
+            from legion.warning_catalog import candidates
+            d=shown[listing.curselection()[0]];b=d['bosses'][bosses.curselection()[0]]
+            skills=candidates(d,b)
+            details.delete('1.0','end')
+            details.insert('end',b['name']+'\n\n')
+            if skills:
+                details.insert('end','Configuration candidates:\n'+'\n'.join(f'• {s["shape"]}, {s["cast_ms"]/1000:g}s cast — {s["id"]}' for s in skills)+'\n\nMatched by internal boss number; assignment and on-screen detection are not live-verified.\n')
+            else:details.insert('end','No warning-to-boss mapping resolved from the available configuration. This does not mean the boss has no warning.\n')
+            details.insert('end','\nDefault escape: recorded Go route, about three seconds or farther back. Optional positions require a supported, verified map (currently Snakebog Normal / Hero).')
         def filter_rows(*args):
             shown[:]=[d for d in data['dungeons'] if search.get().lower() in (d['name']+' '+d['id']).lower()]
             listing.delete(0,'end')
+            bosses.delete(0,'end');details.delete('1.0','end')
             for d in shown:
                 ready=' — skull order' if d['bosses'] else ' — set count manually'
                 listing.insert('end',f'{d["name"]}  ({len(d["bosses"])} bosses)  [{d["id"]}]{ready}')
@@ -565,9 +640,12 @@ class App(tk.Tk):
             if not listing.curselection(): return
             d=shown[listing.curselection()[0]]
             details.delete('1.0','end')
-            details.insert('end','\n'.join(f'{i+1}. {b["name"]}' for i,b in enumerate(d['bosses'])))
+            bosses.delete(0,'end')
+            for i,b in enumerate(d['bosses']):bosses.insert('end',f'{i+1}. {b["name"]}')
+            if d['bosses']:bosses.selection_set(0)
             details.insert('end','\n\nUses the boss count and selects the row directly below the preceding skull. Shared reward/restart menus are included. No portraits to teach. Other maps have not been individually play-tested.')
             if not d['complete']: details.insert('end','\n\nSome entries have IDs only in this data snapshot.')
+            boss_details()
         def use():
             if not listing.curselection(): return
             d=shown[listing.curselection()[0]]
@@ -575,6 +653,12 @@ class App(tk.Tk):
             self.boss_var.set(self.cfg['bosses']); save(self.cfg); window.destroy()
             self.log(f'{d["name"]}: {self.cfg["bosses"]} bosses; follow skulls with shared restart menus.')
         search.trace_add('write',filter_rows); listing.bind('<<ListboxSelect>>',selected); filter_rows()
+        bosses.bind('<<ListboxSelect>>',boss_details)
+        def positions():
+            if not listing.curselection() or not bosses.curselection():return
+            dungeon=shown[listing.curselection()[0]];index=bosses.curselection()[0]
+            window.destroy();self.position_settings(dungeon,index)
+        ttk.Button(window,text='Selected boss: optional fight / escape positions',command=positions).pack(pady=6)
         ttk.Button(window,text='Use this roster',command=use).pack(pady=10)
 
     def check_setup(self):

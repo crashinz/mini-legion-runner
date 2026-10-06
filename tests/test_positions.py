@@ -1,0 +1,118 @@
+import unittest
+import tempfile
+import os
+from unittest.mock import patch
+from types import SimpleNamespace
+import numpy as np
+from PIL import Image
+from legion.navigation import MapView
+from legion.avoidance import DodgePlan
+from legion.positions import GoTrail, PositionController, grid_route, boss_positions, record_point, waypoint
+
+PANEL=(.01,.57,.46,.72)
+
+
+def scene():
+    image=Image.new('RGB',(780,1387),(180,180,185))
+    view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(image))
+    nav=SimpleNamespace(grid=np.ones((70,40),bool),cell_size=np.array([20,20]))
+    return image,view,nav
+
+
+class PositionTests(unittest.TestCase):
+    def test_saved_coordinates_survive_reopening_and_dungeon_changes(self):
+        from legion.config import load, save, apply_catalog_roster
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,{'MINILEGION_DATA':folder}):
+            cfg=load()
+            points={'enabled':True,'fight':[1234.5,2345.6],'escape':[1600,2600]}
+            cfg['boss_positions']={'f1002':{'0':points}}
+            save(cfg)
+            cfg=load()
+            self.assertEqual(cfg['boss_positions']['f1002']['0'],points)
+            apply_catalog_roster(cfg,{'id':'f1001','name':'Other','bosses':[{'name':'One'}]})
+            save(cfg)
+            cfg=load()
+            self.assertIsNone(boss_positions(cfg,0))
+            apply_catalog_roster(cfg,{'id':'S_f1002','name':'Snakebog (Hero)'})
+            save(cfg)
+            cfg=load()
+            self.assertEqual(boss_positions(cfg,0),points)
+            cfg['catalog_id']='f1002'
+            self.assertEqual(boss_positions(cfg,0),points)
+            cfg['boss_positions']['f1002']['0']['enabled']=False
+            save(cfg)
+            cfg=load()
+            self.assertIsNone(boss_positions(cfg,0))
+            self.assertEqual(cfg['boss_positions']['f1002']['0']['escape'],points['escape'])
+
+    def test_three_seconds_before_arrival_ignores_stationary_fighting_time(self):
+        _,view,_=scene();trail=GoTrail()
+        for t in range(10):
+            view.screen_to_map=np.float64([[1,0,min(t,5)*60],[0,1,0]])
+            trail.observe(view,(390,735),t)
+        p=trail.positions()
+        self.assertEqual(p['fight'],[690,735]);self.assertEqual(p['escape'],[510,735])
+
+    def test_short_stationary_or_interrupted_route_is_not_invented(self):
+        _,view,_=scene();trail=GoTrail()
+        for t in range(5):trail.observe(view,(390,735),t)
+        self.assertIsNone(trail.positions())
+        view.screen_to_map[0,2]=200;trail.observe(view,(390,735),10)
+        self.assertIsNone(trail.positions())
+
+    def test_grid_route_goes_around_wall_without_corner_cutting(self):
+        _,_,nav=scene();nav.grid[:20,15]=False
+        path=grid_route(nav,(200,200),(400,200))
+        self.assertTrue(path);self.assertTrue(any(y>=400 for x,y in path))
+        nav.grid[:,15]=False
+        self.assertIsNone(grid_route(nav,(200,200),(400,200)))
+
+    def test_saved_positions_are_per_boss_and_map_family(self):
+        cfg={'catalog_id':'S_f1002','boss_positions':{'f1002':{'0':{'enabled':True,'fight':[1,2],'escape':[3,4]}}}}
+        self.assertIsNotNone(boss_positions(cfg,0));self.assertIsNone(boss_positions(cfg,1))
+        cfg['catalog_id']='f1001';self.assertIsNone(boss_positions(cfg,0))
+
+    def test_point_teaching_uses_map_coordinates_and_rejects_controls(self):
+        image,view,_=scene();view.screen_to_map[:,2]=[1000,2000]
+        self.assertEqual(record_point(image,(500,500),PANEL,view),[1500,2500])
+        with self.assertRaises(ValueError):record_point(image,(680,950),PANEL,view)
+        with self.assertRaises(ValueError):record_point(image,(500,500),PANEL,None)
+
+    def test_escape_holds_through_flash_and_returns_only_after_cast_window(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        profile={'fight':[390,735],'escape':[500,450]}
+        controller=PositionController(PANEL,nav,profile)
+        warning=DodgePlan('candidate',danger,(390,735),(500,450))
+        p=controller.update(image,warning,view,0)
+        self.assertEqual(p.destination,(500,450))
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        p=controller.update(image,clear,view,1.5)
+        self.assertEqual(controller.phase,'escape');self.assertEqual(p.destination,(500,450))
+        p=controller.update(image,clear,view,3.5)
+        self.assertEqual(controller.phase,'fight');self.assertEqual(p.destination,(390,735))
+
+    def test_follower_clicks_continue_when_camera_is_stationary(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[800:950,400:550]=255
+        controller=PositionController(PANEL,nav,{'fight':[400,700],'escape':[390,500]})
+        plan=DodgePlan('candidate',danger,(390,500),(390,500))
+        self.assertEqual(controller.update(image,plan,view,0).destination,(390,500))
+        self.assertEqual(controller.update(image,plan,view,.7).destination,(390,500))
+
+    def test_lost_map_and_occluded_ground_never_reuse_old_click(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8)
+        controller=PositionController(PANEL,nav,{'fight':[500,500],'escape':[500,450]})
+        plan=DodgePlan('clear',danger,(390,735))
+        self.assertIsNone(controller.update(image,plan,None,0).destination)
+        hidden=Image.new('RGB',image.size,'black')
+        self.assertIsNone(controller.update(hidden,plan,view,1).destination)
+
+    def test_warning_inside_recorded_retreat_uses_farther_back_point(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[550:780,350:500]=255
+        controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,520],
+            'route':[[500,400],[500,450],[500,520],[390,735]],'source':'Go-route'})
+        plan=DodgePlan('candidate',danger,(390,735),(200,500))
+        p=controller.update(image,plan,view,0)
+        self.assertEqual(p.destination,(500,400))
+
+
+if __name__=='__main__':unittest.main()

@@ -10,6 +10,8 @@ from .vision import normalized, matches, first_target, pixel_box
 from .avoidance import AvoidanceObserver, DodgeController, draw_plan
 from .navigation import navigator_for_config
 from .movement import MovementVerifier
+from .positions import PositionController, boss_positions
+from .warning_scan import FastWarningScanner
 
 
 class Stopped(Exception):
@@ -76,6 +78,8 @@ class Runner:
         self.last_avoidance_log=0.
         self.last_stale_warning_log=0.
         self.live_capture=None
+        self.warning_scanner=None
+        self.fast_warning_mask=None
         self.last_video_frame=0.
         self.diagnostics=None
         self.warning_counts={}
@@ -83,6 +87,9 @@ class Runner:
         self.last_diagnostic_log=0.
         self.movement=MovementVerifier()
         self.last_movement_result=None
+        self.positioning=None
+        self.positioning_index=None
+        self.go_capture=None
 
     def log(self, text):
         self.emit("log", text)
@@ -93,8 +100,13 @@ class Runner:
         capture=self.adb.screenshot
         if self.in_combat and self.avoidance_mode!='Off':
             capture=getattr(self.adb,'screenshot_raw',capture)
+        self.fast_warning_mask=None
+        signal=self.warning_scanner.warning(after=self.last_video_frame) if self.in_combat and self.warning_scanner else None
         video=self.live_capture.latest(after=self.last_video_frame) if self.in_combat and self.live_capture else None
-        if video:
+        if signal:
+            image,self.capture_started,_,self.fast_warning_mask=signal
+            self.last_video_frame=self.capture_started
+        elif video:
             image,self.capture_started=video
             self.last_video_frame=self.capture_started
         else:
@@ -105,7 +117,7 @@ class Runner:
         expected = self.cfg.get("screen_ratio")
         if expected and abs(image.height / image.width - expected) > .025:
             raise SetupError("The screen shape changed. Recalibrate the boss panel.")
-        self.last_image = normalized(image)
+        self.last_image = signal[2] if signal else normalized(image)
         self.emit("image", self.last_image)
         return self.last_image
 
@@ -371,18 +383,35 @@ class Runner:
             self.last_diagnostic_log=0.
             self.in_combat=True
             self.avoidance.reset()
+            new_positions=self.positioning is None or self.positioning_index!=index
+            if new_positions:
+                self.positioning=PositionController(self.cfg['panel'],self.avoidance.navigator,boss_positions(self.cfg,index),self.cfg.get('avoidance_party_radius',140))
+                self.positioning_index=index
             self.dodging=DodgeController(self.cfg['panel'])
             self.movement=MovementVerifier()
             self.last_movement_result=None
             if self.avoidance.navigator is not None and hasattr(self.avoidance.navigator,'reset'):
                 self.avoidance.navigator.reset()
+            if new_positions and self.go_capture and self.avoidance.navigator is not None:
+                snapshot,captured=self.go_capture
+                view=self.avoidance.navigator.locate(snapshot,self.cfg['panel'])
+                if view is not None:
+                    anchor=tuple(round(v*s) for v,s in zip(self.cfg.get('avoidance_anchor',[.5,.53]),snapshot.size))
+                    self.positioning.trail.observe(view,anchor,captured)
             try:
                 if hasattr(self.adb,'start_capture'):
                     self.live_capture=self.adb.start_capture(self.native_size)
                     self.last_video_frame=0.
+                    self.warning_scanner=FastWarningScanner(self.live_capture,self.cfg["panel"])
+                    self.log("Fast warning scanner active; watching flashes between movement checks.")
                 return self.wait_with_avoidance(index)
             finally:
                 self.in_combat=False
+                if self.warning_scanner:
+                    self.warning_scanner.close()
+                    self.log(f"Fast warning scan: {self.warning_scanner.stats()}")
+                    self.warning_scanner=None
+                self.fast_warning_mask=None
                 if self.live_capture:
                     self.live_capture.close()
                     self.live_capture=None
@@ -427,7 +456,12 @@ class Runner:
     def observe_warning(self,image):
         self.ensure_dungeon_screen(image)
         now=time.monotonic()
-        plan=self.avoidance.update(image,now)
+        plan=self.avoidance.update(image,now,self.fast_warning_mask)
+        if self.positioning is not None:
+            plan=self.positioning.update(image,plan,self.avoidance.current_view,now)
+            if self.positioning.route_note:
+                self.log(self.positioning.route_note)
+                self.positioning.route_note=None
         result=self.movement.observe(plan,now)
         if result:
             self.last_movement_result=result
@@ -436,9 +470,10 @@ class Runner:
         self.warning_counts[plan.state]=self.warning_counts.get(plan.state,0)+1
         if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:
             self.log(f'Avoidance {self.avoidance_mode.lower()}: '+
-                     (f'{"walkable-map" if plan.mapped_ground is not None else "visual ground"} candidate {plan.destination}.' if plan.destination else plan.reason))
+                     (f'{"walkable-map" if plan.mapped_ground is not None else "visual ground"} candidate {plan.destination}. {plan.reason}' if plan.destination else plan.reason))
             self.last_avoidance_log=now
         if now-self.last_diagnostic_log>=10 or (plan.state=='checking' and self.warning_counts[plan.state]==1):
+            if self.warning_scanner:self.log(f'Fast warning scan: {self.warning_scanner.stats()}')
             self.log(f'Avoidance check: {plan.state}; {self.avoidance.diagnostic}; processing={processing:.2f}s; frame age={time.monotonic()-self.capture_started:.2f}s.')
             self.last_diagnostic_log=now
         if self.avoidance_mode!='Dodge':
@@ -478,6 +513,7 @@ class Runner:
         if self.diagnostics:
             self.diagnostics.offer(image,dict(state=plan.state,reason=plan.reason,
                 destination=plan.destination,party=plan.party,anchor=plan.anchor,
+                movement_purpose=plan.purpose,
                 whole_party_clear=plan.whole_party_clear,taps_sent=sent,
                 movement_result=self.last_movement_result,
                 movement_pending=self.movement.pending is not None,
@@ -621,6 +657,8 @@ class Runner:
                 raise EncounterChanged(f'Boss {index+1} moved before the encounter click.')
             try:
                 if not self.tap(hit.x,hit.y,validate): return None
+                self.positioning=None
+                self.go_capture=(self.last_image,self.capture_started) if self.last_image is not None else None
                 self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")
                 return hit
             except EncounterChanged:
@@ -640,7 +678,7 @@ class Runner:
                 if hit is None:
                     self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                     continue
-                self.control.wait(2)
+                self.control.wait(.1 if self.avoidance_mode!='Off' else 2)
                 self.recover(lambda: self.wait_for_boss(index, hit))
             completed += 1
             self.emit("count", completed)

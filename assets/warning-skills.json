@@ -1,0 +1,1378 @@
+{
+  "configuration_version": "f99d6",
+  "assignment_note": "Skill labels describe internal boss numbers, not DG Goal order. Per-boss matches are candidates, not verified server assignments. Unmatched bosses must not be treated as having no warning.",
+  "skills": [
+    {
+      "id": "24001001",
+      "name": "Charged ATK (Cone)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;10;2;8"
+    },
+    {
+      "id": "24001002",
+      "name": "Channeled Cone Attack (RageAbyss Chasm, Boss 1)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001003",
+      "name": "Channeled Cone Attack (Deprecated)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001004",
+      "name": "Channeled Cone Attack (SnakeBogs, Boss 2)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001005",
+      "name": "Channeled Cone Attack (Deprecated)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001006",
+      "name": "Channeled Cone Attack (SnakeBogs, Boss 7)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001007",
+      "name": "Channeled Cone Attack (Dim Mine, Boss 2)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001008",
+      "name": "Channeled Cone Attack (Dim Mine, Boss 3)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001009",
+      "name": "Channeled Cone Attack (Dim Mine, Boss 5)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001010",
+      "name": "Channeled Cone Attack (Moonclaw Keep, Boss 1)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001011",
+      "name": "Channeled Cone Attack (Moonclaw Keep, Boss 5)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001012",
+      "name": "Channeled Cone Attack (Labregan, Boss 1)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001013",
+      "name": "Channeled Cone Attack (Labregan, Boss 2)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001014",
+      "name": "Channeled Cone Attack (Labregan, Boss 4)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001015",
+      "name": "Channeled Cone Attack (Blackfathom Deeps, Boss 2)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001016",
+      "name": "Channeled Cone Attack (Blackfathom Deeps, Boss 3 - Deprecated)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001017",
+      "name": "Channeled Cone Attack (Blood Pray, Boss 4)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001018",
+      "name": "Channeled Cone Attack (Rare Elites 4, 8, 10)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001019",
+      "name": "Channeled Cone Attack (Rare Elite 6)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24001020",
+      "name": "Channeled Cone Attack (Cathedral, Boss 2)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "24002001",
+      "name": "Channeled Circular Attack (Generic)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;10;2;5"
+    },
+    {
+      "id": "24002002",
+      "name": "Channeled Circular Attack (RageAbyss Chasm, Boss 2)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002003",
+      "name": "Channeled Circular Attack (RageAbyss Chasm, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002004",
+      "name": "Channeled Circular Attack (Targeted) (SnakeBogs, Boss 1)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002005",
+      "name": "Channeled Circular Attack (Targeted) (SnakeBogs, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002006",
+      "name": "Channeled Circular Attack (Self-Centered) (SnakeBogs, Boss 4)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002007",
+      "name": "Channeled Circular Attack (Targeted) (SnakeBogs, Boss 6)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002008",
+      "name": "Channeled Circular Attack (Targeted) (SnakeBogs, Boss 8)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002009",
+      "name": "Channeled Circular Attack (Targeted) (Dim Mine, Boss 1)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002010",
+      "name": "Channeled Circular Attack (Self-Centered) (Dim Mine, Boss 4)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002011",
+      "name": "Channeled Circular Attack (Targeted) (Dim Mine, Boss 6)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002012",
+      "name": "Channeled Circular Attack (Self-Centered) (Dim Mine, Boss 7)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002013",
+      "name": "Channeled Circular Attack (Self-Centered) (SnakeBogs, Boss 5)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002014",
+      "name": "Channeled Circular Attack (Targeted) (Moonclaw Keep, Boss 2)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002015",
+      "name": "Channeled Circular Attack (Targeted) (Moonclaw Keep, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002016",
+      "name": "Channeled Circular Attack (Targeted) (Moonclaw Keep, Boss 4)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002017",
+      "name": "Channeled Circular Attack (Targeted) (Moonclaw Keep, Boss 6)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002018",
+      "name": "Channeled Circular Attack (Targeted) (Moonclaw Keep, Boss 7)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002019",
+      "name": "Channeled Circular Attack (Targeted) (Labregan, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002020",
+      "name": "Channeled Circular Attack (Targeted) (Blackfathom Deeps, Boss 1)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002021",
+      "name": "Channeled Circular Attack (Self-Centered) (Blackfathom Deeps, Boss 4)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002022",
+      "name": "Channeled Circular Attack (Targeted) (Blackfathom Deeps, Boss 6)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002023",
+      "name": "Channeled Circular Attack (Targeted) (Blood Pray, Boss 2)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002024",
+      "name": "Channeled Circular Attack (Self-Centered) (Blood Pray, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002025",
+      "name": "Channeled Circular Attack (Targeted) (Rare Elite 1)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002026",
+      "name": "Channeled Circular Attack (Self-Centered) (Rare Elite 2)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002027",
+      "name": "Channeled Circular Attack (Targeted) (Rare Elite 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002028",
+      "name": "Channeled Circular Attack (Self-Centered) (Rare Elite 5)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002029",
+      "name": "Channeled Circular Attack (Targeted) (Rare Elite 7)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002030",
+      "name": "Channeled Circular Attack (Targeted) (Rare Elite 9)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002031",
+      "name": "Channeled Circular Attack (Targeted) (RageAbyss Chasm, Boss 4)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002032",
+      "name": "Channeled Circular Attack (Targeted) (Blackfathom Deeps, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24002033",
+      "name": "Channeled Circular Attack (Self-Centered) (Cathedral, Boss 3)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;12;2;8"
+    },
+    {
+      "id": "24003001",
+      "name": "Charged ATK (Rectangle)",
+      "shape": "rectangle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;10;2;5"
+    },
+    {
+      "id": "25002001",
+      "name": "Doom Approaching",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;60;2;100"
+    },
+    {
+      "id": "25011001",
+      "name": "Mass Fear",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;50;2;100"
+    },
+    {
+      "id": "25013001",
+      "name": "Flame Breath",
+      "shape": "sector",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25023001",
+      "name": "Fire Rain",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "25035001",
+      "name": "Detonation",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,4;yx;40;2;100"
+    },
+    {
+      "id": "25041001",
+      "name": "Inferno",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,4;yx;40;2;100"
+    },
+    {
+      "id": "25073001",
+      "name": "Earthquake",
+      "shape": "circle",
+      "cast_ms": 4000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25082001",
+      "name": "Flame Patch",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;40;2;1"
+    },
+    {
+      "id": "25092001",
+      "name": "Flame Purge",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "25093001",
+      "name": "Ragnaros",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;100;2;3"
+    },
+    {
+      "id": "25096001",
+      "name": "Dragon Breath",
+      "shape": "sector",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25097001",
+      "name": "Tail Sweep",
+      "shape": "sector",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "22002001",
+      "name": "TBC NY Beast AoE",
+      "shape": "circle",
+      "cast_ms": 500,
+      "scope_parameters": "0,1,4,5;yx;400;2;200"
+    },
+    {
+      "id": "22005001",
+      "name": "Guild Dragon Nether Breath",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;200;2;100"
+    },
+    {
+      "id": "22006001",
+      "name": "Guild Dragon Nether Fire",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "22007001",
+      "name": "Guild Dragon Tail Sweep",
+      "shape": "sector",
+      "cast_ms": 1500,
+      "scope_parameters": "0,1,4,5;sx;200;2;100"
+    },
+    {
+      "id": "22010001",
+      "name": "Flame Eruption (Ignis)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "22011001",
+      "name": "Flame Radiance (Ignis)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;jx;100,10;2;100"
+    },
+    {
+      "id": "22013001",
+      "name": "Elemental Summon (Aventini)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;3"
+    },
+    {
+      "id": "22015001",
+      "name": "Winter's Breath (Aventini)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "22019001",
+      "name": "Toxic Ring (Arachnae)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "22021001",
+      "name": "Shadow of Fear (Osiris)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;10;2;1"
+    },
+    {
+      "id": "22023001",
+      "name": "Shadow of Annihilation (Osiris)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "22026001",
+      "name": "Flame Eruption (Ignis)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "22027001",
+      "name": "Flame Radiance (Ignis)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;jx;100,10;2;100"
+    },
+    {
+      "id": "22031001",
+      "name": "Toxic Ring (Arachnae)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "22033001",
+      "name": "Shadow of Fear (Osiris)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;10;2;1"
+    },
+    {
+      "id": "22035001",
+      "name": "Shadow of Annihilation (Osiris)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25112001",
+      "name": "Cleave",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25121001",
+      "name": "Fire Breath",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25132001",
+      "name": "Charge",
+      "shape": "rectangle",
+      "cast_ms": 2500,
+      "scope_parameters": "0,1,4,5;jx;60,20;2;100;20"
+    },
+    {
+      "id": "25141001",
+      "name": "Shadow Blaze 1",
+      "shape": "sector",
+      "cast_ms": 2500,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25143001",
+      "name": "Wing Buffet",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;45;2;100"
+    },
+    {
+      "id": "25152001",
+      "name": "Wing Blast",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25174001",
+      "name": "Shadow Blaze 3",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25179001",
+      "name": "Charged ATK (Circle Target - ZG Spider)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "25181001",
+      "name": "Charged ATK (Cone - ZG Boss)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;50;2;100"
+    },
+    {
+      "id": "25182001",
+      "name": "Realm Mist Trap",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "25191001",
+      "name": "Arcane Explosion",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25201001",
+      "name": "Fear",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25205001",
+      "name": "Whirlwind",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25301001",
+      "name": "Whirlwind",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "25402001",
+      "name": "Burrow",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;1"
+    },
+    {
+      "id": "25502001",
+      "name": "Poison Cloud",
+      "shape": "circle",
+      "cast_ms": 1500,
+      "scope_parameters": "0,1,4,5;yx;25;2;3"
+    },
+    {
+      "id": "25503001",
+      "name": "Slime Spray",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;100;2;100"
+    },
+    {
+      "id": "25601001",
+      "name": "Rajaxx's Wrath",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;35;2;100"
+    },
+    {
+      "id": "25702001",
+      "name": "Poison Cloud (Princess Huhuran)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;1"
+    },
+    {
+      "id": "25703001",
+      "name": "Toxic Blast (Princess Huhuran)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;20"
+    },
+    {
+      "id": "25802001",
+      "name": "Cleave (Sword Emperor)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "25902001",
+      "name": "Sweep (Ouro)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "26003001",
+      "name": "Dark Glare (Eye of Ancient One)",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;35;2;100"
+    },
+    {
+      "id": "27001001",
+      "name": "Locust Swarm",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "27102001",
+      "name": "Fire Rain",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "27201001",
+      "name": "Web Spray",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;35;2;100"
+    },
+    {
+      "id": "27304001",
+      "name": "Cleave (Plague Champion)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;40;2;10"
+    },
+    {
+      "id": "27401001",
+      "name": "Plague Spray",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;10"
+    },
+    {
+      "id": "27601001",
+      "name": "Disrupting Shout",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "27603001",
+      "name": "Frenzy",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": ""
+    },
+    {
+      "id": "27701001",
+      "name": "Frost Shock",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "27804001",
+      "name": "Silencing Cold Wind",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "27805001",
+      "name": "Hellfire",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;1"
+    },
+    {
+      "id": "28001001",
+      "name": "Poison Blood",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "28101001",
+      "name": "Decimate",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4;yx;200;2;100"
+    },
+    {
+      "id": "28203001",
+      "name": "Polarity Charge",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;60;2;100"
+    },
+    {
+      "id": "28301001",
+      "name": "Frost Breath",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;100;2;100"
+    },
+    {
+      "id": "28302001",
+      "name": "Icestorm",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "28401001",
+      "name": "Shadow Fissure",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;35;2;100"
+    },
+    {
+      "id": "28501001",
+      "name": "Newbie - Dragon's Breath",
+      "shape": "sector",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "28503001",
+      "name": "Newbie - Flame Purge",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;150;2;100"
+    },
+    {
+      "id": "28601001",
+      "name": "Carrion Swarm",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx2;20;2;8"
+    },
+    {
+      "id": "28603001",
+      "name": "Rain of Fire",
+      "shape": "circle",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "28700001",
+      "name": "Murmur Cone AoE",
+      "shape": "sector",
+      "cast_ms": 3500,
+      "scope_parameters": "0,1,4,5;sx;100;2;5"
+    },
+    {
+      "id": "28800001",
+      "name": "MT - Thunder Clap",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;25;2;100"
+    },
+    {
+      "id": "29100001",
+      "name": "Lady - Hammer of Virtue",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "29200001",
+      "name": "Hunter - Nature Volley",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;10"
+    },
+    {
+      "id": "29501001",
+      "name": "Cleave (Attumen)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "29503001",
+      "name": "Shadow Blaze Charge (Midnight)",
+      "shape": "rectangle",
+      "cast_ms": 2000,
+      "scope_parameters": "0;jx;60,20;2;1"
+    },
+    {
+      "id": "29602001",
+      "name": "Blood Blade Swipe (Moroes)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "29703001",
+      "name": "Heaven's Bolt (Maiden of Virtue)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "29801001",
+      "name": "Little Red Riding Hood (Big Bad Wolf)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0;yx;500;2;1"
+    },
+    {
+      "id": "31001001",
+      "name": "Whirlwind (High King Maulgar)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "31006001",
+      "name": "Fire Nova (Blindseer)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "31008001",
+      "name": "Cleave (Kiggler the Crazed)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "32002001",
+      "name": "Earth Shock (Gruul)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "33002001",
+      "name": "Cleave (Magtheridon)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "33003001",
+      "name": "Conflagration (Magtheridon)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": ""
+    },
+    {
+      "id": "33010001",
+      "name": "Trial Realm Boss 2 AoE 1",
+      "shape": "circle",
+      "cast_ms": 500,
+      "scope_parameters": "0,1,4,5;yx;400;2;200"
+    },
+    {
+      "id": "33012001",
+      "name": "Trial Realm Boss 2 AoE 2",
+      "shape": "circle",
+      "cast_ms": 500,
+      "scope_parameters": "0,1,4,5;yx;400;2;200"
+    },
+    {
+      "id": "35003001",
+      "name": "Flame Flower (Shade of Aran)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "36001001",
+      "name": "Void Zone (Void Hunter)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "37003001",
+      "name": "Trample (King - Knight)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;25;2;100"
+    },
+    {
+      "id": "38002001",
+      "name": "Shadow Nova (Malzzak)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "38004001",
+      "name": "Malzzak's Axe (Malzzak)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "38005001",
+      "name": "Summon Infernal (Malzzak)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "38011001",
+      "name": "Summon Infernal (Malzzak) Abyss",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "39003001",
+      "name": "Water Tomb (Unstable Hydross)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;20;2;3"
+    },
+    {
+      "id": "39009001",
+      "name": "Corrupt Tomb",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;20;2;3"
+    },
+    {
+      "id": "44002001",
+      "name": "Whirlwind (Human Form)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;20;2;100"
+    },
+    {
+      "id": "44005001",
+      "name": "Dash Whirlwind",
+      "shape": "rectangle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "41002001",
+      "name": "Tide Wave",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "41003001",
+      "name": "Water Tomb (Morogrim Tidewalker)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;20;2;3"
+    },
+    {
+      "id": "42003001",
+      "name": "Tidal Surge",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "42005001",
+      "name": "Fire Nova (Deep Sea Lord Karathress)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "42007001",
+      "name": "Wave Crash (Deep Sea Lord Karathress)",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;40;2;100"
+    },
+    {
+      "id": "43004001",
+      "name": "Toxic Spore",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "43005001",
+      "name": "Forked Lightning",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "45002001",
+      "name": "Scatter Feather (Phoenix God 路 Ao)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;50;2;100"
+    },
+    {
+      "id": "45013001",
+      "name": "Little Meteor (Phoenix God 路 Ao)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "45014001",
+      "name": "Phoenix Dive (Phoenix God 路 Ao)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;20;2;1"
+    },
+    {
+      "id": "46002001",
+      "name": "Heavy Strike (Void Reaver)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;50;2;100"
+    },
+    {
+      "id": "46003001",
+      "name": "Flamethrower (Void Reaver)",
+      "shape": "sector",
+      "cast_ms": 5000,
+      "scope_parameters": ""
+    },
+    {
+      "id": "47002001",
+      "name": "Arcane Missiles (Grand Astromancer)",
+      "shape": "circle",
+      "cast_ms": 5000,
+      "scope_parameters": "0,1,4,5;yx;100;2;5"
+    },
+    {
+      "id": "47008001",
+      "name": "Void Missiles (Grand Astromancer)",
+      "shape": "circle",
+      "cast_ms": 5000,
+      "scope_parameters": "0,1,4,5;yx;100;2;5"
+    },
+    {
+      "id": "48005001",
+      "name": "Fearer Dark Marsh (Kael'thas)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "48006001",
+      "name": "Fearer Charge (Kael'thas)",
+      "shape": "rectangle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;20;2;1"
+    },
+    {
+      "id": "48008001",
+      "name": "Burner Little Meteor (Kael'thas)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "48009001",
+      "name": "Destroyer Scatter Shot (Kael'thas)",
+      "shape": "sector",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "48010001",
+      "name": "Destroyer Bomb (Kael'thas)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;40;2;100"
+    },
+    {
+      "id": "48014001",
+      "name": "Flame Storm (Kael'thas)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "48019001",
+      "name": "Gravity Doubling (Kael'thas)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;100;2;100"
+    },
+    {
+      "id": "48020001",
+      "name": "Void Explosion (Kael'thas)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;20;2;100"
+    },
+    {
+      "id": "49006001",
+      "name": "Terror Blight",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "52004001",
+      "name": "Foul Swarm",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "53003001",
+      "name": "Demon Cleave",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "53004001",
+      "name": "Trample (Hazhogar)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;50;2;100"
+    },
+    {
+      "id": "54004001",
+      "name": "Rain of Fire (Azgarde)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "54005001",
+      "name": "Demon Cleave",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    },
+    {
+      "id": "54006001",
+      "name": "Infernal Howl (Azgarde)",
+      "shape": "circle",
+      "cast_ms": 5000,
+      "scope_parameters": "0,1,4,5;sx;40;2;100"
+    },
+    {
+      "id": "55002001",
+      "name": "Skybreak",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;70;2;100"
+    },
+    {
+      "id": "55004001",
+      "name": "Purgatory",
+      "shape": "circle",
+      "cast_ms": 7000,
+      "scope_parameters": "0,1,4,5;yx;200;2;100"
+    },
+    {
+      "id": "56002001",
+      "name": "Throw Bone Spear",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;100;2;1"
+    },
+    {
+      "id": "57002001",
+      "name": "Lava Breath",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;100;2;100"
+    },
+    {
+      "id": "57003001",
+      "name": "Lava Ground (Repsumus)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;50;2;1"
+    },
+    {
+      "id": "57005001",
+      "name": "Infernal Roar (Repsumus)",
+      "shape": "circle",
+      "cast_ms": 5000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "58005001",
+      "name": "Shadow Explosion",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;50;2;1"
+    },
+    {
+      "id": "58007001",
+      "name": "Toxic Scythe (Shadow of Kama)",
+      "shape": "circle",
+      "cast_ms": 2000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "58008001",
+      "name": "Chain Lightning",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;100;2;10"
+    },
+    {
+      "id": "59004001",
+      "name": "Blood Pool (Bloodmage Willis)",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": ""
+    },
+    {
+      "id": "61002001",
+      "name": "Soul Siphon",
+      "shape": "circle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;100"
+    },
+    {
+      "id": "61009001",
+      "name": "Soul Scream",
+      "shape": "semicircle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx3;50;2;100"
+    },
+    {
+      "id": "26103001",
+      "name": "Charging Whirlwind",
+      "shape": "rectangle",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;yx;30;2;1"
+    },
+    {
+      "id": "26114001",
+      "name": "Earth Impact",
+      "shape": "sector",
+      "cast_ms": 3000,
+      "scope_parameters": "0,1,4,5;sx;60;2;100"
+    }
+  ]
+}

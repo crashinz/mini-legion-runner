@@ -1,0 +1,202 @@
+"""Optional boss positions, stored in map space and reprojected for every click."""
+from __future__ import annotations
+
+import heapq
+import math
+import cv2
+import numpy as np
+
+from .avoidance import DodgePlan, world_mask, visible_map_ground
+
+
+def map_key(config):
+    key=config.get('catalog_id','')
+    return 'f1002' if key in ('f1002','S_f1002') else key
+
+
+def boss_positions(config,index):
+    row=config.get('boss_positions',{}).get(map_key(config),{}).get(str(index),{})
+    if not row.get('enabled') or not all(valid_point(row.get(k)) for k in ('fight','escape')):
+        return None
+    return row
+
+
+def valid_point(point):
+    return (isinstance(point,(tuple,list)) and len(point)==2 and
+            all(isinstance(v,(int,float)) and math.isfinite(v) for v in point))
+
+
+def record_point(image,point,panel,view):
+    if view is None:raise ValueError('Map position could not be verified. Capture visible Snakebog scenery again.')
+    x,y=map(round,point)
+    allowed=world_mask(image.size,panel)
+    if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x]:
+        raise ValueError('Choose open ground outside the game controls and boss panel.')
+    if not view.walkable[y,x] or view.background is None or not visible_map_ground(image,view.background,allowed)[y,x]:
+        raise ValueError('That point is not verified visible ground. Pick a clear floor patch.')
+    return [round(float(v),2) for v in view.screen_to_map@np.array([x,y,1.])]
+
+
+def grid_route(navigator,start,goal):
+    """Eight-way terrain route; diagonal steps cannot cut through wall corners."""
+    grid=navigator.grid;cell=navigator.cell_size
+    def cell_at(p):return tuple(np.floor(np.array(p)/cell).astype(int))
+    first,last=cell_at(start),cell_at(goal)
+    def open_cell(p):return 0<=p[0]<grid.shape[1] and 0<=p[1]<grid.shape[0] and bool(grid[p[1],p[0]])
+    if not open_cell(first) or not open_cell(last):return None
+    queue=[(0.,first)];cost={first:0.};parent={}
+    while queue:
+        _,here=heapq.heappop(queue)
+        if here==last:
+            path=[here]
+            while path[-1]!=first:path.append(parent[path[-1]])
+            return [tuple((np.array(p)+.5)*cell) for p in reversed(path)]+[tuple(goal)]
+        for dx,dy in ((-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)):
+            nxt=(here[0]+dx,here[1]+dy)
+            if not open_cell(nxt):continue
+            if dx and dy and (not open_cell((here[0]+dx,here[1])) or not open_cell((here[0],here[1]+dy))):continue
+            value=cost[here]+math.hypot(dx,dy)
+            if value>=cost.get(nxt,float('inf')):continue
+            cost[nxt]=value;parent[nxt]=here
+            heapq.heappush(queue,(value+math.dist(nxt,last),nxt))
+    return None
+
+
+def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
+    origin=view.screen_to_map@np.array([*plan.anchor,1.])
+    route=grid_route(navigator,origin,goal)
+    if route is None:return None
+    if recorded:
+        # Follow the observed approach in reverse, rather than shortcutting its bends.
+        nearest=min(range(len(recorded)),key=lambda i:math.dist(origin,recorded[i]))
+        goal_index=min(range(len(recorded)),key=lambda i:math.dist(goal,recorded[i]))
+        if nearest>=goal_index:
+            route=list(reversed(recorded[goal_index:nearest+1]))+[tuple(goal)]
+    inverse=cv2.invertAffineTransform(view.screen_to_map)
+    projected=[inverse@np.array([*p,1.]) for p in route]
+    allowed=world_mask(image.size,panel)
+    clickable=visible_map_ground(image,view.background,allowed) if view.background is not None else np.zeros_like(allowed)
+    edge=cv2.distanceTransform((view.walkable>0).astype(np.uint8),cv2.DIST_L2,5)
+    ax,ay=plan.anchor
+    # Furthest directly reachable visible waypoint; bends are handled on later frames.
+    for point in reversed(projected):
+        x,y=map(round,point)
+        if not (0<=x<image.width and 0<=y<image.height):continue
+        if not clickable[y,x] or edge[y,x]<12 or danger[y,x]:continue
+        distance=math.dist((ax,ay),(x,y))
+        if distance>450:continue
+        line=np.linspace((ax,ay),(x,y),max(2,math.ceil(distance/4))).round().astype(int)
+        if not np.all(view.walkable[line[:,1],line[:,0]]):continue
+        return (x,y),clickable
+    return None
+
+
+class PositionController:
+    def __init__(self,panel,navigator,profile=None,party_radius=140):
+        self.panel=panel;self.navigator=navigator;self.profile=profile
+        self.party_radius=party_radius
+        self.phase='fight' if profile else 'idle'
+        self.warning_at=None;self.hazard=None;self.hazard_matrix=None
+        self.auto_goal=None;self.arrived_at=None;self.phase_at=None
+        self.trail=GoTrail()
+        self.route_checked=False
+        self.route_note=None
+
+    def update(self,image,plan,view,now):
+        if view is None or self.navigator is None:return plan
+        confirmed=plan.state in ('candidate','blocked') and plan.danger.any()
+        if not self.route_checked and not self.profile:
+            if confirmed:
+                self.route_checked=True
+                learned=self.trail.positions()
+                if learned:
+                    self.profile=learned
+                    self.route_note='Go approach recorded: using the position about three seconds before arrival as the escape destination.'
+                else:self.route_note='Go approach was too short or unclear; using verified automatic escape planning.'
+            elif plan.state=='clear':self.trail.observe(view,plan.anchor,now)
+        if confirmed:
+            if self.phase!='escape':self.phase_at=now;self.arrived_at=None
+            self.phase='escape';self.warning_at=now
+            self.hazard=plan.danger.copy();self.hazard_matrix=view.screen_to_map.copy()
+            if self.auto_goal is None and plan.destination is not None:
+                self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
+        elif self.phase=='escape' and now-self.warning_at>1.3 and now-self.phase_at>3.3:
+            self.phase='fight' if self.profile else 'idle'
+            self.phase_at=now;self.arrived_at=None;self.auto_goal=None
+        if self.phase=='idle' or (self.phase=='fight' and plan.state!='clear'):return plan
+        goal=(self.profile.get(self.phase) if self.profile else self.auto_goal)
+        if goal is None:return plan
+        if self.phase_at is None:self.phase_at=now
+        danger=plan.danger.copy()
+        if self.phase=='escape' and self.hazard is not None:
+            # A flashing/off phase still needs follower movement. Reproject the
+            # bounded hazard into the fresh camera view, then recheck all terrain.
+            old=np.vstack((self.hazard_matrix,[0,0,1]))
+            fresh=np.vstack((view.screen_to_map,[0,0,1]))
+            transform=np.linalg.inv(fresh)@old
+            danger=cv2.warpAffine(self.hazard,transform[:2],image.size,flags=cv2.INTER_NEAREST)
+        inverse=cv2.invertAffineTransform(view.screen_to_map)
+        if self.phase=='escape':
+            options=[goal]
+            if self.profile and self.profile.get('route'):
+                route=self.profile['route']
+                at=min(range(len(route)),key=lambda i:math.dist(goal,route[i]))
+                options+=list(reversed(route[:at]))
+            clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+            goal=None
+            for option in options:
+                x,y=np.rint(inverse@np.array([*option,1.])).astype(int)
+                if not (0<=x<image.width and 0<=y<image.height) or clearance[y,x]>=self.party_radius:
+                    goal=option;break
+            if goal is None:
+                # A recorded point is only a preference, not a safety certificate.
+                return plan if confirmed else DodgePlan('blocked',danger,plan.anchor,reason='Retreat positions remain too close to the warning; awaiting a verified escape.',party=plan.party,screen_to_map=view.screen_to_map)
+        target=inverse@np.array([*goal,1.])
+        distance=math.dist(target,plan.anchor)
+        if distance<45:
+            if self.arrived_at is None:self.arrived_at=now
+            # Keep clicking briefly after the leader arrives so followers can gather.
+            if now-self.arrived_at>1.2:return plan if confirmed else DodgePlan('clear',danger,plan.anchor,reason='Positioning attempt complete; party clearance unverified.',party=plan.party,screen_to_map=view.screen_to_map)
+        # A blocked leader/camera must not create endless positioning clicks.
+        if now-self.phase_at>6 and not confirmed:return plan
+        recorded=self.profile.get('route') if self.profile and self.phase=='escape' else None
+        result=waypoint(image,plan,view,self.navigator,goal,self.panel,danger,recorded)
+        if result is None:
+            if self.profile:
+                return DodgePlan('blocked',danger,plan.anchor,reason=f'Saved {self.phase} position has no verified visible route; waiting.',party=plan.party,screen_to_map=view.screen_to_map)
+            return plan
+        point,clickable=result
+        return DodgePlan('candidate',danger,plan.anchor,point,
+            f'Moving toward {self.profile.get("source","saved") if self.profile else "previous"} {self.phase} position; gathering followers, clearance unverified.',
+            plan.party,False,view.walkable,clickable,view.screen_to_map,purpose=self.phase)
+
+
+class GoTrail:
+    """Learn a retreat from observed camera travel, not from screen coordinates."""
+    def __init__(self):self.samples=[];self.scale=1.
+
+    def observe(self,view,anchor,now):
+        point=view.screen_to_map@np.array([*anchor,1.])
+        self.scale=float(np.linalg.norm(view.screen_to_map[:,0]))
+        if self.samples:
+            last_time,last=self.samples[-1]
+            if now-last_time<.15:return
+            if now-last_time>2 or math.dist(point,last)>500*self.scale:
+                self.samples=[]  # No inferred route across a gap/teleport.
+        self.samples.append((now,point))
+        self.samples=self.samples[-160:]
+
+    def positions(self):
+        if len(self.samples)<3:return None
+        final=self.samples[-1][1]
+        moved=[i for i,(_,p) in enumerate(self.samples) if math.dist(p,final)>25*self.scale]
+        if not moved:return None
+        arrived=min(moved[-1]+1,len(self.samples)-1)
+        arrival_time=self.samples[arrived][0]
+        if arrival_time-self.samples[0][0]<1:return None
+        target_time=arrival_time-3
+        eligible=[(t,p) for t,p in self.samples[:arrived+1] if t<=target_time]
+        _,target=eligible[-1] if eligible else self.samples[0]
+        if math.dist(final,target)<80*self.scale:return None
+        return dict(fight=final.tolist(),escape=target.tolist(),enabled=True,source='Go-route',
+                    route=[p.tolist() for _,p in self.samples[:arrived+1]])

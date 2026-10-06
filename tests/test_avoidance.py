@@ -34,6 +34,23 @@ def scene(shape=None,ground=(180,180,185)):
 
 
 class WarningTests(unittest.TestCase):
+    def test_large_flashing_outline_detected_before_fill(self):
+        for kind in ('circle','triangle','rectangle'):
+            image=scene();draw=ImageDraw.Draw(image)
+            if kind=='circle':draw.ellipse((370,600,590,820),outline=(250,105,110),width=4)
+            elif kind=='triangle':draw.polygon([(370,820),(590,820),(480,600)],outline=(250,105,110),width=4)
+            else:draw.rectangle((370,600,590,820),outline=(250,105,110),width=4)
+            allowed=world_mask(image.size,PANEL)
+            self.assertEqual(np.count_nonzero(warning_regions(image,allowed)),0)
+            self.assertGreater(np.count_nonzero(warning_regions(image,allowed,early=True)),10000)
+
+    def test_permanent_target_ring_and_open_attack_arc_are_not_early_warning(self):
+        for box,arc in [((365,705,495,765),False),((370,600,590,820),True)]:
+            image=scene();draw=ImageDraw.Draw(image)
+            if arc:draw.arc(box,30,200,fill=(250,105,110),width=4)
+            else:draw.ellipse(box,outline=(250,105,110),width=4)
+            self.assertEqual(np.count_nonzero(warning_regions(image,world_mask(image.size,PANEL),early=True)),0)
+
     def test_cropped_analysis_matches_full_frame_at_ui_boundaries(self):
         image=scene('circle');allowed=world_mask(image.size,PANEL)
         background=np.asarray(scene())
@@ -175,8 +192,14 @@ class InputTests(unittest.TestCase):
         image,plan=self.plan();controller=DodgeController(PANEL)
         self.assertEqual(len(controller.points(image,plan,1,.9)),2)
         self.assertEqual(controller.points(image,plan,1.2,1.1),[])
-        for now in range(2,7):self.assertEqual(len(controller.points(image,plan,now,now-.1)),2)
-        self.assertEqual(controller.points(image,plan,7,6.9),[])
+        for now in range(2,9):self.assertEqual(len(controller.points(image,plan,now,now-.1)),2)
+        self.assertEqual(controller.points(image,plan,9,8.9),[])
+
+    def test_return_position_has_separate_movement_budget(self):
+        image,plan=self.plan();controller=DodgeController(PANEL)
+        for now in range(1,9):self.assertEqual(len(controller.points(image,plan,now,now-.1)),2)
+        plan.purpose='fight'
+        self.assertEqual(len(controller.points(image,plan,9,8.9)),2)
 
     def test_preview_never_sends_input(self):
         image,plan=self.plan();cfg=config();cfg['avoidance_mode']='Preview'

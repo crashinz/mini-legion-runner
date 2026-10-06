@@ -1,7 +1,7 @@
 {
   "date": "2026-10-05",
-  "version": "0.2.6",
-  "regression_tests": 84,
+  "version": "0.2.7",
+  "regression_tests": 133,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
   "korsen_algar_misses": 0,
@@ -313,5 +313,39 @@
       "Windows ZIP integrity passed"
     ],
     "zip_sha256": "3ec99f44dbdac9a75081db670faf527e7ba18b3d315b47dec28a36036d676d06"
+  },
+  "avoidance_0.2.7": {
+    "regression_tests": 133,
+    "result": "PASS",
+    "changes": [
+      "Independent fast video warning scanner with exact-frame retention and freshness checks",
+      "Recorded Go approach retreat and optional persistent per-boss map positions",
+      "Candidate warning definitions in individual boss catalog"
+    ],
+    "checks": [
+      "Saved coordinates survive reload, dungeon switch, normal/hero switch and disabling",
+      "Synthetic early outlines and brief-flash confirmation; stale evidence and UI/target-ring rejection",
+      "All eight fights replayed; Go-route profiles learned for seven fights with warnings; Korsen had no detections",
+      "Both supplied short recordings produced confirmed warning evidence at 15 fps sampling",
+      "Read-only live video scan: 167 frames, 14 checks/second, no capture or scanner errors",
+      "133 regressions passed",
+      "Packaged and installed asset/import and UI smoke tests passed; EXE hashes match",
+      "Installed catalog and boss position dialog visually verified; app reopened stopped with eight bosses, one dungeon and avoidance enabled"
+    ],
+    "recording_first_confirmed_seconds": {
+      "Sareal": 1.733,
+      "Eldrin": 1.267
+    },
+    "limitations": [
+      "Full-party clearance and live reaction speed require supervised dungeon testing",
+      "Broken or obscured outlines still may be missed; full-run replay did not show earlier hits from closed-outline recognition",
+      "Saved map positions and learned route retreat support Snakebog Normal/Hero only",
+      "Skill-to-boss matching is inferred from internal numbering; assignments are unverified"
+    ],
+    "exe_sha256": "40d70526208e3ef9c7b3fdac1a5445f0691f28c1239a18dea21419e3388c2b92",
+    "zip": {
+      "bytes": 107046571,
+      "sha256": "b497b0cb3e144ea03d6fbcacd735bbbadc5f70b7fdb386ff53457420f489433a"
+    }
   }
 }

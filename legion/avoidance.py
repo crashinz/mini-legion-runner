@@ -24,6 +24,7 @@ class DodgePlan:
     mapped_ground: np.ndarray | None = None
     clickable_ground: np.ndarray | None = None
     screen_to_map: np.ndarray | None = None
+    purpose: str = 'escape'
 
 
 def world_mask(size, panel):
@@ -55,6 +56,8 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False):
             walkable[sl] if walkable is not None else None,early)
         return result
     original=filled_regions(warning_pixels(image),allowed)
+    if early:
+        original=cv2.bitwise_or(original,warning_outlines(image,allowed,background))
     if background is not None:
         # The same red overlay is pink on stone and orange-red on yellow earth.
         # Compare against the registered map so existing warm scenery is not danger.
@@ -75,6 +78,35 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False):
             result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True))
         return result
     return original
+
+
+def warning_outlines(image,allowed,background=None):
+    """Large enclosed flashing outlines, before fill; small target rings are excluded.
+
+    A broken arc is deliberately insufficient: spell slashes have similar colours.
+    The map comparison rejects permanent red scenery where a reference is available.
+    """
+    rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
+    r,g,b=cv2.split(rgb)
+    red=(r>145)&(r-g>22)&(r-b>8)&(b>g*.65)
+    if background is not None:
+        normal=background.astype(np.int16)
+        red&=(r-g)-(normal[:,:,0]-normal[:,:,1])>15
+    mask=(red&(allowed>0)).astype(np.uint8)*255
+    mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8))
+    contours,hierarchy=cv2.findContours(mask,cv2.RETR_CCOMP,cv2.CHAIN_APPROX_SIMPLE)
+    result=np.zeros_like(mask)
+    if hierarchy is None:return result
+    for i,contour in enumerate(contours):
+        child=hierarchy[0,i,2]
+        if hierarchy[0,i,3]!=-1 or child<0:continue
+        x,y,w,h=cv2.boundingRect(contour)
+        area=cv2.contourArea(contour)
+        if max(w,h)<170 or min(w,h)<85 or area<10000:continue
+        hole=max((cv2.contourArea(contours[j]) for j in range(len(contours)) if hierarchy[0,j,3]==i),default=0)
+        if hole/area<.55:continue
+        cv2.drawContours(result,[contour],-1,255,cv2.FILLED)
+    return cv2.bitwise_and(result,allowed)
 
 
 def analysis_box(allowed):
@@ -227,15 +259,20 @@ class AvoidanceObserver:
         self.clear_since=None
         self.previous_had_warning=None
         self.diagnostic={}
+        self.current_view=None
         self.escape_world=None
         self.escape_at=0.
 
-    def update(self,image,now):
+    def update(self,image,now,fast_warning=None):
         allowed=world_mask(image.size,self.panel)
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
         view=self.navigator.locate(image,self.panel) if self.navigator else None
+        self.current_view=view
         raw=warning_regions(image,allowed,view.background if view is not None else None,
                             view.walkable if view is not None else None,early=True)
+        fast_confirmed=fast_warning is not None and fast_warning.shape==raw.shape
+        if fast_confirmed:
+            raw=cv2.bitwise_or(raw,cv2.bitwise_and(fast_warning,allowed))
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
         expanded=(distance<=90).astype(np.uint8)*255
@@ -248,7 +285,7 @@ class AvoidanceObserver:
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
             map_method=getattr(view,'method',None),
-            near_party=near,temporal_fresh=fresh,
+            near_party=near,temporal_fresh=fresh,fast_scan_confirmed=fast_confirmed,
             frame_gap_seconds=round(now-self.previous_time,3) if self.previous_time is not None else None,
             party_visible=len(party))
         # A new large filled warning after a clean frame is already a temporal onset;
@@ -258,7 +295,7 @@ class AvoidanceObserver:
         self.previous=expanded if near else None
         self.previous_time=now
         self.previous_had_warning=near
-        if persistent or onset:
+        if persistent or onset or (fast_confirmed and near):
             self.confirmed_at=now
             self.last_danger=expanded.copy()
             self.clear_since=None
@@ -321,6 +358,7 @@ class DodgeController:
         self.last_move=-float('inf')
         self.attempts=0
         self.clear_frames=0
+        self.purpose=None
 
     def points(self,image,plan,now,captured_at):
         if plan.state=='clear':
@@ -330,7 +368,9 @@ class DodgeController:
         self.clear_frames=0
         if plan.state!='candidate' or not plan.destination or now-captured_at>.9:
             return []
-        if now-self.last_move<.85 or self.attempts>=6:
+        if self.purpose!=plan.purpose:
+            self.attempts=0;self.purpose=plan.purpose
+        if now-self.last_move<.45 or self.attempts>=8:
             return []
         x,y=plan.destination
         allowed=world_mask(image.size,self.panel)
