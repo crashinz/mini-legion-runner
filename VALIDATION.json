@@ -705,7 +705,247 @@
     ],
     "regression_tests": 173,
     "regression_result": "PASS",
-    "asset_import_self_test": "PASS"
+    "asset_import_self_test": "PASS",
+    "clean_full_run_20261005": {
+      "date": "2026-10-06",
+      "candidate": "0.3.0.dev2",
+      "candidate_commit": "a749ac7442f1b2d73223587804cc4d80744db533",
+      "recording": "Screen Recording 2026-10-05 235442.mp4",
+      "crop": [
+        6,
+        5,
+        784,
+        1378
+      ],
+      "normalized_size": [
+        780,
+        1377
+      ],
+      "method": "One real-time offline replay per boss using production scanner and movement decision code; recorded device logs simulated taps only. Independent visual review of full-resolution frames and quarter-second contact sheets.",
+      "readiness": "NOT_PASSED",
+      "results": [
+        {
+          "boss": "Sareal",
+          "clip": [
+            20,
+            55
+          ],
+          "status": "simulated_movement",
+          "observation": "Visible circle; simulated movement dispatched.",
+          "first_simulated_input_video_seconds": 37.109,
+          "simulated_taps": 16,
+          "scanner": {
+            "frames": 375,
+            "confirmed_frames": 19,
+            "map_frames": 287,
+            "map_rejections": {
+              "no-reference": 3,
+              "scenery-track-lost": 73,
+              "expired-reference": 12
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 10.7,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Liora",
+          "clip": [
+            56,
+            90
+          ],
+          "status": "simulated_movement",
+          "observation": "Visible circle; simulated movement dispatched.",
+          "first_simulated_input_video_seconds": 74.828,
+          "simulated_taps": 16,
+          "scanner": {
+            "frames": 378,
+            "confirmed_frames": 13,
+            "map_frames": 234,
+            "map_rejections": {
+              "no-reference": 4,
+              "scenery-track-lost": 140
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 11.1,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Thalion",
+          "clip": [
+            91,
+            120
+          ],
+          "status": "missed_visible_warning",
+          "observation": "Visible red cone at 104.467s; no confirmed detection or movement. Map alignment available during warning.",
+          "first_simulated_input_video_seconds": null,
+          "simulated_taps": 0,
+          "scanner": {
+            "frames": 318,
+            "confirmed_frames": 0,
+            "map_frames": 231,
+            "map_rejections": {
+              "no-reference": 4,
+              "scenery-track-lost": 83
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 11.0,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "clip": [
+            123,
+            164
+          ],
+          "status": "simulated_movement",
+          "observation": "Visible circle; simulated movement dispatched.",
+          "first_simulated_input_video_seconds": 142.609,
+          "simulated_taps": 14,
+          "scanner": {
+            "frames": 453,
+            "confirmed_frames": 14,
+            "map_frames": 270,
+            "map_rejections": {
+              "no-reference": 4,
+              "scenery-track-lost": 175,
+              "expired-reference": 4
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 11.0,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vorgath",
+          "clip": [
+            165,
+            205
+          ],
+          "status": "missed_visible_warning",
+          "observation": "Visible red circle at 184.2s, partly covered by DG Goal and party; no confirmed detection or movement. Map alignment available during warning.",
+          "first_simulated_input_video_seconds": null,
+          "simulated_taps": 0,
+          "scanner": {
+            "frames": 467,
+            "confirmed_frames": 0,
+            "map_frames": 315,
+            "map_rejections": {
+              "no-reference": 4,
+              "scenery-track-lost": 148
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 11.7,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis",
+          "clip": [
+            207,
+            250
+          ],
+          "status": "detected_but_no_movement",
+          "observation": "Confirmed warning fragment below DG Goal; near_party remained false. At 227.533s the detected fragment omits the hidden circle footprint. Party foot estimates may also be inaccurate.",
+          "first_simulated_input_video_seconds": null,
+          "simulated_taps": 0,
+          "scanner": {
+            "frames": 492,
+            "confirmed_frames": 17,
+            "map_frames": 372,
+            "map_rejections": {
+              "no-reference": 5,
+              "scenery-track-lost": 115
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 11.4,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Korsen",
+          "clip": [
+            251,
+            294
+          ],
+          "status": "visually_inconclusive",
+          "observation": "No confirmed detection or movement. A distinct large warning could not be confidently identified in the reviewed frames; do not count this as a confirmed detector miss.",
+          "first_simulated_input_video_seconds": null,
+          "simulated_taps": 0,
+          "scanner": {
+            "frames": 450,
+            "confirmed_frames": 0,
+            "map_frames": 383,
+            "map_rejections": {
+              "no-reference": 4,
+              "scenery-track-lost": 63
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 10.4,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "clip": [
+            295,
+            347
+          ],
+          "status": "simulated_movement",
+          "observation": "Visible circle; simulated movement dispatched.",
+          "first_simulated_input_video_seconds": 319.531,
+          "simulated_taps": 16,
+          "scanner": {
+            "frames": 602,
+            "confirmed_frames": 20,
+            "map_frames": 391,
+            "map_rejections": {
+              "no-reference": 5,
+              "scenery-track-lost": 204,
+              "expired-reference": 2
+            },
+            "health_readable_frames": 0,
+            "checks_per_second": 11.6,
+            "error": null
+          },
+          "map_error": null,
+          "guard_failures": 2
+        }
+      ],
+      "limitations": [
+        "No live inputs or dungeon entries used; installed 0.2.9 unchanged.",
+        "Simulated input does not prove Android response, movement, avoided damage or full-party clearance.",
+        "Times are video timestamps, not warning reaction delays. Exact first-visible onset intervals are not yet annotated for this recording.",
+        "One trial per boss; no repeated timing or complete false-positive assessment.",
+        "Open DG Goal and party effects obscure warning areas. Replay cannot reveal pixels behind the panel or simulate a changed party position.",
+        "Health reader returned no values at this recording crop geometry; automated damage verification is unavailable.",
+        "Approach tracking gaps caused automatic route fallback in positive replays; this recording does not validate the three-second reverse approach route.",
+        "First enemy health bars can belong to approach mobs; their timestamps do not establish first boss cast delay."
+      ],
+      "next_validation_priorities": [
+        "Recognize partially occluded cone and circle warnings without waiting for solid fill.",
+        "Infer complete hazard extent from confirmed partial geometry before party-distance rejection.",
+        "Check party foot estimates against visible sprites and preserve conservative group clearance.",
+        "Recover continuous approach tracking before claiming a reverse route is available.",
+        "Annotate independent first-visible intervals and repeat readiness benchmarks, retaining spell-effect negative cases."
+      ]
+    }
   },
   "previous_development_candidate": {
     "version": "0.3.0.dev1",
