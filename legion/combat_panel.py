@@ -26,11 +26,10 @@ def dungeon_visible(image):
 
 
 def enemy_bars(image):
-    rgb=np.asarray(image,dtype=np.int16);r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
+    w,h=image.size
+    rgb=np.asarray(image.crop((round(w*.16),round(h*.26),round(w*.77),round(h*.76))),dtype=np.int16)
+    r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
     mask=((r>150)&(r-g>65)&(r-b>55)).astype(np.uint8)*255
-    h,w=mask.shape
-    mask[:round(h*.26)]=0;mask[round(h*.76):]=0
-    mask[:,:round(w*.16)]=0;mask[:,round(w*.77):]=0
     # Only flat horizontal in-world bars; reject filled warning regions and text.
     mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,np.ones((2,22),np.uint8))
     _,_,stats,_=cv2.connectedComponentsWithStats(mask)
@@ -39,9 +38,8 @@ def enemy_bars(image):
 
 def boss_bar(image):
     """The large red target-health strip above the playfield, separate from names."""
-    rgb=np.asarray(image,dtype=np.int16)
-    h,w=rgb.shape[:2]
-    rgb=rgb[round(h*.116):round(h*.142),round(w*.135):round(w*.68)]
+    w,h=image.size
+    rgb=np.asarray(image.crop((round(w*.135),round(h*.116),round(w*.68),round(h*.142))),dtype=np.int16)
     r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
     mask=((r>140)&(r-g>65)&(r-b>55)).astype(np.uint8)*255
     mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,np.ones((4,24),np.uint8))

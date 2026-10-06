@@ -64,7 +64,7 @@ class RecordedDevice:
     def tap(self,x,y):self.taps.append(dict(seconds=time.monotonic()-self.capture.started,x=x,y=y))
 
 
-def replay(path,crop,start,end,output):
+def replay(path,crop,start,end,output,save_frames=True):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     cfg.update(avoidance_mode='Dodge',catalog_id='S_f1002',screen_ratio=1387/780)
     capture=ReplayCapture(path,crop,start,end);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
@@ -76,7 +76,8 @@ def replay(path,crop,start,end,output):
             first_input_seconds=runner.first_warning_input_at-capture.started if sent else None,
             warning_seconds=runner.warning_observed_at-capture.started if runner.warning_observed_at is not None else None,
             frame_age=time.monotonic()-runner.capture_started,detection=dict(runner.avoidance.diagnostic)))
-        frames.append(image)
+        changed=len(checks)==1 or checks[-2]['state']!=plan.state
+        frames.append(image if save_frames and (sent or changed) else None)
     runner.record_warning=record
     capture.thread.start();capture.ready.wait(5)
     if capture.error:raise RuntimeError(capture.error)
@@ -96,7 +97,8 @@ def replay(path,crop,start,end,output):
     if capture.error:raise RuntimeError(capture.error)
     output.mkdir(parents=True,exist_ok=True)
     for i,(row,image) in enumerate(zip(checks,frames)):
-        row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
+        if image is not None:
+            row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
     result=dict(source=path.name,clip_start=start,clip_end=end,checks=checks,taps=device.taps,
         scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
         limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
@@ -108,4 +110,5 @@ def replay(path,crop,start,end,output):
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('video',type=Path);p.add_argument('--crop',nargs=4,type=int,default=[0,38,780,1425])
     p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float,required=True);p.add_argument('--output',type=Path,required=True)
-    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output)
+    p.add_argument('--no-frames',action='store_true',help='Keep timing records only; never changes replay processing.')
+    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames)

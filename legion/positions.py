@@ -136,6 +136,12 @@ class PositionController:
             self.hazard=plan.danger.copy();self.hazard_matrix=view.screen_to_map.copy()
             if self.auto_goal is None and plan.destination is not None:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
+            if not self.profile and plan.destination is not None:
+                # The automatic planner has already verified this frame's terrain,
+                # visible floor and party clearance. Re-running A* toward the same
+                # destination delays the first input without adding evidence.
+                self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
+                return plan
         elif self.phase=='escape' and now-self.warning_at>1.3 and now-self.phase_at>3.3:
             self.phase='fight' if self.profile else 'idle'
             self.phase_at=now;self.arrived_at=None;self.auto_goal=None

@@ -8,13 +8,62 @@ from PIL import Image, ImageDraw
 import cv2
 from types import SimpleNamespace
 
-from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference, WarningMemory, ScanFrame, MapTracker
+from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference, WarningMemory, ScanFrame, MapTracker, GrowingRings
 from legion.avoidance import AvoidanceObserver
 from legion.navigation import MapView
 from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def ring_view(self,shift=0):
+        return SimpleNamespace(screen_to_map=np.float64([[1,0,shift],[0,1,0]]))
+
+    def test_growing_arc_confirms_across_flash_gap_and_camera_motion(self):
+        rings=GrowingRings();allowed=np.full((300,400),255,np.uint8)
+        self.assertFalse(rings.observe([(200,150,65,80,50)],self.ring_view(),10,(400,300),allowed).any())
+        rings.observe([],self.ring_view(10),10.1,(400,300),allowed)
+        mask=rings.observe([(180,150,85,85,50)],self.ring_view(20),10.2,(400,300),allowed)
+        self.assertTrue(mask[150,180]);self.assertFalse(mask[150,290])
+
+    def test_ring_cannot_confirm_stale_same_frame_unmapped_or_unrelated_centre(self):
+        allowed=np.full((300,400),255,np.uint8)
+        for t,view,x in [(10,self.ring_view(),200),(10.41,self.ring_view(),200),(10.1,None,200),(10.1,self.ring_view(),270)]:
+            rings=GrowingRings()
+            rings.observe([(200,150,65,80,50)],self.ring_view(),10,(400,300),allowed)
+            self.assertFalse(rings.observe([(x,150,80,80,50)],view,t,(400,300),allowed).any())
+
+    def test_repeated_large_arc_confirms_but_small_target_and_weak_arcs_do_not(self):
+        allowed=np.full((300,400),255,np.uint8)
+        for radius,support,expected in [(65,80,False),(110,50,False),(110,80,True)]:
+            rings=GrowingRings();candidate=[(200,150,radius,support,40)]
+            rings.observe(candidate,self.ring_view(),10,(400,300),allowed)
+            self.assertEqual(bool(rings.observe(candidate,self.ring_view(),10.1,(400,300),allowed).any()),expected)
+
+    def test_expanding_small_spell_burst_is_not_a_warning_sized_arc(self):
+        rings=GrowingRings();allowed=np.full((300,400),255,np.uint8)
+        rings.observe([(200,150,55,100,70)],self.ring_view(),10,(400,300),allowed)
+        self.assertFalse(rings.observe([(200,150,70,100,70)],self.ring_view(),10.1,(400,300),allowed).any())
+
+    def test_ring_mask_respects_excluded_controls_and_seeds_expire(self):
+        allowed=np.full((300,400),255,np.uint8);allowed[:,200:]=0;rings=GrowingRings()
+        rings.observe([(180,150,80,80,50)],self.ring_view(),10,(400,300),allowed)
+        self.assertAlmostEqual(rings.seeds(self.ring_view(20),10.1)[0][0],160)
+        self.assertFalse(rings.seeds(self.ring_view(),10.21))
+        mask=rings.observe([(180,150,95,90,50)],self.ring_view(),10.1,(400,300),allowed)
+        self.assertTrue(mask[150,180]);self.assertFalse(mask[:,200:].any())
+
+    def test_half_resolution_scanner_recognizes_map_red_arc_but_rejects_gold_and_small_target(self):
+        background=np.full((1387,780,3),(170,160,140),np.uint8)
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,background)
+        reference=SimpleNamespace(align=lambda *args:view)
+        for colour,radius,expected in [((185,110,98),120,True),((185,170,65),120,False),
+                                       ((185,110,98),30,False),((255,230,230),120,False)]:
+            detector=FlashEvidence(None);image=Image.fromarray(background.copy())
+            ImageDraw.Draw(image).ellipse((390-radius,700-radius,390+radius,700+radius),outline=colour,width=3 if radius==30 else 10)
+            detector.observe(image,10,reference)
+            result=detector.observe(image,10.1,reference)
+            self.assertEqual(result is not None,expected,(colour,radius))
+
     def test_processed_frame_survives_normal_analysis_delay_but_expires(self):
         scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock()
         frame=scene();scanner.latest_sample=ScanFrame(frame,10,frame,None,None,None)

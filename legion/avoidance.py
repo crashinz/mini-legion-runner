@@ -48,46 +48,107 @@ def warning_pixels(image):
     return ((red-green>18)&(blue-green>4)&(red-blue>10)&(red>100)&(red<240)).astype(np.uint8)*255
 
 
-def warning_regions(image, allowed, background=None, walkable=None,early=False):
+def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=()):
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
         result=np.zeros_like(allowed)
+        local_rings=[] if rings is not None else None
         result[sl]=warning_regions(image.crop(box),allowed[sl],
             background[sl] if background is not None else None,
-            walkable[sl] if walkable is not None else None,early)
+            walkable[sl] if walkable is not None else None,early,local_rings,scale,
+            [(cx-x,cy-y,r) for cx,cy,r in ring_seeds])
+        if rings is not None:rings.extend((cx+x,cy+y,r,support,run) for cx,cy,r,support,run in local_rings)
         return result
-    original=filled_regions(warning_pixels(image),allowed)
-    if early:
-        original=cv2.bitwise_or(original,warning_outlines(image,allowed,background))
     if background is not None:
         # The same red overlay is pink on stone and orange-red on yellow earth.
         # Compare against the registered map so existing warm scenery is not danger.
-        current=cv2.GaussianBlur(np.asarray(image.convert('RGB'),dtype=np.float32),(5,5),0)
+        rgb=np.asarray(image.convert('RGB'),dtype=np.float32)
+        # White/yellow spell cores bleed red into adjacent floor pixels. The
+        # warning tint darkens green; brightening it is evidence of spell glow.
+        hot=(rgb[:,:,0]>235)&(rgb[:,:,1]>180)&(rgb[:,:,1]-background[:,:,1]>25)
+        glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(25*scale)|1,)*2,np.uint8))>0
+        filtered=rgb.copy();filtered[glow]=background[glow]
+        current=cv2.GaussianBlur(filtered,(5,5),0)
         normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
         r,g,b=current[:,:,0],current[:,:,1],current[:,:,2]
         br,bg,bb=normal[:,:,0],normal[:,:,1],normal[:,:,2]
         changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&(b>g*.4)&
                  (b<bb*1.2+8)&(r>br*.72)&(r>110))
         if walkable is not None: changed&=walkable>0
-        result=cv2.bitwise_or(original,filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True))
+        # A registered scene needs evidence of changed floor colour. Unqualified
+        # pink character/spell pixels must not bypass that check.
+        result=filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True,scale=scale)
         if early:
             # Faint fill over yellow earth keeps most of the original red channel.
             # Ordinary dark shadows lose red as well and fail this additional test.
             faint=((r-g>20)&((r-g)-(br-bg)>15)&(g<bg*.97)&(b>g*.4)&
                    (b<bb*1.2+8)&(r>br*.90)&(r>110))
             if walkable is not None:faint&=walkable>0
-            result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True))
+            result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True,scale=scale))
             # Early partial fill retains the floor's green/blue proportions under
             # a red tint. Orange skin and fire change those proportions instead.
             tint_consistent=np.abs(g/np.maximum(bg,1)-b/np.maximum(bb,1))<.15
             result=cv2.bitwise_or(result,filled_regions((faint&tint_consistent).astype(np.uint8)*255,allowed,
-                                                       allow_clipped=True,min_area=1400,min_width=45,fragments=True))
+                                                       allow_clipped=True,min_area=1400,min_width=45,fragments=True,scale=scale))
+            result=cv2.bitwise_or(result,warning_outlines(Image.fromarray(filtered.astype(np.uint8)),allowed,background,scale))
+            if rings is not None and walkable is not None:
+                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds))
         return result
+    original=filled_regions(warning_pixels(image),allowed)
+    if early:original=cv2.bitwise_or(original,warning_outlines(image,allowed))
     return original
 
 
-def warning_outlines(image,allowed,background=None):
+@lru_cache(maxsize=1)
+def ring_directions():
+    theta=np.arange(360)*np.pi/180
+    return np.column_stack((np.cos(theta),np.sin(theta)))
+
+
+def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=()):
+    """Propose partial circles; independent temporal evidence must confirm them.
+
+    Require map-relative red tint on the arc and unchanged visible floor just
+    outside it. Scattered coloured characters cannot supply a continuous arc.
+    This supplements the generic sector/rectangle/fill detector.
+    """
+    current=cv2.GaussianBlur(rgb.astype(np.float32),(3,3),0)
+    normal=cv2.GaussianBlur(background.astype(np.float32),(3,3),0)
+    r,g,b=cv2.split(current);br,bg,bb=cv2.split(normal)
+    gr=g/np.maximum(bg,30);bl=b/np.maximum(bb,30);ratio=(gr+bl)/2
+    tint=(r-br*ratio>12)&(np.abs(gr-bl)<.08)&(ratio>.35)&(ratio<.97)&(r>80)&((r-g)-(br-bg)>10)
+    mask=(tint&(walkable>0)&(allowed>0)&~glow).astype(np.uint8)*255
+    kernel=np.ones((3,3),np.uint8)
+    mask=cv2.morphologyEx(cv2.morphologyEx(mask,cv2.MORPH_OPEN,kernel),cv2.MORPH_CLOSE,kernel)
+    circles=cv2.HoughCircles(mask,cv2.HOUGH_GRADIENT,1.5,70*scale,param1=100,param2=22*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
+    candidates=list(circles[0]) if circles is not None else []
+    # Occlusion can break the Hough vote even while the known arc remains visible.
+    # A tracked centre only proposes a search; fresh floor/arc evidence is required.
+    candidates.extend((x,y,r+delta*scale) for x,y,r in seeds for delta in (-5,0,5,10,15,20,30))
+    agreement=np.max(np.abs(current-normal),axis=2)<30
+    unit=ring_directions();height,width=mask.shape;result=[]
+    for x,y,radius in candidates:
+        samples=np.rint([x,y]+unit[:,None,:]*(radius+np.array([-4,0,4,14,22])*scale)[None,:,None]).astype(int)
+        valid=(samples[:,:,0]>=0)&(samples[:,:,0]<width)&(samples[:,:,1]>=0)&(samples[:,:,1]<height)
+        samples[:,:,0]=samples[:,:,0].clip(0,width-1);samples[:,:,1]=samples[:,:,1].clip(0,height-1)
+        visible=valid&(allowed[samples[:,:,1],samples[:,:,0]]>0)
+        hit=(visible[:,:3]&(mask[samples[:,:3,1],samples[:,:3,0]]>0)).any(axis=1)
+        outside=(visible[:,3:]&agreement[samples[:,3:,1],samples[:,3:,0]]).all(axis=1)
+        support=cv2.morphologyEx((hit&outside).astype(np.uint8)[None,:],cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))[0]>0
+        longest=run=0
+        for value in np.r_[support,support]:
+            run=run+1 if value else 0;longest=max(longest,run)
+        if support.sum()>=40 and longest>=30:
+            result.append((float(x),float(y),float(radius),int(support.sum()),longest))
+    # Keep the best-supported radius per centre, not every search alternative.
+    selected=[]
+    for candidate in sorted(result,key=lambda row:-row[3]):
+        if all(math.dist(candidate[:2],old[:2])>18*scale for old in selected):selected.append(candidate)
+    return selected[:6]
+
+
+def warning_outlines(image,allowed,background=None,scale=1.):
     """Large enclosed flashing outlines, before fill; small target rings are excluded.
 
     A broken arc is deliberately insufficient: spell slashes have similar colours.
@@ -109,7 +170,7 @@ def warning_outlines(image,allowed,background=None):
         if hierarchy[0,i,3]!=-1 or child<0:continue
         x,y,w,h=cv2.boundingRect(contour)
         area=cv2.contourArea(contour)
-        if max(w,h)<170 or min(w,h)<85 or area<10000:continue
+        if max(w,h)<170*scale or min(w,h)<85*scale or area<10000*scale**2:continue
         hole=max((cv2.contourArea(contours[j]) for j in range(len(contours)) if hierarchy[0,j,3]==i),default=0)
         if hole/area<.55:continue
         cv2.drawContours(result,[contour],-1,255,cv2.FILLED)
@@ -124,26 +185,26 @@ def analysis_box(allowed):
     return box if w and h and (box[2]-box[0])*(box[3]-box[1])<width*height*.8 else None
 
 
-def filled_regions(pixels,allowed,allow_clipped=False,min_area=2500,min_width=65,fragments=False):
+def filled_regions(pixels,allowed,allow_clipped=False,min_area=2500,min_width=65,fragments=False,scale=1.):
     pixels=cv2.bitwise_and(pixels,allowed)
     # Thin permanent target rings and isolated damage text do not survive this step.
-    clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
-    clean=cv2.morphologyEx(clean,cv2.MORPH_CLOSE,np.ones((11,11),np.uint8))
+    clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(round(7*scale)|1,)*2))
+    clean=cv2.morphologyEx(clean,cv2.MORPH_CLOSE,np.ones((round(11*scale)|1,)*2,np.uint8))
     count,labels,stats,centers=cv2.connectedComponentsWithStats(clean)
     result=np.zeros_like(clean)
     boundary=(cv2.distanceTransform((allowed>0).astype(np.uint8),cv2.DIST_L2,5)<=3) if allow_clipped else None
     for label in range(1,count):
         x,y,w,h,area=stats[label]
-        if w<min_width or h<30 or area<min_area:
+        if w<min_width*scale or h<30*scale or area<min_area*scale**2:
             continue
         points=np.column_stack(np.where(labels==label)[::-1]).astype(np.int32)
         hull=cv2.convexHull(points)
         # Only relax density for map-colour warnings demonstrably clipped by the
         # excluded UI boundary. Ordinary red attack arcs remain on the strict path.
         if area/(w*h)<.46:
-            clipped=boundary is not None and np.count_nonzero(boundary[points[:,1],points[:,0]])>=20
+            clipped=boundary is not None and np.count_nonzero(boundary[points[:,1],points[:,0]])>=20*scale
             coherent=fragments and max(w,h)/min(w,h)<3 and area/max(1,cv2.contourArea(hull))>=.65
-            if not coherent and (not clipped or area<5000 or area/max(1,cv2.contourArea(hull))<.60): continue
+            if not coherent and (not clipped or area<5000*scale**2 or area/max(1,cv2.contourArea(hull))<.60): continue
         cv2.fillConvexPoly(result,hull,255)
     return result
 
@@ -175,13 +236,18 @@ def visible_map_ground(image,background,allowed):
         return result
     current=cv2.GaussianBlur(np.asarray(image.convert('RGB'),dtype=np.float32),(5,5),0)
     normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
-    agreement=(np.max(np.abs(current-normal),axis=2)<38).astype(np.float32)
+    red,green,blue=cv2.split(cv2.absdiff(current,normal))
+    agreement=(cv2.max(cv2.max(red,green),blue)<38).astype(np.float32)
     density=cv2.boxFilter(agreement,-1,(41,41))
     return ((density>.90)&(agreement>0)&(allowed>0)).astype(np.uint8)*255
 
 
 def party_positions(image,allowed,anchor):
     """Estimate friendly feet below green health bars; never assume all are visible."""
+    box=analysis_box(allowed)
+    if box is not None:
+        x,y,right,bottom=box
+        return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y)))
     rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
     r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
     green=((g>155)&(g-r>45)&(g-b>35)&(allowed>0)).astype(np.uint8)*255
@@ -343,14 +409,16 @@ class AvoidanceObserver:
         if fast_confirmed:
             raw=cv2.bitwise_or(raw,cv2.bitwise_and(fast_warning,allowed))
         # Occlusion can expose different pieces of the same warning on adjacent frames.
-        distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
-        expanded=(distance<=90).astype(np.uint8)*255
         ax,ay=anchor
         party=party_positions(image,allowed,anchor)
-        near=any(bool(expanded[max(0,y-35):min(image.height,y+36),max(0,x-35):min(image.width,x+36)].any())
-                 for x,y in party+(anchor,))
-        party_distance=cv2.distanceTransform((expanded==0).astype(np.uint8),cv2.DIST_L2,5)
-        near=bool(near or party_distance[ay,ax]<=self.party_radius)
+        if raw.any():
+            distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
+            expanded=(distance<=90).astype(np.uint8)*255
+            near=any(bool(expanded[max(0,y-35):min(image.height,y+36),max(0,x-35):min(image.width,x+36)].any())
+                     for x,y in party+(anchor,))
+            party_distance=cv2.distanceTransform((expanded==0).astype(np.uint8),cv2.DIST_L2,5)
+            near=bool(near or party_distance[ay,ax]<=self.party_radius)
+        else:expanded=np.zeros_like(raw);near=False
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
             map_method=getattr(view,'method',None),

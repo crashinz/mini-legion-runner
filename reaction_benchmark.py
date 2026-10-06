@@ -1,0 +1,67 @@
+"""Recorded-video readiness gate. No emulator connection or live inputs.
+
+Onsets are conservative manual intervals from full-resolution frame inspection,
+not the detector's own timestamps. Original footage has effects and DG Goal open.
+"""
+import argparse
+import contextlib
+import io
+import json
+from pathlib import Path
+
+from replay_reactions import replay
+
+CASES={
+    'Sareal':dict(file='Screen Recording 2026-10-04 220746.mp4',crop=[0,38,780,1425],start=0,end=4.6,
+                  episodes=[dict(onset=[.567,.600],end=4.6)]),
+    'Eldrin':dict(file='Screen Recording 2026-10-04 221011.mp4',crop=[0,38,780,1425],start=0,end=9.7,
+                  episodes=[dict(onset=[5.900,6.000],end=9.7)]),
+    'Algar':dict(file='Screen Recording 2026-10-04 215405.mp4',crop=[0,34,784,1428],start=24,end=63,
+                 episodes=[dict(onset=[30.833,30.900],end=37),dict(onset=[55.867,55.933],end=62)]),
+}
+
+
+def evaluate(result,episodes,limit=.5):
+    taps=sorted(result['clip_start']+tap['seconds'] for tap in result['taps'])
+    beyond_video=[t for t in taps if t>result.get('clip_end',float('inf'))]
+    taps=[t for t in taps if t<=result.get('clip_end',float('inf'))]
+    unexpected=[t for t in taps if not any(row['onset'][0]<=t<=row['end'] for row in episodes)]
+    rows=[]
+    for episode in episodes:
+        low,high=episode['onset']
+        first=next((t for t in taps if low<=t<=episode['end']),None)
+        delay=[round(max(0,first-high),3),round(first-low,3)] if first is not None else None
+        rows.append(dict(onset_interval=episode['onset'],first_input=round(first,3) if first is not None else None,
+                         delay_interval=delay,passed=first is not None and first-low<=limit+1e-9))
+    errors={name:result[name].get('error') for name in ('scanner','map_tracker') if result[name].get('error')}
+    return dict(passed=all(row['passed'] for row in rows) and not unexpected and not errors,
+                episodes=rows,unexpected_inputs=unexpected,errors=errors,
+                unscorable_after_video=beyond_video,
+                scanner_fps=result['scanner']['checks_per_second'],guard_failures=len(result['guard_failures']))
+
+
+def benchmark(video_dir,output,repeats=3):
+    trials=[];output.mkdir(parents=True,exist_ok=True)
+    for name,case in CASES.items():
+        for repeat in range(1,repeats+1):
+            print(f'Replay {name} {repeat}/{repeats} (offline)',flush=True)
+            destination=output/f'{name.lower()}-{repeat}'
+            with contextlib.redirect_stdout(io.StringIO()):
+                result=replay(video_dir/case['file'],case['crop'],case['start'],case['end'],destination,False)
+            row=dict(boss=name,trial=repeat,**evaluate(result,case['episodes']))
+            trials.append(row);print(json.dumps(row),flush=True)
+    report=dict(passed=all(row['passed'] for row in trials),target_seconds=.5,trials=trials,
+                scope='First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.',
+                annotations='Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels.')
+    (output/'summary.json').write_text(json.dumps(report,indent=2),encoding='utf8')
+    return report
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('video_dir',type=Path);parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--repeats',type=int,default=3)
+    args=parser.parse_args()
+    if args.repeats<1:parser.error('--repeats must be positive')
+    report=benchmark(args.video_dir,args.output,args.repeats)
+    raise SystemExit(0 if report['passed'] else 1)

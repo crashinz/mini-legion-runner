@@ -411,6 +411,303 @@
     ]
   },
   "development_candidate": {
+    "version": "0.3.0.dev2",
+    "status": "DEVELOPMENT_ONLY_NOT_INSTALLED",
+    "implementation": [
+      "Independent background map matching; processed-frame handoff distinct from raw capture cursor",
+      "Bounded map-space flash retention and current-camera verification",
+      "Prepared Go retreat and vectorized terrain candidates",
+      "Timing from Go and first confirmed enemy bars; no timed-only dodge trigger",
+      "Real-time replay device records taps without ADB access",
+      "Map-relative partial red arcs with camera-compensated expansion or repeated large-ring evidence; small expanding spell impacts excluded.",
+      "White/yellow glow rejection before floor tint analysis.",
+      "Half-resolution floor scan with scaled shape thresholds, full-resolution map and movement checks.",
+      "Skip hidden preview rendering and duplicate automatic route search; crop health-bar and party recognition before conversion.",
+      "Repeatable readiness gate using manual first-visible onset intervals, not detector confirmation timestamps."
+    ],
+    "reaction_benchmark": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Sareal",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.312,
+              "delay_interval": [
+                0.712,
+                0.745
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 10.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Sareal",
+          "trial": 2,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.265,
+              "delay_interval": [
+                0.665,
+                0.698
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 11.7,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Sareal",
+          "trial": 3,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.109,
+              "delay_interval": [
+                0.509,
+                0.542
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 11.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.703,
+              "delay_interval": [
+                0.703,
+                0.803
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 11.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 2,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.812,
+              "delay_interval": [
+                0.812,
+                0.912
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.0,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 3,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.797,
+              "delay_interval": [
+                0.797,
+                0.897
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.2,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.594,
+              "delay_interval": [
+                0.694,
+                0.761
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 57.0,
+              "delay_interval": [
+                1.067,
+                1.133
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.3,
+          "guard_failures": 9
+        },
+        {
+          "boss": "Algar",
+          "trial": 2,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.625,
+              "delay_interval": [
+                0.725,
+                0.792
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.641,
+              "delay_interval": [
+                0.708,
+                0.774
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.8,
+          "guard_failures": 7
+        },
+        {
+          "boss": "Algar",
+          "trial": 3,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 32.203,
+              "delay_interval": [
+                1.303,
+                1.37
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.75,
+              "delay_interval": [
+                0.817,
+                0.883
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.3,
+          "guard_failures": 8
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "readiness_gate": "NOT_PASSED",
+    "limits": [
+      "No live dungeon entries used; installed 0.2.9 unchanged; no executable built or installed for this candidate.",
+      "Measured times end at simulated dispatch. Android input latency, movement and full-party clearance are unverified.",
+      "Early response remains above the 0.5-second target; do not describe the candidate as ready for another limited-entry run.",
+      "Original clips include party spell effects, floating numbers and the open DG Goal panel.",
+      "Short clips have unreadable character-health labels; Algar health readings do not identify the damage source.",
+      "Manual first-visible annotations are conservative intervals; party occlusion can hide earlier warning pixels.",
+      "Algar replay rejects a short covered dungeon-name interval away from the annotated warnings; it resumes when visible.",
+      "Other bosses and non-circular warning shapes have not passed this continuous-video gate."
+    ],
+    "game_code_findings": [
+      "Countdown bars use player/user/clone types, not monsters; bars display icon and seconds.",
+      "Monster skill announcements use size 30 pink-red text; party announcements use size 20 class colours.",
+      "Boss announcement path is restricted to some instant skills; Snakebog warning-start announcements remain unverified.",
+      "DMG setting filters floating numbers. SFX controls audio; no working party-spell filter found in current visible Options.",
+      "The circular warning animation has expanding rings before its filled layer. Waiting for solid fill discards part of the warning window."
+    ],
+    "regression_tests": 173,
+    "regression_result": "PASS",
+    "asset_import_self_test": "PASS"
+  },
+  "previous_development_candidate": {
     "version": "0.3.0.dev1",
     "status": "DEVELOPMENT_ONLY_NOT_INSTALLED",
     "implementation": [
@@ -452,7 +749,7 @@
     "readiness_gate": "NOT_PASSED",
     "limits": [
       "Recorded movement attempts do not prove party movement or avoided damage.",
-      "Eldrin reacts to a non-warning spell effect near the start of the clip. Actual warning response near 7.484s follows its faint visible edge near 6.4s; the under-0.5s first-visible target is unmet.",
+      "Historical candidate reacted to a non-warning spell effect near clip start. Actual warning response near 7.484s was late. The earlier 6.4s thumbnail onset estimate is superseded by full-resolution inspection at 5.9-6.0s.",
       "Sareal first movement attempt is about 2.266s into the short clip.",
       "Algar recorded segment starts at video time 24s; simulated movement occurs in both detected episodes.",
       "No live dungeon entries used; existing installed 0.2.9 runner unchanged.",

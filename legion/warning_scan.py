@@ -69,24 +69,90 @@ class SceneryReference:
                 method='scanner-tracked')
 
 
+class GrowingRings:
+    """Confirm expanding or repeatedly exposed large arcs in world coordinates."""
+    def __init__(self):self.previous=[];self.previous_at=None;self.history=[]
+
+    def seeds(self,view,captured):
+        if view is None:return []
+        inverse=cv2.invertAffineTransform(view.screen_to_map)
+        scale=float(np.linalg.norm(view.screen_to_map[:,0]));result=[]
+        for at,items in reversed(self.history):
+            if not 0<captured-at<=.2:continue
+            for centre,radius,support,_ in sorted(items,key=lambda item:-item[2]):
+                if radius/scale<60:continue
+                point=inverse@np.append(centre,1.)
+                if all(np.linalg.norm(point-np.array(old[:2]))>18 for old in result):
+                    result.append((*point,radius/scale))
+        return result[:3]
+
+    def observe(self,rings,view,captured,size,allowed):
+        result=np.zeros((size[1],size[0]),np.uint8)
+        if view is None:
+            self.previous=[];self.previous_at=None;self.history=[]
+            return result
+        scale=float(np.linalg.norm(view.screen_to_map[:,0]))
+        current=[(view.screen_to_map@np.array([x,y,1.]),radius*scale,support,(x,y,radius))
+                 for x,y,radius,support,run in rings]
+        self.history=[(at,items) for at,items in self.history if .025<=captured-at<=.4]
+        for at,items in self.history:
+            gap=captured-at
+            for centre,radius,support,screen in current:
+                for old,old_radius,old_support,_ in items:
+                    growth=(radius-old_radius)/scale
+                    # A small impact burst can expand too. Require a warning-sized
+                    # outer arc before growth alone can authorize movement.
+                    expanding=radius/scale>=85 and 30*gap<=growth<=260*gap and growth>=3
+                    # A ring may already be fully expanded when it emerges from
+                    # the party. Repeated large, map-relative red arcs also count.
+                    repeated=min(radius,old_radius)/scale>=90 and abs(growth)<=10
+                    if (np.linalg.norm(centre-old)<=18*scale and
+                            (expanding or repeated) and max(support,old_support)>=70):
+                        x,y,r=screen
+                        cv2.circle(result,(round(x),round(y)),round(r),255,cv2.FILLED)
+                        break
+        self.previous=current;self.previous_at=captured
+        if current:self.history.append((captured,current))
+        return cv2.bitwise_and(result,allowed)
+
+
 class FlashEvidence:
     def __init__(self, panel):
         self.panel = panel
         self.previous = None
         self.previous_at = None
+        self.rings=GrowingRings()
 
     def observe(self, image, captured, reference=None):
         aligned=reference.align(image,captured,self.panel) if reference is not None else None
         self.view=aligned
         self.map_aligned=aligned is not None
         background,walkable=(aligned.background,aligned.walkable) if aligned is not None else (None,None)
-        mask = warning_regions(image, world_mask(image.size, self.panel), background,walkable,early=True)
-        self.raw=mask
+        allowed=world_mask(image.size,self.panel);rings=[]
+        if aligned is not None:
+            # Half-resolution floor analysis retains full-resolution map matching
+            # and scales shape-size thresholds back to the normalized viewport.
+            size=(image.width//2,image.height//2)
+            small=lambda data,mode=cv2.INTER_AREA:cv2.resize(data,size,interpolation=mode)
+            from PIL import Image
+            sx,sy=image.width/size[0],image.height/size[1]
+            seeds=[(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(aligned,captured)]
+            mask=warning_regions(Image.fromarray(small(np.asarray(image))),small(allowed,cv2.INTER_NEAREST),small(background),
+                small(walkable,cv2.INTER_NEAREST),early=True,rings=rings,scale=.5,ring_seeds=seeds)
+            rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
+            mask=cv2.bitwise_and(cv2.resize(mask,image.size,interpolation=cv2.INTER_NEAREST),allowed)
+        else:
+            mask=warning_regions(image,allowed,early=True)
+        ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed)
+        self.ring_candidates=len(rings);self.ring_confirmed=bool(ring_mask.any())
+        self.raw=cv2.bitwise_or(mask,ring_mask)
         fresh = self.previous_at is not None and .025 <= captured-self.previous_at <= .3
         confirmed = (fresh and self.previous is not None and
                      bool(cv2.bitwise_and(mask, self.previous).any()))
         self.previous, self.previous_at = mask, captured
-        return mask if confirmed else None
+        if confirmed or self.ring_confirmed:
+            return cv2.bitwise_or(mask if confirmed else np.zeros_like(mask),ring_mask)
+        return None
 
 
 @dataclass

@@ -153,6 +153,7 @@ class App(tk.Tk):
 
     def toggle_preview(self):
         if self.preview_visible.get():
+            self.control.preview.set()
             self.compact_height=self.winfo_height()
             height=max(850,self.winfo_height())
             self.control_panel.pack_configure(fill='y',expand=False,padx=(0,14))
@@ -160,6 +161,7 @@ class App(tk.Tk):
             self.minsize(1040,850)
             self.geometry(f'1200x{height}')
         else:
+            self.control.preview.clear()
             self.preview_panel.pack_forget()
             self.control_panel.pack_configure(fill='both',expand=True,padx=0)
             height=max(800,getattr(self,'compact_height',820))
@@ -685,6 +687,7 @@ class App(tk.Tk):
             adb = self.get_adb()
         except Exception as exc: return self.error(str(exc))
         self.cancel(); self.control=Control(); self.running=True
+        if self.preview_visible.get():self.control.preview.set()
         self.start_button.configure(state='disabled'); self.status.set('Running. F8 pauses; F9 stops.')
         self.avoid_check.configure(state='disabled')
         cfg=copy.deepcopy(self.cfg)

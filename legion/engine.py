@@ -37,6 +37,7 @@ class Control:
     def __init__(self):
         self.stop = threading.Event()
         self.paused = threading.Event()
+        self.preview = threading.Event()
         self.paused_seconds = 0.
 
     def check(self):
@@ -103,6 +104,14 @@ class Runner:
         self.positioning_index=None
         self.go_capture=None
         self.panel_policy=PanelPolicy()
+        self.last_preview_at=0.
+
+    def show_plan(self,image,plan):
+        # Rendering hidden previews competes with the warning scanner for CPU.
+        now=time.monotonic()
+        if self.control.preview.is_set() and now-self.last_preview_at>=.2:
+            self.last_preview_at=now
+            self.emit('image',draw_plan(image,plan,self.avoidance_mode))
 
     def set_panel_hidden(self,hidden):
         if self.panel_policy.hidden==hidden:return
@@ -585,7 +594,7 @@ class Runner:
             self.last_diagnostic_log=now
         if self.avoidance_mode!='Dodge':
             self.record_warning(image,plan,processing,0)
-            self.emit('image',draw_plan(image,plan,self.avoidance_mode))
+            self.show_plan(image,plan)
             return
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started)
         if plan.destination and not points and time.monotonic()-self.capture_started>.9:
@@ -617,7 +626,7 @@ class Runner:
             if self.movement.pending is None:self.last_movement_result=None
             self.movement.started(plan,time.monotonic())
         self.record_warning(image,plan,processing,sent)
-        self.emit('image',draw_plan(image,plan,self.avoidance_mode))
+        self.show_plan(image,plan)
 
     def record_warning(self,image,plan,processing,sent):
         if self.diagnostics:

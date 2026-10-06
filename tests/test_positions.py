@@ -20,6 +20,19 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_verified_automatic_escape_is_not_delayed_by_duplicate_route_search(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        controller=PositionController(PANEL,nav)
+        warning=DodgePlan('candidate',danger,(390,735),(500,450))
+        with patch('legion.positions.waypoint',side_effect=AssertionError('duplicate planning')):
+            self.assertIs(controller.update(image,warning,view,0),warning)
+        self.assertEqual(controller.phase,'escape')
+        # An off-frame still requires fresh waypoint validation before followers move.
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        with patch('legion.positions.waypoint',return_value=None) as waypoint_mock:
+            controller.update(image,clear,view,.2)
+            self.assertTrue(waypoint_mock.called)
+
     def test_go_retreat_is_prepared_before_warning_and_survives_stationary_ui_gap(self):
         image,view,nav=scene();controller=PositionController(PANEL,nav)
         for t in range(7):

@@ -1,0 +1,30 @@
+import unittest
+from reaction_benchmark import evaluate
+
+
+class ReplayGateTests(unittest.TestCase):
+    def result(self,*taps):
+        return dict(clip_start=10,taps=[dict(seconds=t) for t in taps],
+                    scanner=dict(error=None,checks_per_second=12),map_tracker=dict(error=None),guard_failures=[])
+
+    def test_uses_video_onset_not_detector_time_and_conservative_interval(self):
+        episode=[dict(onset=[11,11.1],end=14)]
+        self.assertTrue(evaluate(self.result(1.4),episode)['passed'])
+        row=evaluate(self.result(1.55),episode)
+        self.assertFalse(row['passed'])
+        self.assertEqual(row['episodes'][0]['delay_interval'],[.45,.55])
+
+    def test_missing_episode_and_false_early_input_fail(self):
+        episode=[dict(onset=[11,11.1],end=14)]
+        self.assertFalse(evaluate(self.result(),episode)['passed'])
+        self.assertFalse(evaluate(self.result(.5,1.4),episode)['passed'])
+        self.assertFalse(evaluate(self.result(1.4),episode+[dict(onset=[16,16.1],end=19)])['passed'])
+
+    def test_worker_failure_cannot_pass(self):
+        result=self.result(1.4);result['scanner']['error']='capture failed'
+        self.assertFalse(evaluate(result,[dict(onset=[11,11.1],end=14)])['passed'])
+
+    def test_dispatch_after_video_ends_is_reported_as_unscorable(self):
+        result=self.result(1.4,4.05);result['clip_end']=14
+        row=evaluate(result,[dict(onset=[11,11.1],end=14)])
+        self.assertTrue(row['passed']);self.assertEqual(row['unscorable_after_video'],[14.05])

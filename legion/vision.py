@@ -9,6 +9,8 @@ WIDTH = 780
 
 
 def normalized(image):
+    if image.width == WIDTH:
+        return image
     return image.resize((WIDTH, round(image.height * WIDTH / image.width)), Image.Resampling.LANCZOS)
 
 

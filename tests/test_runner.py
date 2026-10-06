@@ -43,6 +43,13 @@ class Device:
 
 class VisionTests(unittest.TestCase):
     def setUp(self): self.runner=Runner(None,config(),FastControl())
+    def test_hidden_preview_does_not_render_and_visible_preview_is_throttled(self):
+        with patch('legion.engine.draw_plan',return_value='overlay') as draw:
+            self.runner.show_plan(None,None);draw.assert_not_called()
+            self.runner.control.preview.set()
+            with patch('legion.engine.time.monotonic',side_effect=[10,10.1,10.3]):
+                for _ in range(3):self.runner.show_plan(None,None)
+            self.assertEqual(draw.call_count,2)
     def test_distinct_similar_elf_portraits(self):
         self.assertEqual(set(self.runner.visible(fixture('middle'))),{2,3,4})
     def test_first_three_bosses_in_order(self):
