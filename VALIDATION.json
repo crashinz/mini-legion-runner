@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc3",
+  "current_test_candidate": "0.3.0rc4",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -2133,5 +2133,162 @@
       "installed_self_test_and_ui": "PASS"
     },
     "reopened_title": "Mini Legion Runner 0.3.0rc3"
+  },
+  "repeatable_quests_0.3.0rc4": {
+    "status": "INSTALLED_FOR_SUPERVISED_TEST",
+    "regression_tests": 217,
+    "regression_result": "PASS",
+    "quest_specific_tests": 15,
+    "changes": [
+      "Separate Repeatable quests activity with independent completion limit and stall retry interval.",
+      "Recognize the blue (Repeat) suffix and match the selected quest name through NPC and detail menus.",
+      "Follow the quest, use Teleport both ways, wait for a green objective, complete it, confirm rewards, and accept it again.",
+      "Count turn-ins only after observed rewards and two reward-disappearance frames; stop before accepting an extra cycle.",
+      "Require two fresh matching screens before input; keep Pause and Stop active."
+    ],
+    "recording_check": {
+      "frames": 353,
+      "completed": 1,
+      "actions": [
+        {
+          "t": 0.25,
+          "kind": "follow",
+          "point": [
+            114.5,
+            988.0
+          ]
+        },
+        {
+          "t": 2.75,
+          "kind": "teleport",
+          "point": [
+            468.0,
+            773.0
+          ]
+        },
+        {
+          "t": 4.5,
+          "kind": "teleport",
+          "point": [
+            468.0,
+            773.0
+          ]
+        },
+        {
+          "t": 66.5,
+          "kind": "return",
+          "point": [
+            115.0,
+            988.0
+          ]
+        },
+        {
+          "t": 74.75,
+          "kind": "teleport",
+          "point": [
+            468.0,
+            773.0
+          ]
+        },
+        {
+          "t": 76.5,
+          "kind": "quest",
+          "point": [
+            291.5,
+            562.0
+          ]
+        },
+        {
+          "t": 78.0,
+          "kind": "complete",
+          "point": [
+            381.0,
+            1000.5
+          ]
+        },
+        {
+          "t": 81.25,
+          "kind": "confirm",
+          "point": [
+            388.0,
+            842.5
+          ]
+        },
+        {
+          "t": 82.75,
+          "kind": "quest",
+          "point": [
+            291.5,
+            561.5
+          ]
+        },
+        {
+          "t": 84.25,
+          "kind": "accept",
+          "point": [
+            379.5,
+            988.5
+          ]
+        },
+        {
+          "t": 86.25,
+          "kind": "follow",
+          "point": [
+            114.0,
+            988.0
+          ]
+        }
+      ],
+      "mean_processing_ms": 33.19,
+      "p95_processing_ms": 109.76,
+      "live_inputs_sent": 0
+    },
+    "recording_method": "One observation every 0.25 seconds from the supplied 88.1-second Bug Clean recording, through the production recognizer and quest policy. Taps were simulated and did not affect recorded movement. The gate requires all menu action types, Teleport in both directions, and one verified completed turn-in.",
+    "native_check": "Read-only 900x1600 LDPlayer capture recognized the current blue Bug Clean (Repeat) tracker. No live quest input was sent.",
+    "ui_check": {
+      "Dungeons": {
+        "window": [
+          600,
+          820
+        ],
+        "start_bottom": 667,
+        "quest_options_visible": false,
+        "dungeon_options_visible": true
+      },
+      "Repeatable quests": {
+        "window": [
+          600,
+          820
+        ],
+        "start_bottom": 692,
+        "quest_options_visible": true,
+        "dungeon_options_visible": false
+      }
+    },
+    "live_quest_started": false,
+    "live_dungeon_started": false,
+    "limits": [
+      "Only the supplied Bug Clean sequence has recording evidence.",
+      "Other readable repeat quest names use the same suffix and visual name matching; clipped titles, different menus or different font/layout settings may wait for manual correction.",
+      "Offline replay does not establish live teleport response, movement, rewards or completion."
+    ],
+    "source_sha256": {
+      "legion\\quests.py": "6b73f07e381e54a568820b51d8794122bf5dc14fa233d7190605ef29ea9bb065",
+      "app.py": "8110cff7ad64212c1f1eaf8d5651cb5536658b0c059cc94603ee56f7f17d4b93",
+      "legion\\config.py": "2ae7df265322834b14c37d6ca7b012e06a0c9c42452c736e00e9cd57f3ae2bb1",
+      "legion\\__init__.py": "380dcd895ceccdb43e25f9601342256a24153be0fd6ffa6c31191a43d20c2099"
+    },
+    "packaging": {
+      "executable_sha256": "afab947f47e4fe663faba3d35d269bfe34588c41ef40b5f47c566abf4689f634",
+      "archive_sha256": "83cad1e060069d0ff39195e836137e0d8cab994423abf5159e44bf386acc195f",
+      "files_hash_verified": 1180,
+      "build": "PASS",
+      "source_asset_and_ui_checks": "PASS",
+      "packaged_asset_and_quest_ui": "PASS",
+      "installed_asset_and_quest_ui": "PASS"
+    },
+    "reopened_title": "Mini Legion Runner 0.3.0rc4",
+    "initial_activity": "Repeatable quests",
+    "initial_quest_runs": 1
   }
 }

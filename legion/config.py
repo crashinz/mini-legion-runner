@@ -23,7 +23,8 @@ def data_dir():
 
 
 def defaults():
-    return {"adb": "", "serial": "", "bosses": 4, "runs": 1, "mode": "Visual skull detection",
+    return {"adb": "", "serial": "", "activity":"Dungeons", "quest_runs":1, "quest_retry":90,
+            "bosses": 4, "runs": 1, "mode": "Visual skull detection",
             "waits": [[90, 120] for _ in range(4)], "max_wait": 600, "panel": [12/900, 908/1600, 416/900, 1149/1600],
             "threshold": .84, "restart": [], "screen_ratio": None, "scroll_limit": 16,
             "step_delay": 2.5, "load_wait": 12, "calibrated": False, "roster": [], "portrait_threshold": .88,

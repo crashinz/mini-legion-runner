@@ -1,6 +1,17 @@
 # Mini Legion Runner
 
-A Windows helper for repeating Mini Legion dungeons in LDPlayer.
+A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
+
+## Repeatable quests
+
+Choose **Activity → Repeatable quests**, set **Completed repeats**, and press **Start** while one blue quest ending in **(Repeat)** is visible in the world tracker. Zero repeats continues until Stop. This mode has its own count and preserves dungeon settings.
+
+The runner follows that quest, clicks its **Teleport** prompt when shown, waits for the objective to turn green, returns to the NPC (including Teleport), selects the matching quest, presses **Complete**, confirms rewards, and accepts it again. The final requested reward ends the run before accepting another quest. Only verified reward screens advance the count. F8 pauses; F9 stops. Dungeon avoidance is not used in quest mode.
+
+The name is matched from the visible blue text rather than a hardcoded Bug Clean name. Keep the repeatable quest visible and readable; clipped titles, different UI layouts or unexpected dialogs may require a manual correction. Unknown screens are left alone. If progress stalls, the runner retries the same quest route after the selected interval. It does not choose main quests or buy teleport items.
+
+The supplied Bug Clean recording and a live read-only tracker screenshot were used for recognition checks. Offline replay can verify decisions against recorded menus; it cannot prove movement or quest completion in a live run. Start with **1 completed repeat** for the supervised test.
+
 
 ## Run the app
 

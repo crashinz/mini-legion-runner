@@ -78,7 +78,7 @@ class App(tk.Tk):
         right = ttk.Frame(shell)
         self.control_panel, self.preview_panel = left, right
         ttk.Label(left, text='MINI LEGION RUNNER', font=('Segoe UI', 20, 'bold')).pack(anchor='w')
-        ttk.Label(left, text='Verified boss order • random waits • dungeon repeats', foreground='#9eafc6').pack(anchor='w', pady=(2, 12))
+        ttk.Label(left, text='Dungeon repeats • repeatable quests • verified progress', foreground='#9eafc6').pack(anchor='w', pady=(2, 12))
         toolbar=ttk.Frame(left); toolbar.pack(fill='x',pady=(0,10))
         self.guide_button=ttk.Button(toolbar,text='Open guide',command=self.guide)
         self.guide_button.pack(side='left')
@@ -106,6 +106,28 @@ class App(tk.Tk):
         ttk.Button(line, text='Setup', command=self.open_setup).pack(side='left',padx=6)
         run = ttk.LabelFrame(left, text='2  Choose the run', padding=10)
         run.pack(fill='x')
+        mode_line=ttk.Frame(run);mode_line.pack(fill='x',pady=(0,8))
+        ttk.Label(mode_line,text='Activity').pack(side='left')
+        self.activity_var=tk.StringVar(value=self.cfg.get('activity','Dungeons'))
+        self.activity_box=ttk.Combobox(mode_line,textvariable=self.activity_var,state='readonly',
+                                     values=['Dungeons','Repeatable quests'],width=24)
+        self.activity_box.pack(side='left',padx=8)
+        self.activity_box.bind('<<ComboboxSelected>>',lambda event:self.change_activity())
+        self.dungeon_options=ttk.Frame(run)
+        self.quest_options=ttk.Frame(run)
+        line=ttk.Frame(self.quest_options);line.pack(fill='x')
+        ttk.Label(line,text='Completed repeats').pack(side='left')
+        self.quest_runs_var=tk.IntVar(value=self.cfg.get('quest_runs',1))
+        ttk.Spinbox(line,textvariable=self.quest_runs_var,from_=0,to=9999,width=6).pack(side='left',padx=8)
+        ttk.Label(self.quest_options,text='0 repeats = continue until you stop',foreground='#9eafc6').pack(anchor='w',pady=(3,8))
+        ttk.Label(self.quest_options,text='Show the blue quest ending in (Repeat) in the game tracker.\nThe runner follows that quest, uses Teleport, completes it, confirms rewards, and accepts it again.',wraplength=430).pack(anchor='w',pady=6)
+        line=ttk.Frame(self.quest_options);line.pack(fill='x',pady=5)
+        ttk.Label(line,text='Retry if progress stalls (seconds)').pack(side='left')
+        self.quest_retry_var=tk.IntVar(value=self.cfg.get('quest_retry',90))
+        ttk.Spinbox(line,textvariable=self.quest_retry_var,from_=30,to=7200,width=7).pack(side='left',padx=8)
+        ttk.Label(self.quest_options,text='Main quests are ignored. Counts advance after verified rewards.\nDungeon avoidance does not run in quest mode.',wraplength=430,foreground='#9eafc6').pack(anchor='w',pady=6)
+        run=self.dungeon_options
+        (self.quest_options if self.activity_var.get()=='Repeatable quests' else self.dungeon_options).pack(fill='x')
         line = ttk.Frame(run); line.pack(fill='x')
         ttk.Label(line, text='Bosses').pack(side='left')
         self.boss_var = tk.IntVar(value=self.cfg['bosses'])
@@ -397,7 +419,23 @@ class App(tk.Tk):
         save(self.cfg)
         self.log('Avoid damage enabled for the next run.' if self.avoid_var.get() else 'Avoidance off: ignore warning areas.')
 
+    def change_activity(self):
+        if self.running:return
+        self.dungeon_options.pack_forget();self.quest_options.pack_forget()
+        (self.quest_options if self.activity_var.get()=='Repeatable quests' else self.dungeon_options).pack(fill='x')
+        self.cfg['activity']=self.activity_var.get()
+        save(self.cfg)
+
     def collect(self):
+        activity=self.activity_var.get()
+        self.cfg.update(activity=activity,adb=self.adb_var.get(),serial=self.device_var.get())
+        if activity=='Repeatable quests':
+            count,retry=self.quest_runs_var.get(),self.quest_retry_var.get()
+            if not 0<=count<=9999 or not 30<=retry<=7200:
+                raise ValueError('Choose 0–9999 quest repeats and a retry interval of 30–7200 seconds.')
+            self.cfg.update(quest_runs=count,quest_retry=retry)
+            save(self.cfg)
+            return
         n, runs = self.boss_var.get(), self.runs_var.get()
         if not 1 <= n <= 40 or not 0 <= runs <= 9999: raise ValueError('Choose 1–40 bosses and 0–9999 dungeons.')
         limit = self.max_var.get()
@@ -683,20 +721,25 @@ class App(tk.Tk):
         if self.running or self.busy: return
         try:
             self.collect()
-            if self.cfg.get('selection_mode')!='skull_order' and len(self.cfg['roster']) != self.cfg['bosses']:
+            if self.cfg['activity']=='Dungeons' and self.cfg.get('selection_mode')!='skull_order' and len(self.cfg['roster']) != self.cfg['bosses']:
                 raise ValueError(f'{self.cfg.get("profile","This dungeon")}: {len(self.cfg["roster"])} of {self.cfg["bosses"]} portraits saved. Teach the missing boss portraits before starting.')
-            if self.cfg['runs'] != 1 and len(self.cfg['restart']) != len(STEPS): raise ValueError('Teach all restart steps before repeating dungeons.')
+            if self.cfg['activity']=='Dungeons' and self.cfg['runs'] != 1 and len(self.cfg['restart']) != len(STEPS): raise ValueError('Teach all restart steps before repeating dungeons.')
             adb = self.get_adb()
         except Exception as exc: return self.error(str(exc))
         self.cancel(); self.control=Control(); self.running=True
         if self.preview_visible.get():self.control.preview.set()
         self.start_button.configure(state='disabled'); self.status.set('Running. F8 pauses; F9 stops.')
         self.avoid_check.configure(state='disabled')
+        self.activity_box.configure(state='disabled')
         cfg=copy.deepcopy(self.cfg)
         def work():
             runner=None
             try:
-                runner=Runner(adb,cfg,self.control,lambda kind,value:self.events.put((kind,value)))
+                if cfg['activity']=='Repeatable quests':
+                    from legion.quests import QuestRunner
+                    runner_type=QuestRunner
+                else:runner_type=Runner
+                runner=runner_type(adb,cfg,self.control,lambda kind,value:self.events.put((kind,value)))
                 self.control.wait(3)
                 runner.run()
                 self.events.put(('finished','Requested run finished.'))
@@ -737,6 +780,7 @@ class App(tk.Tk):
                 elif kind=='finished':
                     self.running=False; self.start_button.configure(state='normal'); self.pause_button.configure(text='Pause · F8')
                     self.avoid_check.configure(state='normal')
+                    self.activity_box.configure(state='readonly')
                     self.status.set(value); self.log(value)
         except queue.Empty: pass
         except Exception as exc: self.error(str(exc))
@@ -785,6 +829,8 @@ if __name__=='__main__':
         MapNavigator(assets()/'navigation'/'snakebog.npz')
         from legion.combat_panel import template
         for name in ('expand','collapse','leave','boss-frame','boss-percent'): template(name).load()
+        from legion.quests import template as quest_template
+        for name in ('world','repeat','repeat-video','teleport','teleport-orb','teleport-prefix','complete','accept','gratz','confirm'): quest_template(name).load()
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.health import glyphs
         glyphs()

@@ -1,0 +1,309 @@
+"""Repeatable quest recognition and a reward-confirmed, screen-driven loop."""
+from dataclasses import dataclass
+from functools import lru_cache
+import time
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from .config import assets
+from .adb import DeviceError
+from .vision import normalized, matches
+
+
+@lru_cache(maxsize=12)
+def template(name):
+    return Image.open(assets()/'quests'/f'{name}.png').convert('RGB')
+
+
+def blue(pixels):
+    r,g,b=np.asarray(pixels,dtype=np.int16).transpose(2,0,1)
+    return ((b-r>35)&(g-r>10)&(b-g>10)&(g>60)&(b>125)).astype(np.uint8)*255
+
+
+def trimmed(mask):
+    yy,xx=np.where(mask)
+    if not len(xx):return None
+    return mask[yy.min():yy.max()+1,xx.min():xx.max()+1]
+
+
+def text_shape(mask,height=20):
+    mask=trimmed(mask)
+    if mask is None:return None
+    return cv2.resize(mask,(max(1,round(mask.shape[1]*height/mask.shape[0])),height),interpolation=cv2.INTER_AREA)
+
+
+@lru_cache(maxsize=1)
+def suffixes():
+    targets=[]
+    for name in ('repeat','repeat-video'):
+        shape=text_shape(blue(template(name)))
+        for scale in (.85,1,1.15,1.25):
+            target=cv2.resize(shape,(round(shape.shape[1]*scale),20),interpolation=cv2.INTER_AREA)
+            targets.append(cv2.GaussianBlur(target.astype(np.float32),(3,3),.6))
+    return targets
+
+
+def repeat_suffix(mask):
+    shape=text_shape(mask)
+    if shape is None:return None
+    source=cv2.GaussianBlur(shape.astype(np.float32),(3,3),.6)
+    source=np.pad(source,((2,2),(2,2)))
+    best=None
+    for target in suffixes():
+        if source.shape[1]<target.shape[1]:continue
+        scores=cv2.matchTemplate(source,target,cv2.TM_CCOEFF_NORMED)
+        _,score,_,(x,y)=cv2.minMaxLoc(scores)
+        # The literal suffix must finish the line, not match a blue object in it.
+        if score>=.70 and abs(x+target.shape[1]-(source.shape[1]-2))<=8:
+            if best is None or score>best[0]:best=(score,max(0,x-2)*mask.shape[0]/20)
+    return best
+
+
+@dataclass
+class Label:
+    box: tuple
+    mask: np.ndarray
+    ready: bool=False
+    progress: np.ndarray=None
+    link: bool=False
+
+    @property
+    def point(self):
+        x,y,w,h=self.box
+        return (x+w/2,y+h/2)
+
+
+def same_title(a,b):
+    """Match the name, not just the suffix shared by unrelated repeat quests."""
+    sa,sb=repeat_suffix(a),repeat_suffix(b)
+    if sa is None or sb is None:return False
+    a=trimmed(a[:,:max(1,round(sa[1]))]);b=trimmed(b[:,:max(1,round(sb[1]))])
+    if a is None or b is None:return False
+    if not .78<(a.shape[1]/a.shape[0])/(b.shape[1]/b.shape[0])<1.28:return False
+    a=cv2.resize(a,(160,24),interpolation=cv2.INTER_AREA)>50
+    b=cv2.resize(b,(160,24),interpolation=cv2.INTER_AREA)>50
+    da=cv2.dilate(a.astype(np.uint8),np.ones((3,3),np.uint8))
+    db=cv2.dilate(b.astype(np.uint8),np.ones((3,3),np.uint8))
+    score=.5*((a*db).sum()/max(1,a.sum())+(b*da).sum()/max(1,b.sum()))
+    return score>=.85
+
+
+def labels(image,world=False):
+    w,h=image.size
+    box=(26,round(h*.64),255,round(h*.78)) if world else (110,round(h*.15),650,round(h*.72))
+    x0,y0,x1,y1=box
+    rgb=np.asarray(image)
+    mask=blue(rgb[y0:y1,x0:x1])
+    closed=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,25),np.uint8))
+    stats=cv2.connectedComponentsWithStats(closed)[2]
+    result=[]
+    for x,y,bw,bh,area in stats[1:]:
+        if not (65<=bw<=500 and 7<=bh<=42 and bw/bh>3.5):continue
+        part=mask[y:y+bh,x:x+bw]
+        part=part.copy()
+        # NPC quest links have a blue underline, separate from their glyphs.
+        counts=np.count_nonzero(part,axis=1)
+        link=bool((counts>part.shape[1]*.75).any())
+        for row in range(max(1,round(bh*.7)),bh):
+            if counts[row]>bw*.25 and counts[row-1]<bw*.13:
+                link=True;part[row:]=0;break
+        part[counts>part.shape[1]*.75]=0
+        # NPC rows have a separate blue question/exclamation icon before text.
+        cols=np.flatnonzero(part.any(axis=0))
+        gaps=np.flatnonzero(np.diff(cols)>max(10,bh*.55))
+        if len(gaps) and cols[gaps[0]]-cols[0]<bh*.7:
+            shift=cols[gaps[0]+1];x+=shift;part=part[:,shift:];bw-=shift
+        part=trimmed(part)
+        suffix=repeat_suffix(part) if part is not None else None
+        if suffix is None or suffix[1]<20:continue
+        ready=False;progress=None
+        if world:
+            objective=rgb[y0+y+bh+2:min(y0+y+bh+64,h),6:235].astype(np.int16)
+            r,g,b=objective.transpose(2,0,1)
+            green=(g>130)&(g-r>45)&(g-b>40)
+            ready=bool(green.sum()>55)
+            bright=(objective.min(axis=2)>190)&(objective.max(axis=2)-objective.min(axis=2)<55)
+            progress=cv2.resize((bright|green).astype(np.uint8),(115,30),interpolation=cv2.INTER_NEAREST)
+        result.append(Label((x0+x,y0+y,bw,bh),part,ready,progress,link))
+    return sorted(result,key=lambda q:q.box[1])
+
+
+def find(image,name,box,threshold=.82):
+    hits=matches(image,template(name),box,threshold,scales=(.95,1,1.05))
+    return max(hits,key=lambda hit:hit.score) if hits else None
+
+
+@dataclass
+class Observation:
+    world: bool=False
+    labels: list=None
+    teleport: tuple=None
+    complete: tuple=None
+    accept: tuple=None
+    reward: bool=False
+    confirm: tuple=None
+
+
+def observe(image):
+    """Inspect only; never issues input or assumes an absent dialog succeeded."""
+    world=find(image,'world',(.38,.94,.59,.99),.80) is not None
+    point=lambda hit:(hit.x,hit.y) if hit else None
+    if world:
+        # Both word and orb must agree; never click a lone blue spell effect.
+        word=find(image,'teleport',(.33,.50,.62,.61),.70)
+        prefix=False
+        if word is None:
+            word=find(image,'teleport-prefix',(.33,.50,.56,.61),.76)
+            prefix=True
+        orb=find(image,'teleport-orb',(.53,.50,.66,.61),.74) if word else None
+        teleport=None
+        if orb and (100 if prefix else 45)<orb.x-word.x<(175 if prefix else 135) and abs(orb.y-word.y)<25:teleport=(orb.x,orb.y)
+        return Observation(world=True,labels=labels(image,True),teleport=teleport)
+    gratz=find(image,'gratz',(.20,.18,.80,.43),.80)
+    confirm=find(image,'confirm',(.26,.48,.73,.72),.82) if gratz else None
+    if gratz:return Observation(labels=[],reward=True,confirm=point(confirm))
+    candidates=labels(image)
+    if not candidates:return Observation(labels=[])
+    complete=find(image,'complete',(.25,.55,.74,.83),.84)
+    accept=find(image,'accept',(.25,.55,.74,.83),.84)
+    return Observation(labels=candidates,complete=point(complete),accept=point(accept))
+
+
+@dataclass(frozen=True)
+class Action:
+    kind: str
+    point: tuple
+
+
+class QuestPolicy:
+    """Count completed turn-ins, keep identity through dialogs, retry same route."""
+    def __init__(self,limit=1,retry_after=90):
+        self.limit=limit;self.retry_after=retry_after
+        self.target=None;self.phase='start';self.completed=0
+        self.last_kind=None
+        self.last_input=-float('inf');self.last_navigation=-float('inf')
+        self.last_progress=0.;self.progress=None
+        self.reward_seen=False;self.reward_missing=0
+        self.status='Waiting for one visible blue (Repeat) quest in the tracker.'
+
+    @property
+    def done(self):return bool(self.limit and self.completed>=self.limit)
+
+    def next(self,obs,now):
+        if self.done:return None
+        if self.phase in ('await_reward','reward_close'):
+            if obs.reward:
+                self.reward_seen=True;self.reward_missing=0
+                self.status='Confirming repeatable quest rewards.'
+                return Action('confirm',obs.confirm) if obs.confirm and now-self.last_input>=1.5 else None
+            if self.reward_seen:
+                self.reward_missing+=1
+                if self.reward_missing<2:return None
+                self.completed+=1;self.phase='reaccept';self.reward_seen=False
+                self.status=f'Confirmed completed repeats: {self.completed}.'
+                if self.done:return None
+            elif now-self.last_input<8:
+                self.status='Waiting for the quest reward screen.'
+                return None
+            else:
+                self.status='Waiting for verified rewards; no additional quest will be accepted yet.'
+                same=[q for q in (obs.labels or []) if same_title(self.target,q.mask)]
+                return Action('complete',obs.complete) if len(same)==1 and obs.complete else None
+        cooldown=.75 if self.last_kind in ('quest','accept','confirm') else 1.5
+        if now-self.last_input<cooldown:return None
+        candidates=obs.labels or []
+        if self.target is None:
+            if not obs.world or len(candidates)!=1:
+                self.status='Show one blue (Repeat) quest in the world tracker to begin.'
+                return None
+            self.target=candidates[0].mask.copy();self.last_progress=now
+        matches_=[q for q in candidates if same_title(self.target,q.mask)]
+        if obs.world:
+            if obs.teleport and now-self.last_navigation<60:
+                self.status='Using the quest Teleport prompt.'
+                return Action('teleport',obs.teleport)
+            if len(matches_)!=1:
+                self.status='Waiting for the same repeatable quest to be readable.'
+                return None
+            quest=matches_[0]
+            if self.progress is None or np.mean(self.progress!=quest.progress)>.025:
+                self.last_progress=now;self.progress=quest.progress
+            if quest.ready and (self.phase!='returning' or now-self.last_navigation>=15):
+                self.status='Objective finished; returning to the quest NPC.'
+                return Action('return',quest.point)
+            if self.phase in ('start','reaccept','details') or now-max(self.last_progress,self.last_navigation)>=self.retry_after:
+                self.status='Following the repeatable quest to its objective.'
+                return Action('follow',quest.point)
+            self.status='Working on the quest; waiting for its objective to turn green.'
+            return None
+        if len(matches_)!=1:
+            self.status='Waiting for the matching repeatable quest menu.'
+            return None
+        if obs.complete:
+            self.status='Completing the repeatable quest.'
+            return Action('complete',obs.complete)
+        if obs.accept:
+            self.status='Accepting the same repeatable quest again.'
+            return Action('accept',obs.accept)
+        if matches_[0].link:
+            if self.last_kind=='quest' and now-self.last_input<3:
+                self.status='Waiting for the selected quest details to open.'
+                return None
+            self.status='Opening the repeatable quest in the NPC list.'
+            return Action('quest',matches_[0].point)
+        self.status='Waiting for the quest Accept or Complete button to be readable.'
+        return None
+
+    def sent(self,action,now):
+        self.last_input=now
+        self.last_kind=action.kind
+        if action.kind in ('follow','return','teleport'):
+            self.last_navigation=now
+            if action.kind!='teleport':self.phase='returning' if action.kind=='return' else 'working'
+        elif action.kind=='quest':self.phase='details'
+        elif action.kind=='accept':self.phase='start';self.progress=None;self.last_progress=now
+        elif action.kind=='complete':self.phase='await_reward';self.reward_seen=False;self.reward_missing=0
+        elif action.kind=='confirm':self.phase='reward_close'
+
+
+class QuestRunner:
+    def __init__(self,adb,cfg,control,emit=lambda *args:None):
+        cv2.setNumThreads(2)
+        self.adb=adb;self.cfg=cfg;self.control=control;self.emit=emit
+        self.last_image=None
+        self.policy=QuestPolicy(cfg.get('quest_runs',1),cfg.get('quest_retry',90))
+
+    def run(self):
+        self.emit('log','Repeatable quests: follow the blue (Repeat) quest, use Teleport, and verify each reward. F8 pauses; F9 stops.')
+        pending=None;last_status=None;last_log=0;reported=0
+        while not self.policy.done:
+            was_paused=self.control.paused.is_set();self.control.check()
+            if was_paused:pending=None
+            captured=time.monotonic()
+            try:native=self.adb.screenshot()
+            except DeviceError as exc:
+                pending=None;self.emit('log',f'Quest capture unavailable; retrying: {exc}')
+                self.control.wait(2);continue
+            image=normalized(native);self.last_image=image
+            obs=observe(image);now=self.control.active_time()
+            action=self.policy.next(obs,now)
+            if self.control.preview.is_set():self.emit('image',image)
+            if self.policy.completed!=reported:
+                reported=self.policy.completed;self.emit('log',f'Completed repeatable quests: {reported}. Reward screen verified.')
+            if self.policy.status!=last_status or now-last_log>=20:
+                self.emit('log',self.policy.status);last_status=self.policy.status;last_log=now
+            # Require two fresh agreeing screens. A pause, changed target, stale
+            # frame or Stop invalidates the pending click, including Teleport.
+            if action and pending and action.kind==pending.kind and np.linalg.norm(np.subtract(action.point,pending.point))<22 and time.monotonic()-captured<1.5:
+                if self.control.paused.is_set():pending=None;continue
+                self.control.check()
+                x,y=action.point
+                self.adb.tap(round(x*native.width/image.width),round(y*native.height/image.height))
+                self.policy.sent(action,self.control.active_time())
+                self.emit('log',f'Quest action: {action.kind}.')
+                pending=None
+            else:pending=action
+            self.control.wait(.35)
+        self.emit('log',f'Quest run finished: {self.policy.completed} confirmed repeats.')
