@@ -11,7 +11,7 @@ from .avoidance import AvoidanceObserver, DodgeController, draw_plan
 from .navigation import navigator_for_config
 from .movement import MovementVerifier
 from .positions import PositionController, boss_positions
-from .warning_scan import FastWarningScanner
+from .warning_scan import FastWarningScanner, ScanFrame, MapTracker
 from .combat_panel import PanelPolicy, control as panel_control, dungeon_visible, enemy_bars, boss_bar
 from .health import read_health
 
@@ -64,6 +64,9 @@ class Control:
 
 class Runner:
     def __init__(self, adb, config, control, emit=lambda *args: None):
+        import cv2
+        # Three concurrent vision workers must not each flood the CPU thread pool.
+        cv2.setNumThreads(2)
         self.adb, self.cfg, self.control, self.emit = adb, config, control, emit
         self.go = Image.open(template_path("go")).convert("RGB")
         self.skull = Image.open(template_path("skull")).convert("RGB")
@@ -81,8 +84,15 @@ class Runner:
         self.last_stale_warning_log=0.
         self.live_capture=None
         self.warning_scanner=None
+        self.map_tracker=None
         self.fast_warning_mask=None
+        self.fast_map_view=None
+        self.fast_raw_warning=None
+        self.warning_observed_at=None
+        self.combat_checked_image=None
+        self.go_at=None
         self.last_video_frame=0.
+        self.last_scan_frame=0.
         self.diagnostics=None
         self.warning_counts={}
         self.warning_taps=0
@@ -103,6 +113,9 @@ class Runner:
         if self.positioning is not None:self.positioning.panel=panel
         self.avoidance.reset()
         self.fast_warning_mask=None
+        self.fast_map_view=None
+        self.fast_raw_warning=None
+        if self.map_tracker:self.map_tracker.set_panel(panel)
         if self.warning_scanner:self.warning_scanner.set_panel(panel)
 
     def toggle_boss_panel(self,image,kind):
@@ -132,14 +145,17 @@ class Runner:
                 raise RunError('Waiting for a fresh DG Goal expand control.')
 
     def ensure_combat_screen(self,image):
-        if dungeon_visible(image) and panel_control(image,self.cfg['panel'],'expand'):
+        dungeon=dungeon_visible(image)
+        expand=panel_control(image,self.cfg['panel'],'expand') if dungeon else None
+        if expand:
             self.set_panel_hidden(True)
         elif self.panel_policy.hidden and panel_control(image,self.cfg['panel'],'collapse'):
             self.set_panel_hidden(False)
         if self.panel_policy.hidden:
-            if not dungeon_visible(image) or panel_control(image,self.cfg['panel'],'expand') is None:
+            if not dungeon or expand is None:
                 raise RunError('Combat screen or collapsed DG Goal control is covered; waiting.')
         else:self.ensure_dungeon_screen(image)
+        self.combat_checked_image=image
 
     def log(self, text):
         self.emit("log", text)
@@ -151,9 +167,32 @@ class Runner:
         if self.in_combat and self.avoidance_mode!='Off':
             capture=getattr(self.adb,'screenshot_raw',capture)
         self.fast_warning_mask=None
+        self.fast_map_view=None
+        self.fast_raw_warning=None
+        self.warning_observed_at=None
+        self.combat_checked_image=None
+        # Raw capture runs ahead of analysis. Consuming a raw frame must not mark
+        # its still-pending warning analysis as already consumed.
+        sample=self.warning_scanner.sample(after=self.last_scan_frame) if self.in_combat and self.warning_scanner else None
+        if not isinstance(sample,ScanFrame):sample=None
+        # Let the scanner finish a pending frame instead of competing with it by
+        # re-analyzing raw video without its map. Keep stop/pause responsive and
+        # fall back to screen checks if the worker has failed or stopped updating.
+        if sample is None and self.in_combat and self.map_tracker is not None:
+            deadline=time.monotonic()+.2
+            while sample is None and time.monotonic()<deadline and not self.warning_scanner.error:
+                self.control.wait(.01)
+                sample=self.warning_scanner.sample(after=self.last_scan_frame)
         signal=self.warning_scanner.warning(after=self.last_video_frame) if self.in_combat and self.warning_scanner else None
         video=self.live_capture.latest(after=self.last_video_frame) if self.in_combat and self.live_capture else None
-        if signal:
+        if sample:
+            image,self.capture_started=sample.native,sample.captured
+            self.fast_warning_mask,self.fast_map_view=sample.mask,sample.view
+            self.fast_raw_warning=sample.raw if sample.view is not None else None
+            self.warning_observed_at=sample.warning_at
+            self.last_scan_frame=self.capture_started
+            self.last_video_frame=max(self.last_video_frame,self.capture_started)
+        elif signal:
             image,self.capture_started,_,self.fast_warning_mask=signal
             self.last_video_frame=self.capture_started
         elif video:
@@ -167,7 +206,7 @@ class Runner:
         expected = self.cfg.get("screen_ratio")
         if expected and abs(image.height / image.width - expected) > .025:
             raise SetupError("The screen shape changed. Recalibrate the boss panel.")
-        self.last_image = signal[2] if signal else normalized(image)
+        self.last_image = sample.image if sample else signal[2] if signal else normalized(image)
         self.emit("image", self.last_image)
         return self.last_image
 
@@ -455,14 +494,21 @@ class Runner:
                 if hasattr(self.adb,'start_capture'):
                     self.live_capture=self.adb.start_capture(self.native_size)
                     self.last_video_frame=0.
-                    self.warning_scanner=FastWarningScanner(self.live_capture,self.positioning.panel)
+                    self.last_scan_frame=0.
+                    self.warning_scanner=FastWarningScanner(self.live_capture,self.positioning.panel,self.go_at)
+                    if self.avoidance.navigator is not None:
+                        self.map_tracker=MapTracker(self.live_capture,self.avoidance.navigator,self.warning_scanner,self.positioning.panel)
                     self.log("Fast warning scanner active; watching flashes between movement checks.")
                 return self.wait_with_avoidance(index)
             finally:
                 self.in_combat=False
+                if self.map_tracker:
+                    self.map_tracker.close()
+                    self.log(f'Background map tracking: {self.map_tracker.stats()}')
+                    self.map_tracker=None
                 if self.warning_scanner:
                     self.warning_scanner.close()
-                    for event in self.warning_scanner.health_events():self.log(event)
+                    for event in self.warning_scanner.events():self.log(event)
                     self.log(f"Fast warning scan: {self.warning_scanner.stats()}")
                     self.warning_scanner=None
                 self.fast_warning_mask=None
@@ -508,12 +554,16 @@ class Runner:
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
     def observe_warning(self,image):
-        self.ensure_combat_screen(image)
+        if self.combat_checked_image is not image:self.ensure_combat_screen(image)
         now=time.monotonic()
-        plan=self.avoidance.update(image,now,self.fast_warning_mask)
+        evidence=self.warning_scanner.evidence if self.warning_scanner else None
+        plan=self.avoidance.update(image,now,self.fast_warning_mask,self.fast_map_view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
         if self.warning_scanner:
-            for event in self.warning_scanner.health_events():self.log(event)
-            self.warning_scanner.set_reference(image,self.avoidance.current_view,self.capture_started)
+            for event in self.warning_scanner.events():self.log(event)
+            # Do not indefinitely refresh an optical-flow seed from its own output.
+            if self.fast_map_view is None and self.map_tracker is None:
+                self.warning_scanner.set_reference(image,self.avoidance.current_view,self.capture_started)
+            self.warning_observed_at=self.avoidance.diagnostic.get('warning_observed_at') or self.warning_observed_at
         if self.positioning is not None:
             plan=self.positioning.update(image,plan,self.avoidance.current_view,now)
             if self.positioning.route_note:
@@ -543,10 +593,12 @@ class Runner:
                 self.log('Warning detected, but the image became too old to use. Refreshing before movement.')
                 self.last_stale_warning_log=now
         if points:
+            reaction=(f'; {time.monotonic()-self.warning_observed_at:.2f}s since confirmed flash' if self.warning_observed_at is not None else '')
             self.log(f'Dodge: ground {plan.destination}; {len(plan.party)}/5 party positions visible; '+
                      ('planned destination has estimated clearance' if plan.whole_party_clear else 'moving farther out')+
-                     f'; frame age {time.monotonic()-self.capture_started:.2f}s.')
+                     f'; frame age {time.monotonic()-self.capture_started:.2f}s{reaction}. Input attempt; damage avoidance unverified.')
         sent=0
+        self.first_warning_input_at=None
         for x,y in points:
             # No menus, boss selection, or auto controls are touched by this path.
             # Check stop/pause again between taps and discard a plan after any pause.
@@ -557,6 +609,7 @@ class Runner:
                 return
             self.control.check()
             if time.monotonic()-self.capture_started>1.3: break
+            if not sent:self.first_warning_input_at=time.monotonic()
             self.tap(x,y)
             sent+=1
             self.warning_taps+=1
@@ -576,6 +629,7 @@ class Runner:
                 movement_pending=self.movement.pending is not None,
                 character_health_percent=read_health(image),
                 health_scope='main character only',
+                warning_to_input_seconds=round(self.first_warning_input_at-self.warning_observed_at,3) if sent and self.warning_observed_at is not None else None,
                 processing_seconds=round(processing,3),
                 frame_age_seconds=round(time.monotonic()-self.capture_started,3),
                 detection=self.avoidance.diagnostic))
@@ -626,7 +680,7 @@ class Runner:
                 missing=0
             elif not defeated:
                 self.observe_warning(image)
-            self.control.wait(.08)
+            self.control.wait(.025)
         raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
     def restart(self):
@@ -723,6 +777,7 @@ class Runner:
                 raise EncounterChanged(f'Boss {index+1} moved before the encounter click.')
             try:
                 if not self.tap(hit.x,hit.y,validate): return None
+                self.go_at=time.monotonic()
                 self.positioning=None
                 self.go_capture=(self.last_image,self.capture_started) if self.last_image is not None else None
                 self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")

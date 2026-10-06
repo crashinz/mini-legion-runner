@@ -1,0 +1,111 @@
+"""Developer-only, real-time recorded-video replay. Cannot connect to ADB.
+
+Uses the production scanner, screen selection, dungeon guard, movement planner,
+freshness checks and tap dispatch, replacing only the device with a tap recorder.
+Recordings cannot respond to movement or panel clicks, so this exercises combat
+movement with the recorded panel visibility, not dungeon/restart navigation.
+"""
+import argparse
+import json
+import threading
+import time
+from pathlib import Path
+import av
+
+from legion.config import defaults,assets
+from legion.engine import Runner,Control,Stopped,RunError
+from legion.positions import PositionController
+from legion.warning_scan import FastWarningScanner,MapTracker
+from legion.vision import normalized
+
+
+class ReplayCapture:
+    def __init__(self,path,crop,start,end):
+        self.path,self.crop,self.begin,self.end=path,crop,start,end
+        self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
+        self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
+        self.thread=threading.Thread(target=self.play,daemon=True)
+
+    def play(self):
+        try:
+            with av.open(str(self.path)) as container:
+                if self.begin:container.seek(int(self.begin*av.time_base))
+                last=-float('inf')
+                for frame in container.decode(video=0):
+                    t=float(frame.time)
+                    if t<self.begin:continue
+                    if t>self.end:break
+                    if t-last<.06:continue
+                    last=t
+                    image=normalized(frame.to_image().crop(self.crop).convert('RGB'))
+                    if self.started is None:self.started=time.monotonic()
+                    target=self.started+t-self.begin
+                    if self.stopped.wait(max(0,target-time.monotonic())):break
+                    with self.lock:self.frame=(image,target)
+                    self.ready.set()
+        except Exception as exc:self.error=str(exc)
+        finally:self.done.set();self.ready.set()
+
+    def latest(self,after=0.,max_age=.4):
+        with self.lock:frame=self.frame
+        if frame is None or frame[1]<=after or time.monotonic()-frame[1]>max_age:return None
+        return frame
+
+    def close(self):self.stopped.set();self.thread.join(timeout=2)
+
+
+class RecordedDevice:
+    def __init__(self,capture):self.capture=capture;self.taps=[]
+    def screenshot(self):
+        frame=self.capture.latest()
+        if frame is None:raise Stopped()
+        return frame[0]
+    screenshot_raw=screenshot
+    def tap(self,x,y):self.taps.append(dict(seconds=time.monotonic()-self.capture.started,x=x,y=y))
+
+
+def replay(path,crop,start,end,output):
+    cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
+    cfg.update(avoidance_mode='Dodge',catalog_id='S_f1002',screen_ratio=1387/780)
+    capture=ReplayCapture(path,crop,start,end);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
+    runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
+    runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
+    def record(image,plan,processing,sent):
+        checks.append(dict(seconds=runner.capture_started-capture.started,state=plan.state,
+            reason=plan.reason,destination=plan.destination,taps=sent,processing=processing,
+            first_input_seconds=runner.first_warning_input_at-capture.started if sent else None,
+            warning_seconds=runner.warning_observed_at-capture.started if runner.warning_observed_at is not None else None,
+            frame_age=time.monotonic()-runner.capture_started,detection=dict(runner.avoidance.diagnostic)))
+        frames.append(image)
+    runner.record_warning=record
+    capture.thread.start();capture.ready.wait(5)
+    if capture.error:raise RuntimeError(capture.error)
+    runner.live_capture=capture;runner.in_combat=True
+    runner.warning_scanner=FastWarningScanner(capture,cfg['panel'])
+    runner.map_tracker=MapTracker(capture,runner.avoidance.navigator,runner.warning_scanner,cfg['panel'])
+    guards=[]
+    try:
+        while not capture.done.is_set():
+            image=runner.screen()
+            try:runner.observe_warning(image)
+            except RunError as exc:guards.append(dict(seconds=runner.capture_started-capture.started,reason=str(exc)))
+            runner.control.wait(.025)
+    except Stopped:pass
+    finally:
+        runner.map_tracker.close();runner.warning_scanner.close();capture.close()
+    if capture.error:raise RuntimeError(capture.error)
+    output.mkdir(parents=True,exist_ok=True)
+    for i,(row,image) in enumerate(zip(checks,frames)):
+        row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
+    result=dict(source=path.name,clip_start=start,clip_end=end,checks=checks,taps=device.taps,
+        scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
+        limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
+    (output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8')
+    print(json.dumps({k:v for k,v in result.items() if k not in ('checks','logs')},indent=2))
+    return result
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('video',type=Path);p.add_argument('--crop',nargs=4,type=int,default=[0,38,780,1425])
+    p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float,required=True);p.add_argument('--output',type=Path,required=True)
+    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output)

@@ -20,6 +20,19 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_go_retreat_is_prepared_before_warning_and_survives_stationary_ui_gap(self):
+        image,view,nav=scene();controller=PositionController(PANEL,nav)
+        for t in range(7):
+            view.screen_to_map=np.float64([[1,0,min(t,4)*50],[0,1,0]])
+            controller.update(image,DodgePlan('clear',np.zeros((1387,780),np.uint8),(390,735)),view,t)
+        self.assertIsNotNone(controller.prepared_profile)
+        prepared=controller.prepared_profile
+        # A UI/capture delay must not erase the already observed approach.
+        controller.update(image,DodgePlan('clear',np.zeros((1387,780),np.uint8),(390,735)),view,10)
+        danger=np.zeros((1387,780),np.uint8);danger[700:780,380:440]=255
+        controller.update(image,DodgePlan('blocked',danger,(390,735)),view,10.2)
+        self.assertIs(controller.profile,prepared)
+
     def test_preferred_route_failure_preserves_current_verified_escape(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
         controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,450]})

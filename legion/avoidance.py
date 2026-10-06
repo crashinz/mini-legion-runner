@@ -5,6 +5,7 @@ This module never sends input. The runner controls when a fresh plan may be used
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import math
 
 import cv2
@@ -194,7 +195,59 @@ def party_positions(image,allowed,anchor):
     return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
 
 
-def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None,preferred=None):
+@lru_cache(maxsize=1)
+def escape_offsets():
+    distances=np.repeat(np.arange(160,401,16),48)
+    angles=np.tile(np.linspace(0,2*math.pi,48,endpoint=False),16)
+    return distances,np.column_stack((distances*np.cos(angles),distances*np.sin(angles)))
+
+
+def prepare_escape_routes(ground,anchor,size):
+    """Check terrain for all candidate rays in one array operation before danger."""
+    distances,offsets=escape_offsets()
+    points=np.rint(offsets+anchor).astype(int)
+    w,h=size
+    inside=(points[:,0]>=15)&(points[:,0]<w-15)&(points[:,1]>=15)&(points[:,1]<h-15)
+    points=points[inside];distances=distances[inside]
+    # Sample every pixel or finer, including terrain hidden under party sprites.
+    lines=np.rint(np.array(anchor)+(points-np.array(anchor))[:,None,:]*np.linspace(0,1,401)[None,:,None]).astype(int)
+    clear=ground[lines[:,:,1],lines[:,:,0]].all(axis=1)
+    return points[clear],distances[clear]
+
+
+def mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes):
+    points,distances=routes
+    if not len(points):return None,False
+    take=safe[points[:,1],points[:,0]]
+    points,distances=points[take],distances[take]
+    if not len(points):return None,False
+    h,w=safe.shape;ax,ay=anchor
+    formation=clearance[points[:,1],points[:,0]]-party_radius
+    current=float(clearance[ay,ax])-party_radius
+    for px,py in tuple(party)+(anchor,):
+        shifted=points+np.array([px-ax,py-ay])
+        inside=(shifted[:,0]>=0)&(shifted[:,0]<w)&(shifted[:,1]>=0)&(shifted[:,1]<h)
+        values=np.full(len(points),-np.inf)
+        values[inside]=clearance[shifted[inside,1],shifted[inside,0]]-35
+        formation=np.minimum(formation,values)
+        current=min(current,float(clearance[py,px])-35)
+    penalty=np.zeros(len(points))
+    if preferred is not None and math.dist(preferred,anchor)>60:
+        direction=np.array(preferred)-anchor
+        cosine=((points-anchor)@direction)/(distances*np.linalg.norm(direction))
+        penalty=200*(1-np.clip(cosine,-1,1))
+    complete=formation>=0
+    if complete.any():
+        scores=np.where(complete,distances-np.minimum(formation,100)*.12+penalty,np.inf)
+        return tuple(int(v) for v in points[np.argmin(scores)]),True
+    gain=formation-current
+    if (gain>=40).any():
+        scores=np.where(gain>=40,gain-penalty*.25,-np.inf)
+        return tuple(int(v) for v in points[np.argmax(scores)]),False
+    return None,False
+
+
+def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None,preferred=None,routes=None):
     if mapped_ground is None:
         ground=plausible_ground(image,allowed)
     else:
@@ -204,6 +257,9 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
     clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
     safe=(ground>0)&(clearance>=32)
     if clickable_ground is not None: safe&=clickable_ground>0
+    if mapped_ground is not None:
+        routes=routes if routes is not None else prepare_escape_routes(mapped_ground,anchor,image.size)
+        return mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes)
     ax,ay=anchor
     best=None; progress=None
     observed=tuple(party)+(anchor,)
@@ -270,14 +326,20 @@ class AvoidanceObserver:
         self.escape_world=None
         self.escape_at=0.
 
-    def update(self,image,now,fast_warning=None):
+    def update(self,image,now,fast_warning=None,map_view=None,evidence=None,captured=None,raw_warning=None,map_managed=False):
         allowed=world_mask(image.size,self.panel)
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
-        view=self.navigator.locate(image,self.panel) if self.navigator else None
+        view=map_view if map_managed or map_view is not None else self.navigator.locate(image,self.panel) if self.navigator else None
         self.current_view=view
-        raw=warning_regions(image,allowed,view.background if view is not None else None,
-                            view.walkable if view is not None else None,early=True)
-        fast_confirmed=fast_warning is not None and fast_warning.shape==raw.shape
+        routes=prepare_escape_routes(view.walkable,anchor,image.size) if view is not None else None
+        retained=None;warning_at=None
+        if evidence is not None and view is not None and captured is not None:
+            retained,warning_at=evidence(view,captured,image.size)
+            if retained is not None:fast_warning=retained if fast_warning is None else cv2.bitwise_or(fast_warning,retained)
+        raw=(raw_warning if raw_warning is not None else
+             warning_regions(image,allowed,view.background if view is not None else None,
+                             view.walkable if view is not None else None,early=True))
+        fast_confirmed=fast_warning is not None and fast_warning.shape==raw.shape and bool(fast_warning.any())
         if fast_confirmed:
             raw=cv2.bitwise_or(raw,cv2.bitwise_and(fast_warning,allowed))
         # Occlusion can expose different pieces of the same warning on adjacent frames.
@@ -293,6 +355,7 @@ class AvoidanceObserver:
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
             map_method=getattr(view,'method',None),
             near_party=near,temporal_fresh=fresh,fast_scan_confirmed=fast_confirmed,
+            warning_observed_at=warning_at,retained_warning=retained is not None,
             frame_gap_seconds=round(now-self.previous_time,3) if self.previous_time is not None else None,
             party_visible=len(party))
         # A new large filled warning after a clean frame is already a temporal onset;
@@ -302,7 +365,11 @@ class AvoidanceObserver:
         self.previous=expanded if near else None
         self.previous_time=now
         self.previous_had_warning=near
-        if persistent or onset or (fast_confirmed and near):
+        # In the threaded path, only the video scanner owns temporal confirmation.
+        # Raw fallback and processed samples can arrive at different speeds; two
+        # reads of the same raw image must never count as two independent flashes.
+        confirmed=(persistent or onset or (fast_confirmed and near))
+        if confirmed and (not map_managed or fast_confirmed):
             self.confirmed_at=now
             self.last_danger=expanded.copy()
             self.clear_since=None
@@ -316,7 +383,7 @@ class AvoidanceObserver:
             if view is not None and self.escape_world is not None and now-self.escape_at<2:
                 inverse=cv2.invertAffineTransform(view.screen_to_map)
                 preferred=tuple(inverse@np.append(self.escape_world,1))
-            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable,preferred)
+            target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable,preferred,routes)
             if target is not None and view is not None and preferred is None:
                 self.escape_world=view.screen_to_map@np.array([*target,1])
                 self.escape_at=now

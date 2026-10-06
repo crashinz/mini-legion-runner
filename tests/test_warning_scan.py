@@ -8,12 +8,107 @@ from PIL import Image, ImageDraw
 import cv2
 from types import SimpleNamespace
 
-from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference
+from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference, WarningMemory, ScanFrame, MapTracker
 from legion.avoidance import AvoidanceObserver
+from legion.navigation import MapView
 from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_processed_frame_survives_normal_analysis_delay_but_expires(self):
+        scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock()
+        frame=scene();scanner.latest_sample=ScanFrame(frame,10,frame,None,None,None)
+        with patch('legion.warning_scan.time.monotonic',return_value=10.3):
+            self.assertIs(scanner.sample(),scanner.latest_sample)
+            self.assertIsNone(scanner.sample(after=10))
+        with patch('legion.warning_scan.time.monotonic',return_value=10.46):
+            self.assertIsNone(scanner.sample())
+
+    def test_runner_waits_for_pending_registered_analysis(self):
+        from unittest.mock import Mock
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg['avoidance_mode']='Dodge';frame=scene()
+        runner=Runner(Device([frame]),cfg,FastControl());runner.in_combat=True
+        runner.warning_scanner=Mock();runner.warning_scanner.error=None
+        sample=ScanFrame(frame,10,frame,None,object(),None)
+        runner.warning_scanner.sample.side_effect=[None,sample]
+        runner.map_tracker=Mock()
+        self.assertIs(runner.screen(),frame)
+        self.assertIs(runner.fast_map_view,sample.view)
+        self.assertEqual(runner.last_scan_frame,10)
+
+    def test_flash_survives_busy_planner_and_is_reprojected_to_current_camera(self):
+        image=scene();mask=np.zeros((1387,780),np.uint8);mask[600:700,300:400]=255
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.ones_like(mask),30,0,np.asarray(image))
+        memory=WarningMemory();memory.observe(mask,view,10)
+        shifted=MapView(np.float64([[1,0,20],[0,1,0]]),view.walkable,30,0,view.background)
+        result=memory.project(shifted,10.8,image.size)
+        self.assertTrue(result[650,285]);self.assertFalse(result[650,395])
+        self.assertEqual(memory.onset,10)
+        self.assertIsNone(memory.project(None,10.8,image.size))
+        self.assertIsNone(memory.project(shifted,9.9,image.size))
+        self.assertIsNone(memory.project(shifted,11.21,image.size))
+
+    def test_raw_capture_does_not_discard_pending_analysis_for_that_frame(self):
+        from unittest.mock import Mock
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        frame=scene('circle');mask=np.ones((1387,780),np.uint8)
+        runner=Runner(Device([frame]),cfg,FastControl());runner.in_combat=True
+        runner.last_video_frame=10.2;runner.last_scan_frame=10
+        runner.warning_scanner=Mock();runner.warning_scanner.warning.return_value=None
+        runner.warning_scanner.sample.return_value=ScanFrame(frame,10.1,frame,mask,None,10.1)
+        runner.live_capture=Mock();runner.live_capture.latest.return_value=(scene(),10.3)
+        self.assertIs(runner.screen(),frame)
+        self.assertIs(runner.fast_warning_mask,mask)
+        self.assertEqual(runner.last_video_frame,10.2)
+        self.assertEqual(runner.last_scan_frame,10.1)
+
+    def test_external_map_mode_never_blocks_for_absolute_map_matching(self):
+        from unittest.mock import Mock
+        navigator=Mock();observer=AvoidanceObserver(PANEL,navigator=navigator)
+        observer.update(scene(),0,map_managed=True)
+        plan=observer.update(scene('circle'),.1,map_managed=True)
+        self.assertEqual(plan.state,'checking');navigator.locate.assert_not_called()
+        image=scene('circle');mask=np.ones((1387,780),np.uint8)*255
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),mask,30,0,np.asarray(scene()))
+        plan=observer.update(image,.15,fast_warning=np.zeros_like(mask),map_view=view,map_managed=True)
+        self.assertEqual(plan.state,'checking')
+        observer.update(image,.2,fast_warning=mask,map_view=view,map_managed=True)
+        self.assertIs(observer.current_view,view);navigator.locate.assert_not_called()
+        plan=observer.update(image,.3,fast_warning=mask,map_managed=True)
+        self.assertEqual(plan.state,'blocked')
+
+    def test_warning_clock_measures_both_origins_but_never_triggers_on_time(self):
+        scanner=object.__new__(FastWarningScanner)
+        scanner.go_at=10;scanner.combat_at=None;scanner.combat_frames=0
+        scanner.last_warning_at=None;scanner.timing_events=[]
+        scanner.timing(True,False,20);scanner.timing(True,False,20.1)
+        scanner.timing(True,False,35)
+        self.assertEqual(len(scanner.timing_events),1)
+        scanner.timing(True,True,45.1)
+        self.assertIn('35.10s after Go',scanner.timing_events[-1])
+        self.assertIn('25.00s after first enemy bars',scanner.timing_events[-1])
+        scanner.timing(True,True,45.2)
+        self.assertEqual(len(scanner.timing_events),2)
+
+    def test_map_worker_refreshes_references_and_closes_without_input(self):
+        from unittest.mock import Mock
+        image=scene()
+        class Capture:
+            def latest(self,after=0):return image,time.monotonic()
+        scanner=Mock();navigator=Mock()
+        navigator.locate.return_value=MapView(np.float64([[1,0,0],[0,1,0]]),np.ones((1387,780),np.uint8),30,0,np.asarray(image))
+        tracker=MapTracker(Capture(),navigator,scanner,PANEL)
+        deadline=time.monotonic()+2
+        while not scanner.set_reference.called and time.monotonic()<deadline:time.sleep(.01)
+        tracker.close()
+        self.assertFalse(tracker.thread.is_alive());self.assertIsNone(tracker.error)
+        self.assertGreater(tracker.matches,0)
+        scanner.set_reference.assert_called()
+
     def reference_scene(self):
         noise=np.random.default_rng(12).integers(-25,26,(1387,780,1))
         rgb=np.clip(np.array([220,180,100])+noise,0,255).astype(np.uint8)
@@ -36,7 +131,7 @@ class FastScanTests(unittest.TestCase):
         image,reference=self.reference_scene()
         moved=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float32([[1,0,15],[0,1,8]]),image.size))
         self.assertIsNotNone(reference.align(moved,.2,PANEL))
-        self.assertIsNone(reference.align(moved,1.26,PANEL))
+        self.assertIsNone(reference.align(moved,2.01,PANEL))
         self.assertIsNone(reference.align(Image.new('RGB',image.size,'black'),.2,PANEL))
         detector=FlashEvidence(PANEL);detector.observe(moved,.1,reference)
         self.assertIsNone(detector.observe(moved,.2,reference))

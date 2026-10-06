@@ -64,14 +64,15 @@ def grid_route(navigator,start,goal):
 
 def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
     origin=view.screen_to_map@np.array([*plan.anchor,1.])
-    route=grid_route(navigator,origin,goal)
-    if route is None:return None
+    route=None
     if recorded:
         # Follow the observed approach in reverse, rather than shortcutting its bends.
         nearest=min(range(len(recorded)),key=lambda i:math.dist(origin,recorded[i]))
         goal_index=min(range(len(recorded)),key=lambda i:math.dist(goal,recorded[i]))
         if nearest>=goal_index:
             route=list(reversed(recorded[goal_index:nearest+1]))+[tuple(goal)]
+    if route is None:route=grid_route(navigator,origin,goal)
+    if route is None:return None
     inverse=cv2.invertAffineTransform(view.screen_to_map)
     projected=[inverse@np.array([*p,1.]) for p in route]
     # Camera samples can be far apart. Expose intermediate click points on each
@@ -108,6 +109,7 @@ class PositionController:
         self.trail=GoTrail()
         self.route_checked=False
         self.route_note=None
+        self.prepared_profile=None
 
     def update(self,image,plan,view,now):
         if view is None or self.navigator is None:return plan
@@ -115,12 +117,19 @@ class PositionController:
         if not self.route_checked and not self.profile:
             if confirmed:
                 self.route_checked=True
-                learned=self.trail.positions()
+                learned=self.prepared_profile or self.trail.positions()
+                if learned:
+                    here=view.screen_to_map@np.array([*plan.anchor,1.])
+                    scale=float(np.linalg.norm(view.screen_to_map[:,0]))
+                    if math.dist(here,learned['fight'])>80*scale:learned=self.trail.positions()
                 if learned:
                     self.profile=learned
                     self.route_note='Go approach recorded: using the position about three seconds before arrival as the escape destination.'
                 else:self.route_note='Go approach was too short or unclear; using verified automatic escape planning.'
-            elif plan.state=='clear':self.trail.observe(view,plan.anchor,now)
+            elif plan.state=='clear':
+                self.trail.observe(view,plan.anchor,now)
+                prepared=self.trail.positions()
+                if prepared:self.prepared_profile=prepared
         if confirmed:
             if self.phase!='escape':self.phase_at=now;self.arrived_at=None
             self.phase='escape';self.warning_at=now

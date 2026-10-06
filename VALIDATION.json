@@ -409,5 +409,65 @@
       "Character health changes cannot establish the damage source or full-party clearance.",
       "No supervised live validation of 0.2.9 yet."
     ]
+  },
+  "development_candidate": {
+    "version": "0.3.0.dev1",
+    "status": "DEVELOPMENT_ONLY_NOT_INSTALLED",
+    "implementation": [
+      "Independent background map matching; processed-frame handoff distinct from raw capture cursor",
+      "Bounded map-space flash retention and current-camera verification",
+      "Prepared Go retreat and vectorized terrain candidates",
+      "Timing from Go and first confirmed enemy bars; no timed-only dodge trigger",
+      "Real-time replay device records taps without ADB access"
+    ],
+    "replay": {
+      "Sareal": {
+        "simulated_taps": 10,
+        "first_simulated_tap_seconds_into_clip": 2.266,
+        "scanner_fps": 6.8,
+        "registered_frames": 27,
+        "scanned_frames": 32,
+        "scanner_error": null,
+        "map_error": null
+      },
+      "Eldrin": {
+        "simulated_taps": 22,
+        "first_simulated_tap_seconds_into_clip": 1.64,
+        "scanner_fps": 6.7,
+        "registered_frames": 62,
+        "scanned_frames": 66,
+        "scanner_error": null,
+        "map_error": null
+      },
+      "Algar": {
+        "simulated_taps": 18,
+        "first_simulated_tap_seconds_into_clip": 9.125,
+        "scanner_fps": 5.8,
+        "registered_frames": 222,
+        "scanned_frames": 226,
+        "scanner_error": null,
+        "map_error": null
+      }
+    },
+    "readiness_gate": "NOT_PASSED",
+    "limits": [
+      "Recorded movement attempts do not prove party movement or avoided damage.",
+      "Eldrin reacts to a non-warning spell effect near the start of the clip. Actual warning response near 7.484s follows its faint visible edge near 6.4s; the under-0.5s first-visible target is unmet.",
+      "Sareal first movement attempt is about 2.266s into the short clip.",
+      "Algar recorded segment starts at video time 24s; simulated movement occurs in both detected episodes.",
+      "No live dungeon entries used; existing installed 0.2.9 runner unchanged.",
+      "Short clips use existing viewport crop; their health percentages were unreadable.",
+      "Original recordings have an open DG Goal panel; replay cannot simulate panel clicks or movement response.",
+      "Other bosses have not passed a continuous-video reaction test."
+    ],
+    "game_code_findings": [
+      "Countdown bars use player/user/clone types, not monsters; bars display icon and seconds.",
+      "Monster skill announcements use size 30 pink-red text; party announcements use size 20 class colours.",
+      "Boss announcement path is restricted to some instant skills; Snakebog warning-start announcements remain unverified.",
+      "DMG setting filters floating numbers. SFX controls audio; no working party-spell filter found in current visible Options."
+    ],
+    "regression_tests": 161,
+    "regression_result": "PASS",
+    "asset_import_self_test": "PASS"
   }
 }
