@@ -6,7 +6,7 @@ import random
 from PIL import Image
 
 from .config import data_dir, template_path, resolve_template
-from .vision import normalized, matches, first_target, pixel_box
+from .vision import normalized, matches, first_target, pixel_box, TemplateLocator
 from .avoidance import AvoidanceObserver, DodgeController, draw_plan
 from .navigation import navigator_for_config
 from .movement import MovementVerifier
@@ -105,6 +105,7 @@ class Runner:
         self.go_capture=None
         self.panel_policy=PanelPolicy()
         self.last_preview_at=0.
+        self.guard_locators={}
 
     def show_plan(self,image,plan):
         # Rendering hidden previews competes with the warning scanner for CPU.
@@ -155,11 +156,21 @@ class Runner:
 
     def ensure_combat_screen(self,image):
         dungeon=dungeon_visible(image)
-        expand=panel_control(image,self.cfg['panel'],'expand') if dungeon else None
-        if expand:
-            self.set_panel_hidden(True)
-        elif self.panel_policy.hidden and panel_control(image,self.cfg['panel'],'collapse'):
-            self.set_panel_hidden(False)
+        # Check the expected state first, using fresh pixels. When the collapse
+        # icon is visible, searching the large area for an absent expand icon
+        # adds latency to every warning response without establishing anything.
+        expand=None
+        if dungeon:
+            expected='expand' if self.panel_policy.hidden else 'collapse'
+            hit=panel_control(image,self.cfg['panel'],expected)
+            if hit is not None:
+                if expected=='expand':expand=hit
+            else:
+                other='collapse' if self.panel_policy.hidden else 'expand'
+                hit=panel_control(image,self.cfg['panel'],other)
+                if hit is not None:
+                    self.set_panel_hidden(other=='expand')
+                    if other=='expand':expand=hit
         if self.panel_policy.hidden:
             if not dungeon or expand is None:
                 raise RunError('Combat screen or collapsed DG Goal control is covered; waiting.')
@@ -285,12 +296,13 @@ class Runner:
 
     def ensure_dungeon_screen(self,image):
         if self.cfg.get('dungeon_template'):
-            template=Image.open(resolve_template(self.cfg['dungeon_template']))
-            if not matches(image,template,self.cfg['dungeon_box'],self.cfg['threshold']):
+            locator=self.guard_locator('dungeon_template','dungeon_box')
+            if locator.locate(image) is None:
                 raise RunError('The selected dungeon name is not visible. Close menus or choose the correct profile.')
         if self.cfg.get('panel_header_template'):
-            template=Image.open(resolve_template(self.cfg['panel_header_template']))
-            if not matches(image,template,self.cfg['panel_header_box'],self.cfg['threshold']):
+            locator=self.guard_locator('panel_header_template','panel_header_box')
+            template=locator.template
+            if locator.locate(image) is None:
                 # Recruitment text may cross the title while the list remains usable.
                 # A weaker title requires two independently recognized status rows.
                 title=matches(image,template,self.cfg['panel_header_box'],.70)
@@ -303,6 +315,13 @@ class Runner:
                         rows.append(marker.y)
                 if not title or len(rows)<2:
                     raise RunError('DG Goal could not be verified. Close menus and expand the list, then retry.')
+
+    def guard_locator(self,template_key,box_key):
+        key=(self.cfg[template_key],tuple(self.cfg[box_key]),self.cfg['threshold'])
+        if key not in self.guard_locators:
+            self.guard_locators[key]=TemplateLocator(Image.open(resolve_template(key[0])).convert('RGB'),
+                                                     key[1],key[2],(.9,1,1.1))
+        return self.guard_locators[key]
 
     def rewind(self):
         current = self.screen()
@@ -504,7 +523,8 @@ class Runner:
                     self.live_capture=self.adb.start_capture(self.native_size)
                     self.last_video_frame=0.
                     self.last_scan_frame=0.
-                    self.warning_scanner=FastWarningScanner(self.live_capture,self.positioning.panel,self.go_at)
+                    self.warning_scanner=FastWarningScanner(self.live_capture,self.positioning.panel,self.go_at,
+                                                           self.cfg.get('avoidance_anchor',[.5,.53]))
                     if self.avoidance.navigator is not None:
                         self.map_tracker=MapTracker(self.live_capture,self.avoidance.navigator,self.warning_scanner,self.positioning.panel)
                     self.log("Fast warning scanner active; watching flashes between movement checks.")

@@ -6,12 +6,30 @@ from PIL import ImageDraw
 from legion.combat_panel import PanelPolicy, enemy_bars, boss_bar, control, dungeon_visible, template
 from legion.avoidance import world_mask
 from legion.navigation import registration_mask
-from legion.engine import Runner,Stopped
+from legion.engine import Runner,Stopped,RunError
 from test_runner import config,Device,FastControl,fixture
 from test_avoidance import scene,PANEL
 
 
 class CombatPanelTests(unittest.TestCase):
+    def test_combat_guard_checks_expected_control_and_rechecks_changed_state(self):
+        runner=Runner(Device([scene()]),config(),FastControl())
+        runner.ensure_dungeon_screen=Mock()
+        image=scene()
+        with patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.panel_control',return_value=object()) as locate:
+            runner.ensure_combat_screen(image)
+            self.assertEqual([call.args[2] for call in locate.call_args_list],['collapse'])
+            runner.ensure_dungeon_screen.assert_called_once_with(image)
+        with patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.panel_control',side_effect=[None,object()]) as locate:
+            runner.ensure_combat_screen(image)
+            self.assertEqual([call.args[2] for call in locate.call_args_list],['collapse','expand'])
+            self.assertTrue(runner.panel_policy.hidden)
+        with patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.panel_control',return_value=None):
+            with self.assertRaises(RunError):runner.ensure_combat_screen(image)
+
     def test_panel_stays_hidden_through_long_fights_and_brief_bar_occlusion(self):
         p=PanelPolicy()
         self.assertIsNone(p.update(0,0));self.assertIsNone(p.update(1,1))

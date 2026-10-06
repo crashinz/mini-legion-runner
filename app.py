@@ -15,6 +15,7 @@ from tkinter import ttk, filedialog, messagebox
 import uuid
 
 from PIL import Image, ImageTk
+from legion import __version__
 
 from legion.adb import Adb, find_adb
 from legion.config import load, save, data_dir, template_path, STEPS, resolve_template, assets, apply_catalog_roster, SNAKEBOG_IDS
@@ -25,7 +26,7 @@ from legion.vision import normalized, matches, pixel_box
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('Mini Legion Runner')
+        self.title(f'Mini Legion Runner {__version__}')
         self.geometry('600x820')
         self.minsize(560, 800)
         self.configure(bg='#141b26')
@@ -47,6 +48,7 @@ class App(tk.Tk):
         self.hotkeys = []
         self._style()
         self._build()
+        self.log(f'Mini Legion Runner {__version__} ready.')
         if '--smoke-test' not in sys.argv:
             self._hotkeys()
         self.after(100, self.poll)

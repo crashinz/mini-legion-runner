@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 from PIL import Image
 from .config import assets
-from .vision import matches
+from .vision import TemplateLocator
 
 
 @lru_cache(maxsize=3)
@@ -12,17 +12,22 @@ def template(name):
     return Image.open(assets()/'combat'/f'{name}.png').convert('RGB')
 
 
-def control(image,panel,kind):
+@lru_cache(maxsize=32)
+def control_locator(panel,kind):
+    if kind=='leave':return TemplateLocator(template(kind),(0,0,.16,.12),.86)
     if kind=='collapse':
         _,top,right,_=panel
         box=(max(0,right-.09),max(0,top-.08),min(1,right+.04),top+.025)
     else:box=(0,.48,.18,.73)
-    hits=matches(image,template(kind),box,.88,scales=(.95,1,1.05))
-    return max(hits,key=lambda hit:hit.score) if hits else None
+    return TemplateLocator(template(kind),box,.88)
+
+
+def control(image,panel,kind):
+    return control_locator(tuple(panel),kind).locate(image)
 
 
 def dungeon_visible(image):
-    return bool(matches(image,template('leave'),(0,0,.16,.12),.86,scales=(.95,1,1.05)))
+    return control_locator((),'leave').locate(image) is not None
 
 
 def enemy_bars(image):

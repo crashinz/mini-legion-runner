@@ -32,9 +32,9 @@ class FastScanTests(unittest.TestCase):
             rings.observe([(200,150,65,80,50)],self.ring_view(),10,(400,300),allowed)
             self.assertFalse(rings.observe([(x,150,80,80,50)],view,t,(400,300),allowed).any())
 
-    def test_repeated_large_arc_confirms_but_small_target_and_weak_arcs_do_not(self):
+    def test_repeated_arcs_need_expansion_even_when_large_or_strong(self):
         allowed=np.full((300,400),255,np.uint8)
-        for radius,support,expected in [(65,80,False),(110,50,False),(110,80,True)]:
+        for radius,support,expected in [(65,80,False),(110,50,False),(110,80,False)]:
             rings=GrowingRings();candidate=[(200,150,radius,support,40)]
             rings.observe(candidate,self.ring_view(),10,(400,300),allowed)
             self.assertEqual(bool(rings.observe(candidate,self.ring_view(),10.1,(400,300),allowed).any()),expected)

@@ -68,3 +68,31 @@ def first_target(image, go, skull, panel, threshold=.84):
     target = live[0]
     # Multiple 'Go' rows are okay: choose the topmost, never an arbitrary match.
     return target, dead
+
+
+class TemplateLocator:
+    """Search a fixed HUD control near its last location, verifying fresh pixels.
+
+    A missed local match always falls back to the original search region. The
+    remembered location is never itself evidence that a control is still there.
+    """
+    def __init__(self,template,box,threshold,scales=(.95,1,1.05)):
+        self.template,self.box,self.threshold,self.scales=template,box,threshold,scales
+        self.hint=None
+        self.size=None
+
+    def locate(self,image):
+        if self.hint is not None and self.size==image.size:
+            hit=self.hint;w,h=image.size
+            box=(max(self.box[0],(hit.x-hit.width/2-6)/w),
+                 max(self.box[1],(hit.y-hit.height/2-6)/h),
+                 min(self.box[2],(hit.x+hit.width/2+6)/w),
+                 min(self.box[3],(hit.y+hit.height/2+6)/h))
+            found=matches(image,self.template,box,self.threshold,self.scales)
+            if found:
+                self.hint=max(found,key=lambda row:row.score)
+                return self.hint
+        found=matches(image,self.template,self.box,self.threshold,self.scales)
+        self.hint=max(found,key=lambda row:row.score) if found else None
+        self.size=image.size
+        return self.hint

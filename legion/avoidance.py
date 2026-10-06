@@ -48,7 +48,13 @@ def warning_pixels(image):
     return ((red-green>18)&(blue-green>4)&(red-blue>10)&(red>100)&(red<240)).astype(np.uint8)*255
 
 
-def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None):
+def colour_distance(first,second):
+    """Maximum channel error without a strided NumPy reduction per pixel."""
+    r,g,b=cv2.split(cv2.absdiff(first,second))
+    return cv2.max(cv2.max(r,g),b)
+
+
+def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False):
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
@@ -58,7 +64,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         result[sl]=warning_regions(image.crop(box),allowed[sl],
             background[sl] if background is not None else None,
             walkable[sl] if walkable is not None else None,early,local_rings,scale,
-            [(cx-x,cy-y,r) for cx,cy,r in ring_seeds],local_partials)
+            [(cx-x,cy-y,r) for cx,cy,r in ring_seeds],local_partials,ring_only)
         if rings is not None:rings.extend((cx+x,cy+y,r,support,run) for cx,cy,r,support,run in local_rings)
         if local_partials:
             fragment=np.zeros_like(allowed);fragment[sl]=local_partials[0];partials.append(fragment)
@@ -71,6 +77,10 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         # warning tint darkens green; brightening it is evidence of spell glow.
         hot=(rgb[:,:,0]>235)&(rgb[:,:,1]>180)&(rgb[:,:,1]-background[:,:,1]>25)
         glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(25*scale)|1,)*2,np.uint8))>0
+        if ring_only:
+            if rings is not None and walkable is not None:
+                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds))
+            return np.zeros_like(allowed)
         filtered=rgb.copy();filtered[glow]=background[glow]
         current=cv2.GaussianBlur(filtered,(5,5),0)
         normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
@@ -150,16 +160,18 @@ def hidden_warning_extent(raw,allowed,panel):
     edge=cv2.dilate(obscured,np.ones((7,7),np.uint8))
     touching=cv2.bitwise_and(raw,edge)
     if not touching.any():return raw
-    distance=cv2.distanceTransform((touching==0).astype(np.uint8),cv2.DIST_L2,5)
+    x,y,w,h=cv2.boundingRect(touching)
+    sl=np.s_[max(0,y-220):min(height,y+h+220),max(0,x-220):min(width,x+w+220)]
+    distance=cv2.distanceTransform((touching[sl]==0).astype(np.uint8),cv2.DIST_L2,5)
     result=raw.copy()
-    result[(distance<=220)&(obscured>0)&(allowed==0)]=255
+    result[sl][(distance<=220)&(obscured[sl]>0)&(allowed[sl]==0)]=255
     return result
 
 
 @lru_cache(maxsize=1)
 def ring_directions():
     theta=np.arange(360)*np.pi/180
-    return np.column_stack((np.cos(theta),np.sin(theta)))
+    return np.column_stack((np.cos(theta),np.sin(theta))).astype(np.float32)
 
 
 def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=()):
@@ -173,33 +185,50 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=()):
     normal=cv2.GaussianBlur(background.astype(np.float32),(3,3),0)
     r,g,b=cv2.split(current);br,bg,bb=cv2.split(normal)
     gr=g/np.maximum(bg,30);bl=b/np.maximum(bb,30);ratio=(gr+bl)/2
-    tint=(r-br*ratio>12)&(np.abs(gr-bl)<.08)&(ratio>.35)&(ratio<.97)&(r>80)&((r-g)-(br-bg)>10)
+    # A gold healing dome can darken the floor and shift its colour ratios too.
+    # Require red in the visible rim itself, not just a relative change from
+    # gray scenery; the dome's brown edge has little red-green separation.
+    tint=(r-g>20)&(r-br*ratio>12)&(np.abs(gr-bl)<.16)&(ratio>.25)&(ratio<.97)&(r>80)&((r-g)-(br-bg)>10)
     mask=(tint&(walkable>0)&(allowed>0)&~glow).astype(np.uint8)*255
-    kernel=np.ones((3,3),np.uint8)
-    mask=cv2.morphologyEx(cv2.morphologyEx(mask,cv2.MORPH_OPEN,kernel),cv2.MORPH_CLOSE,kernel)
-    circles=cv2.HoughCircles(mask,cv2.HOUGH_GRADIENT,1.5,70*scale,param1=100,param2=22*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
-    candidates=list(circles[0]) if circles is not None else []
+    # The first expanding rim can be only one analysis pixel thick. Opening
+    # erases that evidence before it reaches the temporal geometry check.
+    vote=mask.copy()
+    vote[(np.abs(gr-bl)>=.08)|(ratio<=.35)]=0
+    vote=cv2.morphologyEx(cv2.morphologyEx(vote,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),
+                         cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
+    circles=cv2.HoughCircles(vote,cv2.HOUGH_GRADIENT,1.5,70*scale,param1=100,param2=22*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
+    candidates=list(circles[0][:48]) if circles is not None else []
     # Occlusion can break the Hough vote even while the known arc remains visible.
     # A tracked centre only proposes a search; fresh floor/arc evidence is required.
     candidates.extend((x,y,r+delta*scale) for x,y,r in seeds for delta in (-5,0,5,10,15,20,30))
-    agreement=np.max(np.abs(current-normal),axis=2)<30
+    agreement=colour_distance(current,normal)<30
     unit=ring_directions();height,width=mask.shape;result=[]
-    for x,y,radius in candidates:
-        samples=np.rint([x,y]+unit[:,None,:]*(radius+np.array([-4,0,4,14,22])*scale)[None,:,None]).astype(int)
-        valid=(samples[:,:,0]>=0)&(samples[:,:,0]<width)&(samples[:,:,1]>=0)&(samples[:,:,1]<height)
-        samples[:,:,0]=samples[:,:,0].clip(0,width-1);samples[:,:,1]=samples[:,:,1].clip(0,height-1)
-        visible=valid&(allowed[samples[:,:,1],samples[:,:,0]]>0)
-        hit=(visible[:,:3]&(mask[samples[:,:3,1],samples[:,:3,0]]>0)).any(axis=1)
-        outside=(visible[:,3:]&agreement[samples[:,3:,1],samples[:,3:,0]]).all(axis=1)
-        support=cv2.morphologyEx((hit&outside).astype(np.uint8)[None,:],cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))[0]>0
-        longest=run=0
-        for value in np.r_[support,support]:
-            run=run+1 if value else 0;longest=max(longest,run)
-        if support.sum()>=40 and longest>=30:
-            result.append((float(x),float(y),float(radius),int(support.sum()),longest))
+    if candidates:
+        candidate=np.asarray(candidates,dtype=np.float32)
+        samples=np.rint(candidate[:,None,None,:2]+unit[None,:,None,:]*
+                        (candidate[:,None,2]+np.array([-4,0,4,14,22],np.float32)*scale)[:,None,:,None]).astype(np.int32)
+        valid=(samples[:,:,:,0]>=0)&(samples[:,:,:,0]<width)&(samples[:,:,:,1]>=0)&(samples[:,:,:,1]<height)
+        samples[:,:,:,0]=samples[:,:,:,0].clip(0,width-1)
+        samples[:,:,:,1]=samples[:,:,:,1].clip(0,height-1)
+        visible=valid&(allowed[samples[:,:,:,1],samples[:,:,:,0]]>0)
+        hit=(visible[:,:,:3]&(mask[samples[:,:,:3,1],samples[:,:,:3,0]]>0)).any(axis=2)
+        outside=(visible[:,:,3:]&agreement[samples[:,:,3:,1],samples[:,:,3:,0]]).all(axis=2)
+        support=cv2.morphologyEx((hit&outside).astype(np.uint8),cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))>0
+        wrapped=np.pad(np.tile(support,(1,2)),((0,0),(1,1)))
+        edges=np.flatnonzero(np.diff(wrapped.ravel()))
+        starts,ends=edges[::2],edges[1::2]
+        longest=np.zeros(len(candidate),np.int32)
+        np.maximum.at(longest,starts//wrapped.shape[1],ends-starts)
+        counts=support.sum(axis=1)
+        for k in np.flatnonzero((counts>=40)&(longest>=30)):
+            x,y,radius=candidate[k]
+            result.append((float(x),float(y),float(radius),int(counts[k]),int(longest[k])))
     # Keep the best-supported radius per centre, not every search alternative.
     selected=[]
-    for candidate in sorted(result,key=lambda row:-row[3]):
+    def rank(row):
+        stable=any(math.dist(row[:2],seed[:2])<scale for seed in seeds)
+        return -(row[3]+(20 if stable else 0))
+    for candidate in sorted(result,key=rank):
         if all(math.dist(candidate[:2],old[:2])>18*scale for old in selected):selected.append(candidate)
     return selected[:6]
 
@@ -305,7 +334,7 @@ def party_positions(image,allowed,anchor):
         x,y,right,bottom=box
         return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y)))
     rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
-    r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
+    r,g,b=cv2.split(rgb)
     green=((g>155)&(g-r>45)&(g-b>35)&(allowed>0)).astype(np.uint8)*255
     bars=cv2.morphologyEx(green,cv2.MORPH_OPEN,np.ones((2,25),np.uint8))
     count,labels,stats,centers=cv2.connectedComponentsWithStats(bars)
@@ -324,8 +353,9 @@ def escape_offsets():
     return distances,np.column_stack((distances*np.cos(angles),distances*np.sin(angles)))
 
 
-def prepare_escape_routes(ground,anchor,size):
-    """Check terrain for all candidate rays in one array operation before danger."""
+@lru_cache(maxsize=8)
+def escape_route_samples(anchor,size):
+    """Ray coordinates depend on viewport geometry, not the current map."""
     distances,offsets=escape_offsets()
     points=np.rint(offsets+anchor).astype(int)
     w,h=size
@@ -333,6 +363,12 @@ def prepare_escape_routes(ground,anchor,size):
     points=points[inside];distances=distances[inside]
     # Sample every pixel or finer, including terrain hidden under party sprites.
     lines=np.rint(np.array(anchor)+(points-np.array(anchor))[:,None,:]*np.linspace(0,1,401)[None,:,None]).astype(int)
+    return points,distances,lines
+
+
+def prepare_escape_routes(ground,anchor,size):
+    """Recheck all cached rays against this frame's registered terrain."""
+    points,distances,lines=escape_route_samples(tuple(anchor),tuple(size))
     clear=ground[lines[:,:,1],lines[:,:,0]].all(axis=1)
     return points[clear],distances[clear]
 
@@ -374,8 +410,11 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
         ground=plausible_ground(image,allowed)
     else:
         # The map remains readable beneath characters, red fill, and spell effects.
-        edge=cv2.distanceTransform((mapped_ground>0).astype(np.uint8),cv2.DIST_L2,5)
-        ground=((edge>=12)&(allowed>0)).astype(np.uint8)*255
+        # A clear 23-pixel square guarantees the existing 12-pixel obstacle
+        # margin, conservatively rejecting some diagonal corners as well. A
+        # binary erosion is much cheaper than another full-frame distance field.
+        interior=cv2.erode((mapped_ground>0).astype(np.uint8),np.ones((23,23),np.uint8))
+        ground=((interior>0)&(allowed>0)).astype(np.uint8)*255
     clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
     safe=(ground>0)&(clearance>=32)
     if clickable_ground is not None: safe&=clickable_ground>0
@@ -447,13 +486,17 @@ class AvoidanceObserver:
         self.current_view=None
         self.escape_world=None
         self.escape_at=0.
+        self.route_geometry=None
 
     def update(self,image,now,fast_warning=None,map_view=None,evidence=None,captured=None,raw_warning=None,map_managed=False):
         allowed=world_mask(image.size,self.panel)
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
+        geometry=(anchor,image.size)
+        if self.route_geometry!=geometry:
+            escape_route_samples(*geometry)
+            self.route_geometry=geometry
         view=map_view if map_managed or map_view is not None else self.navigator.locate(image,self.panel) if self.navigator else None
         self.current_view=view
-        routes=prepare_escape_routes(view.walkable,anchor,image.size) if view is not None else None
         retained=None;warning_at=None
         if evidence is not None and view is not None and captured is not None:
             retained,warning_at=evidence(view,captured,image.size)
@@ -473,8 +516,7 @@ class AvoidanceObserver:
             expanded=(distance<=90).astype(np.uint8)*255
             near=any(bool(expanded[max(0,y-35):min(image.height,y+36),max(0,x-35):min(image.width,x+36)].any())
                      for x,y in party+(anchor,))
-            party_distance=cv2.distanceTransform((expanded==0).astype(np.uint8),cv2.DIST_L2,5)
-            near=bool(near or party_distance[ay,ax]<=self.party_radius)
+            near=bool(near or distance[ay,ax]<=self.party_radius+90)
         else:expanded=np.zeros_like(raw);near=False
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
@@ -508,6 +550,7 @@ class AvoidanceObserver:
             if view is not None and self.escape_world is not None and now-self.escape_at<2:
                 inverse=cv2.invertAffineTransform(view.screen_to_map)
                 preferred=tuple(inverse@np.append(self.escape_world,1))
+            routes=prepare_escape_routes(view.walkable,anchor,image.size) if view is not None else None
             target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable,preferred,routes)
             if target is not None and view is not None and preferred is None:
                 self.escape_world=view.screen_to_map@np.array([*target,1])
@@ -578,8 +621,10 @@ class DodgeController:
         if plan.clickable_ground is not None and not plan.clickable_ground[y,x]: return []
         # Recheck terrain locally even if the caller hands us a modified plan.
         if plan.mapped_ground is not None:
-            edge=cv2.distanceTransform((plan.mapped_ground>0).astype(np.uint8),cv2.DIST_L2,5)
-            if edge[y,x]<12: return []
+            # Validate the selected point against the current plan's terrain,
+            # including caller modifications; a cached clearance is not trusted.
+            if (x<11 or y<11 or x+11>=image.width or y+11>=image.height or
+                    not plan.mapped_ground[y-11:y+12,x-11:x+12].all()):return []
         elif not plausible_ground(image,allowed)[y,x]: return []
         self.last_move=now; self.attempts+=1
         # The first ground click can be ignored during Auto; the second requests movement.
