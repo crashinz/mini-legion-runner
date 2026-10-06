@@ -778,6 +778,8 @@ if __name__=='__main__':
         from legion.config import assets
         from legion.navigation import MapNavigator
         MapNavigator(assets()/'navigation'/'snakebog.npz')
+        from legion.combat_panel import template
+        for name in ('expand','collapse','leave'): template(name).load()
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         print('Mini Legion Runner assets and imports OK')
     else:

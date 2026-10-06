@@ -10,6 +10,7 @@ class FightDiagnostics:
     def __init__(self,root,boss,limit=120):
         self.folder=root/f'boss-{boss}'
         self.boss=boss
+        self.run_id=datetime.now().isoformat(timespec='microseconds')
         self.limit=limit
         self.slot=0
         self.last_sample=-float('inf')
@@ -22,7 +23,7 @@ class FightDiagnostics:
     def offer(self,image,details):
         now=time.monotonic()
         if now-self.last_sample<.5 or self.error: return
-        details=dict(details,boss=self.boss,time=datetime.now().isoformat(timespec='milliseconds'))
+        details=dict(details,boss=self.boss,run_id=self.run_id,time=datetime.now().isoformat(timespec='milliseconds'))
         try:
             # Runner images are not mutated after emission.
             self.pending.put_nowait((image,details))

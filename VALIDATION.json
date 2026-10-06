@@ -1,7 +1,7 @@
 {
   "date": "2026-10-05",
-  "version": "0.2.7",
-  "regression_tests": 133,
+  "version": "0.2.8",
+  "regression_tests": 145,
   "regression_result": "PASS",
   "recording_portrait_checkpoints": 58,
   "korsen_algar_misses": 0,
@@ -346,6 +346,45 @@
     "zip": {
       "bytes": 107046571,
       "sha256": "b497b0cb3e144ea03d6fbcacd735bbbadc5f70b7fdb386ff53457420f489433a"
+    }
+  },
+  "avoidance_0.2.8": {
+    "result": "PASS",
+    "regression_tests": 145,
+    "checks": [
+      "Map-colour comparison in fast scanner with forward/backward scenery tracking and 1.25-second reference expiry",
+      "Small early tint tests reject orange actors and fire; stale or unmatched camera references rejected",
+      "Reverse route interpolates intermediate visible waypoints; automatic escape preserved when preferred clicks unavailable; fallback continues through flash-off",
+      "DG Goal health-bar debounce, periodic reopening, skull-only completion, input freshness and Stop checks",
+      "323 saved frames recognized both dungeon screen and collapse button; outside-dungeon menu rejected",
+      "Expand icon matched at 0.993 in a composite including label and red badge from the game layout",
+      "Saved run replay restored movement candidates where preferred route had prevented input",
+      "145 tests passed; final panel asset tests passed",
+      "Packaged and installed self-tests and UI smoke tests passed; installed EXE hash matches build"
+    ],
+    "replay": {
+      "Algar_first_warning_old": "21:19:35.359",
+      "Algar_first_warning_new": "21:19:33.936",
+      "earlier_seconds": 1.423,
+      "previously_blocked_frames_restored": {
+        "Sareal": 5,
+        "Liora": 5,
+        "Thalion": 6,
+        "Eldrin": 3,
+        "Vorgath": 2,
+        "Algar": 1
+      }
+    },
+    "limitations": [
+      "Replay is not a closed-loop damage avoidance test",
+      "Live hide/reopen cycle not tested because game was outside dungeon",
+      "Vexis and Korsen warnings remain undetected in this saved run",
+      "Full-party clearance and live reaction time need supervised validation"
+    ],
+    "exe_sha256": "4e38bd618c47b00e6eac07a85d54c213d98b1a1f0ebebf81613293f5dbc04680",
+    "zip": {
+      "bytes": 107062490,
+      "sha256": "231833fdef2f720087397cf6f70a7d876b5b9c2b07de02bdf5b57cb8a60f8f48"
     }
   }
 }

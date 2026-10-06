@@ -20,6 +20,35 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_preferred_route_failure_preserves_current_verified_escape(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,450]})
+        base=DodgePlan('candidate',danger,(390,735),(550,600),mapped_ground=view.walkable)
+        with patch('legion.positions.waypoint',return_value=None):
+            result=controller.update(image,base,view,0)
+        self.assertIs(result,base)
+        self.assertEqual(result.destination,(550,600))
+        self.assertIn('automatic escape',result.reason)
+
+    def test_reverse_route_uses_visible_intermediate_point_when_samples_offscreen(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8)
+        plan=DodgePlan('candidate',danger,(390,735))
+        # The only recorded escape sample is above the visible playfield.
+        result=waypoint(image,plan,view,nav,(390,200),PANEL,danger,[(390,200),(390,735)])
+        self.assertIsNotNone(result)
+        self.assertGreater(result[0][1],375)
+        self.assertLess(result[0][1],700)
+
+    def test_fallback_escape_continues_during_flash_off_with_fresh_ground_check(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,450]})
+        base=DodgePlan('candidate',danger,(390,735),(550,600))
+        with patch('legion.positions.waypoint',return_value=None):controller.update(image,base,view,0)
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        with patch('legion.positions.waypoint',side_effect=[None,((550,600),view.walkable)]):
+            result=controller.update(image,clear,view,.6)
+        self.assertEqual(result.destination,(550,600));self.assertIn('through the warning flash',result.reason)
+
     def test_saved_coordinates_survive_reopening_and_dungeon_changes(self):
         from legion.config import load, save, apply_catalog_roster
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,{'MINILEGION_DATA':folder}):

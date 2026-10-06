@@ -32,8 +32,9 @@ def world_mask(size, panel):
     mask=np.zeros((height,width),np.uint8)
     # Exclude HUD, chat, skills, minimap, reward chest, DG Goal, and Auto buttons.
     mask[round(height*.27):round(height*.76),round(width*.16):round(width*.79)]=255
-    left,top,right,bottom=[round(v*(width if i%2==0 else height)) for i,v in enumerate(panel)]
-    mask[max(0,top-46):min(height,bottom+12),:min(width,right+10)]=0
+    if panel is not None:
+        left,top,right,bottom=[round(v*(width if i%2==0 else height)) for i,v in enumerate(panel)]
+        mask[max(0,top-46):min(height,bottom+12),:min(width,right+10)]=0
     mask[:round(height*.43),round(width*.68):]=0
     mask[round(height*.56):,round(width*.77):]=0
     return mask
@@ -76,6 +77,11 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False):
                    (b<bb*1.2+8)&(r>br*.90)&(r>110))
             if walkable is not None:faint&=walkable>0
             result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True))
+            # Early partial fill retains the floor's green/blue proportions under
+            # a red tint. Orange skin and fire change those proportions instead.
+            tint_consistent=np.abs(g/np.maximum(bg,1)-b/np.maximum(bb,1))<.15
+            result=cv2.bitwise_or(result,filled_regions((faint&tint_consistent).astype(np.uint8)*255,allowed,
+                                                       allow_clipped=True,min_area=1400,min_width=45,fragments=True))
         return result
     return original
 
@@ -117,7 +123,7 @@ def analysis_box(allowed):
     return box if w and h and (box[2]-box[0])*(box[3]-box[1])<width*height*.8 else None
 
 
-def filled_regions(pixels,allowed,allow_clipped=False):
+def filled_regions(pixels,allowed,allow_clipped=False,min_area=2500,min_width=65,fragments=False):
     pixels=cv2.bitwise_and(pixels,allowed)
     # Thin permanent target rings and isolated damage text do not survive this step.
     clean=cv2.morphologyEx(pixels,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
@@ -127,7 +133,7 @@ def filled_regions(pixels,allowed,allow_clipped=False):
     boundary=(cv2.distanceTransform((allowed>0).astype(np.uint8),cv2.DIST_L2,5)<=3) if allow_clipped else None
     for label in range(1,count):
         x,y,w,h,area=stats[label]
-        if w<65 or h<30 or area<2500:
+        if w<min_width or h<30 or area<min_area:
             continue
         points=np.column_stack(np.where(labels==label)[::-1]).astype(np.int32)
         hull=cv2.convexHull(points)
@@ -135,7 +141,8 @@ def filled_regions(pixels,allowed,allow_clipped=False):
         # excluded UI boundary. Ordinary red attack arcs remain on the strict path.
         if area/(w*h)<.46:
             clipped=boundary is not None and np.count_nonzero(boundary[points[:,1],points[:,0]])>=20
-            if not clipped or area<5000 or area/max(1,cv2.contourArea(hull))<.60: continue
+            coherent=fragments and max(w,h)/min(w,h)<3 and area/max(1,cv2.contourArea(hull))>=.65
+            if not coherent and (not clipped or area<5000 or area/max(1,cv2.contourArea(hull))<.60): continue
         cv2.fillConvexPoly(result,hull,255)
     return result
 

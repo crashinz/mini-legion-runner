@@ -4,14 +4,51 @@ import unittest
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
+import cv2
+from types import SimpleNamespace
 
-from legion.warning_scan import FlashEvidence, FastWarningScanner
+from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference
 from legion.avoidance import AvoidanceObserver
 from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def reference_scene(self):
+        noise=np.random.default_rng(12).integers(-25,26,(1387,780,1))
+        rgb=np.clip(np.array([220,180,100])+noise,0,255).astype(np.uint8)
+        image=Image.fromarray(rgb)
+        view=SimpleNamespace(background=rgb,walkable=np.full((1387,780),255,np.uint8))
+        return image,SceneryReference(image,view,0,PANEL)
+
+    def test_map_comparison_finds_small_early_red_fill_on_yellow_ground(self):
+        image,reference=self.reference_scene()
+        warning=image.copy();ImageDraw.Draw(warning).ellipse((420,610,480,675),fill=(220,105,70))
+        plain=FlashEvidence(PANEL)
+        plain.observe(warning,.08)
+        self.assertIsNone(plain.observe(warning,.16))
+        mapped=FlashEvidence(PANEL)
+        mapped.observe(warning,.08,reference)
+        self.assertIsNotNone(mapped.observe(warning,.16,reference))
+        self.assertTrue(mapped.map_aligned)
+
+    def test_map_reference_tracks_camera_and_rejects_stale_or_unmatched_scene(self):
+        image,reference=self.reference_scene()
+        moved=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float32([[1,0,15],[0,1,8]]),image.size))
+        self.assertIsNotNone(reference.align(moved,.2,PANEL))
+        self.assertIsNone(reference.align(moved,1.26,PANEL))
+        self.assertIsNone(reference.align(Image.new('RGB',image.size,'black'),.2,PANEL))
+        detector=FlashEvidence(PANEL);detector.observe(moved,.1,reference)
+        self.assertIsNone(detector.observe(moved,.2,reference))
+
+    def test_small_orange_actor_and_fire_patches_are_not_early_ground_tint(self):
+        from legion.avoidance import warning_regions,world_mask
+        for colour in ((225,110,70),(230,100,25)):
+            image=scene();background=np.asarray(image).copy()
+            ImageDraw.Draw(image).ellipse((420,610,480,675),fill=colour)
+            mask=warning_regions(image,world_mask(image.size,PANEL),background,np.full((1387,780),255,np.uint8),early=True)
+            self.assertFalse(mask.any())
+
     def test_brief_flash_between_slow_checks_is_confirmed(self):
         detector=FlashEvidence(PANEL)
         self.assertIsNone(detector.observe(scene(),0))

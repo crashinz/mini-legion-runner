@@ -12,6 +12,7 @@ from .navigation import navigator_for_config
 from .movement import MovementVerifier
 from .positions import PositionController, boss_positions
 from .warning_scan import FastWarningScanner
+from .combat_panel import PanelPolicy, control as panel_control, dungeon_visible, enemy_bars
 
 
 class Stopped(Exception):
@@ -90,6 +91,54 @@ class Runner:
         self.positioning=None
         self.positioning_index=None
         self.go_capture=None
+        self.panel_policy=PanelPolicy()
+
+    def set_panel_hidden(self,hidden):
+        if self.panel_policy.hidden==hidden:return
+        self.panel_policy.changed(hidden,time.monotonic())
+        panel=None if hidden else self.cfg['panel']
+        self.avoidance.panel=panel
+        self.dodging.panel=panel
+        if self.positioning is not None:self.positioning.panel=panel
+        self.avoidance.reset()
+        self.fast_warning_mask=None
+        if self.warning_scanner:self.warning_scanner.set_panel(panel)
+
+    def toggle_boss_panel(self,image,kind):
+        if not dungeon_visible(image):return False
+        hit=panel_control(image,self.cfg['panel'],kind)
+        if hit is None:return False
+        self.control.check()
+        if time.monotonic()-self.capture_started>.9:return False
+        self.tap(hit.x,hit.y)
+        self.control.wait(.25)
+        combat=self.in_combat
+        self.in_combat=False
+        try:fresh=self.screen()
+        finally:self.in_combat=combat
+        opposite='expand' if kind=='collapse' else 'collapse'
+        if panel_control(fresh,self.cfg['panel'],opposite) is None:
+            raise RunError('DG Goal toggle is not verified yet. Rechecking its visible control.')
+        self.set_panel_hidden(kind=='collapse')
+        self.last_video_frame=time.monotonic()
+        self.log('DG Goal hidden for combat.' if kind=='collapse' else 'DG Goal reopened to verify the skull.')
+        return True
+
+    def restore_boss_panel(self):
+        image=self.screen()
+        if dungeon_visible(image) and panel_control(image,self.cfg['panel'],'expand'):
+            if not self.toggle_boss_panel(image,'expand'):
+                raise RunError('Waiting for a fresh DG Goal expand control.')
+
+    def ensure_combat_screen(self,image):
+        if dungeon_visible(image) and panel_control(image,self.cfg['panel'],'expand'):
+            self.set_panel_hidden(True)
+        elif self.panel_policy.hidden and panel_control(image,self.cfg['panel'],'collapse'):
+            self.set_panel_hidden(False)
+        if self.panel_policy.hidden:
+            if not dungeon_visible(image) or panel_control(image,self.cfg['panel'],'expand') is None:
+                raise RunError('Combat screen or collapsed DG Goal control is covered; waiting.')
+        else:self.ensure_dungeon_screen(image)
 
     def log(self, text):
         self.emit("log", text)
@@ -239,6 +288,7 @@ class Runner:
 
     def begin_ordered_list(self):
         """Return to the top before counting, including when starting mid-dungeon."""
+        self.restore_boss_panel()
         self.log('Returning DG Goal to the top before counting bosses.')
         self.portraits=[]
         self.cfg['roster']=[]
@@ -387,7 +437,9 @@ class Runner:
             if new_positions:
                 self.positioning=PositionController(self.cfg['panel'],self.avoidance.navigator,boss_positions(self.cfg,index),self.cfg.get('avoidance_party_radius',140))
                 self.positioning_index=index
+            self.positioning.panel=None if self.panel_policy.hidden else self.cfg['panel']
             self.dodging=DodgeController(self.cfg['panel'])
+            self.dodging.panel=self.positioning.panel
             self.movement=MovementVerifier()
             self.last_movement_result=None
             if self.avoidance.navigator is not None and hasattr(self.avoidance.navigator,'reset'):
@@ -402,7 +454,7 @@ class Runner:
                 if hasattr(self.adb,'start_capture'):
                     self.live_capture=self.adb.start_capture(self.native_size)
                     self.last_video_frame=0.
-                    self.warning_scanner=FastWarningScanner(self.live_capture,self.cfg["panel"])
+                    self.warning_scanner=FastWarningScanner(self.live_capture,self.positioning.panel)
                     self.log("Fast warning scanner active; watching flashes between movement checks.")
                 return self.wait_with_avoidance(index)
             finally:
@@ -454,9 +506,11 @@ class Runner:
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
     def observe_warning(self,image):
-        self.ensure_dungeon_screen(image)
+        self.ensure_combat_screen(image)
         now=time.monotonic()
         plan=self.avoidance.update(image,now,self.fast_warning_mask)
+        if self.warning_scanner:
+            self.warning_scanner.set_reference(image,self.avoidance.current_view,self.capture_started)
         if self.positioning is not None:
             plan=self.positioning.update(image,plan,self.avoidance.current_view,now)
             if self.positioning.route_note:
@@ -534,7 +588,7 @@ class Runner:
         while self.control.active_time()-started<budget:
             image=self.screen()
             try:
-                self.ensure_dungeon_screen(image)
+                self.ensure_combat_screen(image)
                 obscured=0
             except RunError:
                 obscured+=1
@@ -542,13 +596,20 @@ class Runner:
                 self.avoidance.reset()
                 self.control.wait(.25)
                 continue
-            visible=self.visible(image,only=index)
+            hidden=self.panel_policy.hidden
+            visible={} if hidden else self.visible(image,only=index)
             defeated=index in visible and self.row_status(image,index,visible[index])[0]=='skull'
             consecutive=consecutive+1 if defeated else 0
             if consecutive>=2 and self.control.active_time()-started>=minimum:
                 self.log(f'Boss {index+1}: defeated (skull confirmed).')
                 return
-            missing=missing+1 if index not in visible else 0
+            action=self.panel_policy.update(enemy_bars(image),time.monotonic())
+            recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
+            if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and self.fast_warning_mask is None:
+                if self.toggle_boss_panel(image,action):
+                    consecutive=missing=0
+                    continue
+            missing=missing+1 if not hidden and index not in visible else 0
             if missing>=3:
                 self.avoidance.reset()
                 self.in_combat=False

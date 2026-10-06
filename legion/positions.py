@@ -74,6 +74,13 @@ def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
             route=list(reversed(recorded[goal_index:nearest+1]))+[tuple(goal)]
     inverse=cv2.invertAffineTransform(view.screen_to_map)
     projected=[inverse@np.array([*p,1.]) for p in route]
+    # Camera samples can be far apart. Expose intermediate click points on each
+    # segment instead of rejecting the reverse route because its samples are
+    # offscreen, covered by the panel, or underneath a character.
+    dense=[]
+    for a,b in zip(projected,projected[1:]):
+        dense.extend(np.linspace(a,b,max(2,math.ceil(math.dist(a,b)/18)+1))[:-1])
+    projected=dense+projected[-1:]
     allowed=world_mask(image.size,panel)
     clickable=visible_map_ground(image,view.background,allowed) if view.background is not None else np.zeros_like(allowed)
     edge=cv2.distanceTransform((view.walkable>0).astype(np.uint8),cv2.DIST_L2,5)
@@ -162,8 +169,19 @@ class PositionController:
         recorded=self.profile.get('route') if self.profile and self.phase=='escape' else None
         result=waypoint(image,plan,view,self.navigator,goal,self.panel,danger,recorded)
         if result is None:
+            if self.phase=='escape' and plan.state=='candidate' and plan.destination is not None:
+                self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
+                plan.reason='Preferred retreat is not visible; using the verified automatic escape. '+plan.reason
+                return plan
+            if self.phase=='escape' and self.auto_goal is not None:
+                fallback=waypoint(image,plan,view,self.navigator,self.auto_goal,self.panel,danger)
+                if fallback is not None:
+                    point,clickable=fallback
+                    return DodgePlan('candidate',danger,plan.anchor,point,
+                        'Continuing the automatic escape through the warning flash; rechecking ground.',
+                        plan.party,False,view.walkable,clickable,view.screen_to_map)
             if self.profile:
-                return DodgePlan('blocked',danger,plan.anchor,reason=f'Saved {self.phase} position has no verified visible route; waiting.',party=plan.party,screen_to_map=view.screen_to_map)
+                return DodgePlan('blocked',danger,plan.anchor,reason=f'No visible ground click toward the {self.phase} position yet; route may be offscreen or covered.',party=plan.party,screen_to_map=view.screen_to_map)
             return plan
         point,clickable=result
         return DodgePlan('candidate',danger,plan.anchor,point,

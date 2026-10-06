@@ -28,8 +28,9 @@ def registration_mask(size, panel):
     mask[round(.43*h):round(.54*h), :round(.16*w)] = 0
     mask[round(.29*h):round(.41*h), round(.80*w):] = 0
     mask[round(.55*h):, round(.77*w):] = 0
-    left, top, right, bottom = [round(v*(w if i % 2 == 0 else h)) for i, v in enumerate(panel)]
-    mask[max(0, top-55):min(h, bottom+15), :min(w, right+15)] = 0
+    if panel is not None:
+        left, top, right, bottom = [round(v*(w if i % 2 == 0 else h)) for i, v in enumerate(panel)]
+        mask[max(0, top-55):min(h, bottom+15), :min(w, right+15)] = 0
     return mask
 
 
