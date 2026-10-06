@@ -104,6 +104,46 @@ class SessionTests(unittest.TestCase):
         loaded.identify(self.title)
         self.assertEqual(self.history.path.read_text(),'broken')
 
+    def test_old_rep_history_migrates_without_inventing_currency(self):
+        key=self.history.identify(self.title);self.history.edit(key,'Bug Clean',50)
+        self.history.record(key,None);self.history.record(key,60)
+        old=json.loads(self.history.path.read_text())
+        q=old['quests'][0]
+        for field in list(q):
+            if 'bound_gold' in field or 'blue_crystals' in field:del q[field]
+        self.history.path.write_text(json.dumps(old))
+        restored=History(self.history.path);self.assertIsNone(restored.error)
+        self.assertEqual(restored.quest(key)['rep'],100)
+        self.assertIsNone(restored.quest(key)['bound_gold_per_turn'])
+        self.assertEqual(restored.quest(key)['blue_crystals_known'],0)
+        restored.edit(key,'Bug Clean',50,bound_gold=10,blue_crystals=8)
+        restored.record(key,60)
+        row=History(restored.path).quest(key)
+        self.assertEqual((row['completed'],row['rep'],row['bound_gold'],row['blue_crystals']),(3,150,10,8))
+        self.assertEqual(row['bound_gold_known'],1)
+
+    def test_currency_changes_apply_only_to_future_verified_turn_ins(self):
+        session=self.session();session.handle('quest_identity',self.title)
+        self.history.edit(session.quest_id,'Bug Clean',50,bound_gold=10,blue_crystals=8)
+        self.now.value=5;session.handle('quest_count',1)
+        session.handle('quest_count',1)  # Same verification repeated.
+        self.history.edit(session.quest_id,'Bug Clean',50,bound_gold=20,blue_crystals=0)
+        self.now.value=65;session.handle('quest_count',2)
+        snap=session.snapshot()
+        self.assertEqual((snap['bound_gold'],snap['blue_crystals']),(30,8))
+        self.assertEqual((snap['bound_gold_hour'],snap['blue_crystals_hour']),(1200,0))
+        self.assertEqual((snap['bound_gold_known'],snap['blue_crystals_known']),(2,2))
+        session.finish('Test completed')
+        saved=History(self.history.path).data['sessions'][0]
+        self.assertEqual((saved['bound_gold'],saved['blue_crystals']),(30,8))
+
+    def test_renaming_quest_preserves_configured_currencies(self):
+        key=self.history.identify(self.title)
+        self.history.edit(key,'Bug Clean',50,bound_gold=10,blue_crystals=8)
+        self.history.edit(key,'Renamed',50)
+        self.assertEqual(self.history.quest(key)['bound_gold_per_turn'],10)
+        with self.assertRaises(ValueError):self.history.edit(key,'Bad',50,blue_crystals=-1)
+
     def test_quest_policy_stops_at_reward_boundary_before_reaccept(self):
         policy=QuestPolicy(limit=0);policy.next(observe(fixture('working')),0)
         policy.sent(Action('complete',(380,1000)),1)

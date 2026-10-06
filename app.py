@@ -817,8 +817,10 @@ class App(tk.Tk):
             if self.session:
                 s=self.session.snapshot()
                 from legion.dashboard import rep_text
-                rep=f' · Rep: {rep_text(s["rep"],s["rep_known"],s["completed"])}' if s['activity']=='Repeatable quests' else ''
-                self.quick_stats.set(f'{s["completed"]} completed · {duration(s["elapsed"])} elapsed{rep} · Timer: {s["timer"]}')
+                rewards=''
+                if s['activity']=='Repeatable quests':
+                    rewards=' · '+' · '.join(f'{title}: {rep_text(s[key],s[key+"_known"],s["completed"])}' for key,title in [('rep','Rep'),('bound_gold','Gold'),('blue_crystals','Crystals')])
+                self.quick_stats.set(f'{s["completed"]} completed · {duration(s["elapsed"])}{rewards}')
             else:self.quick_stats.set(f'No run started · Timer: {self.cfg.get("stop_mode","Off")} · Dashboard for details')
         if self.hotkeys:
             msg=wintypes.MSG()

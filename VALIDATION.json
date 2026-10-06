@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc6",
+  "current_test_candidate": "0.3.0rc7",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -2520,6 +2520,69 @@
       "rep_per_turn": 50,
       "completed": 0,
       "rep_earned": 0
+    }
+  },
+  "quest_currency_tracking_0.3.0rc7": {
+    "automated_tests": 240,
+    "reward_evidence": {
+      "quest": "Bug Clean (Repeat)",
+      "configuration_table": "TaskData",
+      "id": "TMCF1006001",
+      "bound_gold": 10,
+      "reputation": 50,
+      "blue_crystals": 8,
+      "verified_against": "Supplied recording, quest details and GRATZ reward screen"
+    },
+    "features": [
+      "Separate bound-gold and Blue Crystal totals and per-hour rates in run dashboard.",
+      "Per-quest and recent-session currency records.",
+      "Editable reward amounts per quest, separate from recognition or timers.",
+      "Earlier history migrates with unknown currency rewards; existing rep/count/timing totals are preserved."
+    ],
+    "integration": "Two production quest loops on a reactive fake device recorded 100 rep, 20 bound gold and 16 Blue Crystals, persisted across history reload.",
+    "limits": [
+      "Totals are calculated from saved quest rewards and confirmed turn-ins, not inventory balances.",
+      "Combat loot, spending and currencies from other activities are excluded.",
+      "Unknown historical rewards are not backfilled."
+    ],
+    "source_ui_check": {
+      "Dungeons": {
+        "height": 820,
+        "start_bottom": 667,
+        "stats_bottom": 731
+      },
+      "Repeatable quests": {
+        "height": 820,
+        "start_bottom": 692,
+        "stats_bottom": 756
+      },
+      "dashboard": {
+        "width": 780,
+        "height": 700
+      }
+    },
+    "live_game_inputs_sent": 0,
+    "automated_test_seconds": 74.149,
+    "packaging": {
+      "installed_asset_and_ui_checks": "PASS",
+      "archive_sha256": "dcd00647dcee8b7b3fd5307c8854e68e94f453baddb6446ffcb0a28dc9b91df4",
+      "files_hash_verified": 1180,
+      "packaged_asset_and_ui_checks": "PASS",
+      "executable_sha256": "bc240f5e3e3560bfb29f979eddc618307af0617f49a41cadcdd0fe2b85c907d3",
+      "source_self_test": "PASS"
+    },
+    "source_sha256": {
+      "app.py": "c0f41193b37c11b2bb3c8cd08d6ac63be5f0ebfc98fd2525fa2d981dfcdd03f8",
+      "legion/session.py": "d034a93858a98bb2a908ff9778b61d5b70b337e134b3b3921497fe32b88e1bad",
+      "legion/dashboard.py": "6ec47e94b78c7947027146af460ad538cf9900e13fa977c823dceeb2a3557b4e",
+      "legion/__init__.py": "1a436b1fc9e66a6a874a95d6854f3f83dbacf18e9084d6c1d30b65fac6f049e8"
+    },
+    "local_quest_reward_seed": {
+      "quest": "Bug Clean",
+      "rep_per_turn": 50,
+      "bound_gold_per_turn": 10,
+      "blue_crystals_per_turn": 8,
+      "completed_at_install": 0
     }
   }
 }

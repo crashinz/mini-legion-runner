@@ -11,6 +11,18 @@ import uuid
 import numpy as np
 from PIL import Image
 
+REWARDS=('rep','bound_gold','blue_crystals')
+UNCHANGED=object()
+
+
+def reward_defaults(row):
+    # Migrate earlier history without inventing rewards for old turn-ins.
+    for key in REWARDS:
+        for field,value in ((key,0),(key+'_known',0),(key+'_per_turn',None),
+                            ('cycle_'+key,0),('cycle_'+key+'_known',0)):
+            row.setdefault(field,value)
+    return row
+
 
 def duration(seconds):
     seconds=max(0,int(seconds))
@@ -56,13 +68,18 @@ class History:
                 if loaded.get('version')!=1 or not isinstance(loaded['quests'],list) or not isinstance(loaded['sessions'],list):
                     raise ValueError('Unrecognized history format')
                 for q in loaded['quests']:
+                    reward_defaults(q)
                     if not isinstance(q['id'],str) or not isinstance(q['label'],str):raise ValueError('Invalid quest identity')
                     mask=decode_title(q['title'])
                     if mask.ndim!=2 or not 1<=mask.shape[0]<=100 or not 1<=mask.shape[1]<=1000:raise ValueError('Invalid captured quest title')
                     for key in ('completed','rep','rep_known','cycles','cycle_seconds','cycle_rep','cycle_rep_known'):
                         if not isinstance(q[key],(int,float)) or not np.isfinite(q[key]) or q[key]<0:raise ValueError('Invalid quest totals')
-                    if q['rep_per_turn'] is not None and (not isinstance(q['rep_per_turn'],int) or not 0<=q['rep_per_turn']<=1000000):raise ValueError('Invalid quest reward')
+                    for currency in REWARDS:
+                        if q[currency+'_per_turn'] is not None and (not isinstance(q[currency+'_per_turn'],int) or not 0<=q[currency+'_per_turn']<=1000000):raise ValueError('Invalid quest reward')
+                        for field in (currency,currency+'_known','cycle_'+currency,'cycle_'+currency+'_known'):
+                            if not isinstance(q[field],(int,float)) or not np.isfinite(q[field]) or q[field]<0:raise ValueError('Invalid reward totals')
                 for s in loaded['sessions']:
+                    reward_defaults(s)
                     for key in ('started','label','completed','elapsed','rep','rep_known','activity','reason'):s[key]
                 self.data=loaded
         except Exception as exc:
@@ -83,9 +100,9 @@ class History:
             matching=[q for q in self.data['quests'] if same_title(decode_title(q['title']),mask)]
             if len(matching)==1:return matching[0]['id']
             key=uuid.uuid4().hex
-            self.data['quests'].append(dict(id=key,label=f'Quest {len(self.data["quests"])+1}',
+            self.data['quests'].append(reward_defaults(dict(id=key,label=f'Quest {len(self.data["quests"])+1}',
                 title=encode_title(mask),rep_per_turn=None,completed=0,rep=0,rep_known=0,
-                cycles=0,cycle_seconds=0.,cycle_rep=0,cycle_rep_known=0))
+                cycles=0,cycle_seconds=0.,cycle_rep=0,cycle_rep_known=0)))
             self.save();return key
 
     def rows(self):
@@ -94,21 +111,26 @@ class History:
     def quest(self,key):
         return next(q for q in self.data['quests'] if q['id']==key)
 
-    def edit(self,key,label,rep):
+    def edit(self,key,label,rep,*,bound_gold=UNCHANGED,blue_crystals=UNCHANGED):
         if not label.strip():raise ValueError('Enter a quest name.')
-        if rep is not None and (not isinstance(rep,int) or not 0<=rep<=1000000):
-            raise ValueError('Rep per turn-in must be a whole number from 0 to 1,000,000, or blank for unknown.')
+        rewards=dict(rep=rep,bound_gold=bound_gold,blue_crystals=blue_crystals)
+        for value in rewards.values():
+            if value is not UNCHANGED and value is not None and (not isinstance(value,int) or not 0<=value<=1000000):
+                raise ValueError('Rewards per turn-in must be whole numbers from 0 to 1,000,000, or blank for unknown.')
         with self.lock:
-            self.quest(key).update(label=label.strip()[:100],rep_per_turn=rep);self.save()
+            self.quest(key).update(label=label.strip()[:100],**{k+'_per_turn':v for k,v in rewards.items() if v is not UNCHANGED});self.save()
 
     def record(self,key,cycle_seconds):
         with self.lock:
-            q=self.quest(key);rep=q['rep_per_turn'];q['completed']+=1
-            if rep is not None:q['rep']+=rep;q['rep_known']+=1
+            q=self.quest(key);q['completed']+=1
+            rewards={key:q[key+'_per_turn'] for key in REWARDS}
+            for key,value in rewards.items():
+                if value is not None:q[key]+=value;q[key+'_known']+=1
             if cycle_seconds is not None and cycle_seconds>0:
                 q['cycles']+=1;q['cycle_seconds']+=cycle_seconds
-                if rep is not None:q['cycle_rep']+=rep;q['cycle_rep_known']+=1
-            self.save();return rep
+                for key,value in rewards.items():
+                    if value is not None:q['cycle_'+key]+=value;q['cycle_'+key+'_known']+=1
+            self.save();return rewards
 
 
 class Session:
@@ -124,6 +146,7 @@ class Session:
         self.stage='Starting in 3 seconds';self.detail='';self.completed=0;self.quest_id=None
         self.rep=0;self.rep_known=0;self.cycles=0;self.cycle_seconds=0.
         self.cycle_rep=0;self.cycle_rep_known=0
+        self.rewards={key:dict(total=0,known=0,cycle_total=0,cycle_known=0) for key in REWARDS}
         self.last_complete=None;self.paused_at=None;self.paused_seconds=0.
         self.timer_reached=False;self.reason=None
 
@@ -165,10 +188,12 @@ class Session:
                 self.last_complete=active;self.completed=value
                 if cycle is not None and cycle>0:self.cycles+=1;self.cycle_seconds+=cycle
                 if kind=='quest_count' and self.quest_id and self.history:
-                    rep=self.history.record(self.quest_id,cycle)
-                    if rep is not None:self.rep+=rep;self.rep_known+=1
-                    if rep is not None and cycle is not None and cycle>0:
-                        self.cycle_rep+=rep;self.cycle_rep_known+=1
+                    rewards=self.history.record(self.quest_id,cycle)
+                    for key,value in rewards.items():
+                        if value is None:continue
+                        metric=self.rewards[key];metric['total']+=value;metric['known']+=1
+                        if cycle is not None and cycle>0:metric['cycle_total']+=value;metric['cycle_known']+=1
+                    self.rep=self.rewards['rep']['total'];self.rep_known=self.rewards['rep']['known']
 
     def snapshot(self):
         with self.lock:
@@ -179,11 +204,14 @@ class Session:
             if self.deadline is not None:
                 timer=('Timer reached — finishing current' if self.finish_due else 'Timer reached — stop now') if self.expired() else f'{duration(self.deadline-(self.ended if self.ended is not None else self.clock()))} remaining'
                 if self.ended is not None:timer='Limit reached' if self.expired() else 'Run ended before the limit'
+            rewards={}
+            for key,value in self.rewards.items():
+                rewards[key]=value['total'];rewards[key+'_known']=value['known']
+                rewards[key+'_hour']=3600*value['cycle_total']/self.cycle_seconds if self.cycles and self.cycles==value['cycle_known'] else None
             return dict(activity=self.activity,label=self.label,stage=stage,detail=self.detail,
                 completed=self.completed,elapsed=elapsed,active=active,average=average,
-                per_hour=3600/average if average else None,cycles=self.cycles,rep=self.rep,
-                rep_hour=3600*self.cycle_rep/self.cycle_seconds if self.cycles and self.cycles==self.cycle_rep_known else None,
-                rep_known=self.rep_known,timer=timer,stop_at=self.stop_at,reason=self.reason)
+                per_hour=3600/average if average else None,cycles=self.cycles,
+                **rewards,timer=timer,stop_at=self.stop_at,reason=self.reason)
 
     def finish(self,reason):
         with self.lock:

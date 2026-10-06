@@ -214,7 +214,7 @@ class QuestsTests(unittest.TestCase):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         history=History(Path(directory.name)/'runs.json')
         key=history.identify(observe(fixture('working')).labels[0].mask)
-        history.edit(key,'Bug Clean',50)
+        history.edit(key,'Bug Clean',50,bound_gold=10,blue_crystals=8)
         session=Session({'activity':'Repeatable quests'},history,clock=lambda:clock.now)
         clock.session=session
         def emit(kind,value):session.handle(kind,value);events.append((kind,value))
@@ -232,10 +232,13 @@ class QuestsTests(unittest.TestCase):
         self.assertEqual(kinds.count('accept'),1)
         self.assertEqual(kinds.count('teleport'),2)
         self.assertEqual(session.snapshot()['rep'],100)
+        self.assertEqual(session.snapshot()['bound_gold'],20)
+        self.assertEqual(session.snapshot()['blue_crystals'],16)
         self.assertEqual(session.snapshot()['cycles'],1)
         self.assertGreater(session.snapshot()['per_hour'],0)
         saved=History(history.path).rows()[0]
         self.assertEqual((saved['completed'],saved['rep'],saved['cycles']),(2,100,1))
+        self.assertEqual((saved['bound_gold'],saved['blue_crystals']),(20,16))
 
     def test_stop_prevents_any_quest_input(self):
         class Device:

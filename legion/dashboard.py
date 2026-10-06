@@ -40,22 +40,24 @@ class Dashboard(tk.Toplevel):
         ttk.Button(line,text='Save timer',command=self.save_timer).pack(side='left',padx=10)
         ttk.Label(timer,text='Clock times use your computer’s local time; a passed time means tomorrow.\nThe timer includes pauses. Finish current claims rewards before stopping and can run past the deadline.\nImmediate stop prevents further input; a command already sent may finish.',wraplength=650,foreground='#9eafc6').pack(fill='x')
         self.note=tk.StringVar();ttk.Label(current,textvariable=self.note,wraplength=680).pack(fill='x',pady=8)
-        ttk.Label(current,text='Average cycle and repeats/hour use complete loops between verified completions, excluding manual pauses. The first completion is counted but not timed as a full loop. Rep is calculated from each quest’s saved reward per turn-in.',wraplength=680,foreground='#9eafc6').pack(fill='x',pady=8)
-        self.quest_tree=self.tree(quests,('label','completed','average','per_hour','rep','rep_hour'),
-            ('Quest','Turn-ins','Avg cycle','Repeats/h','Rep earned','Rep/h'),(155,68,90,80,90,80),height=10)
-        for key in ('completed','average','per_hour','rep','rep_hour'):
+        ttk.Label(current,text='Average cycle and repeats/hour use full loops between verified completions, excluding pauses. The first turn-in is counted but not timed as a full loop. Rewards use each quest’s saved amounts; loot, spending and your total account balances are not included.',wraplength=680,foreground='#9eafc6').pack(fill='x',pady=8)
+        self.quest_tree=self.tree(quests,('label','completed','average','per_hour','rep','bound_gold','blue_crystals','rep_hour'),
+            ('Quest','Turn-ins','Avg cycle','Repeats/h','Rep earned','Bound gold','Blue crystals','Rep/h'),(125,60,75,75,80,85,90,65),height=10)
+        for key in ('completed','average','per_hour','rep','bound_gold','blue_crystals','rep_hour'):
             self.quest_tree.heading(key,command=lambda k=key:self.sort(k))
         self.quest_tree.bind('<<TreeviewSelect>>',self.select_quest)
         self.title_preview=ttk.Label(quests,text='Select a quest to see its captured title.');self.title_preview.pack(pady=8,anchor='w')
         line=ttk.Frame(quests);line.pack(fill='x',pady=5)
-        self.quest_name=tk.StringVar();self.quest_rep=tk.StringVar()
-        ttk.Label(line,text='Name').pack(side='left');ttk.Entry(line,textvariable=self.quest_name,width=24).pack(side='left',padx=6)
-        ttk.Label(line,text='Rep / turn-in').pack(side='left');ttk.Entry(line,textvariable=self.quest_rep,width=8).pack(side='left',padx=6)
+        self.quest_name=tk.StringVar();self.quest_rep=tk.StringVar();self.quest_gold=tk.StringVar();self.quest_crystals=tk.StringVar()
+        ttk.Label(line,text='Name').pack(side='left');ttk.Entry(line,textvariable=self.quest_name,width=32).pack(side='left',padx=6)
         ttk.Button(line,text='Save quest',command=self.save_quest).pack(side='left')
-        self.quest_note=tk.StringVar(value='Blank rep means unknown; 0 means no rep. Changes apply to future turn-ins.\nRep earned starts when tracking is enabled; it is not your character’s total reputation.\nRepeat rates include travel, menus and retries. They do not measure XP or difficulty.')
+        line=ttk.Frame(quests);line.pack(fill='x',pady=5)
+        for title,var in [('Rep / turn-in',self.quest_rep),('Bound gold',self.quest_gold),('Blue crystals',self.quest_crystals)]:
+            ttk.Label(line,text=title).pack(side='left');ttk.Entry(line,textvariable=var,width=7).pack(side='left',padx=(5,12))
+        self.quest_note=tk.StringVar(value='Reward amounts are per turn-in. Blank means unknown; 0 means none.\nTotals count confirmed quest rewards, not loot, spending or your account balances.\nChanges affect future turn-ins; earlier unknown rewards are not backfilled.')
         ttk.Label(quests,textvariable=self.quest_note,wraplength=680,foreground='#9eafc6').pack(fill='x',pady=12)
-        self.recent_tree=self.tree(recent,('date','activity','count','elapsed','rep','reason'),
-            ('Started','Activity','Done','Elapsed','Rep','Result'),(140,130,45,80,65,250),height=18)
+        self.recent_tree=self.tree(recent,('date','activity','count','elapsed','rep','bound_gold','blue_crystals','reason'),
+            ('Started','Activity','Done','Elapsed','Rep','Bound gold','Blue crystals','Result'),(140,130,45,80,65,90,90,250),height=18)
         ttk.Label(recent,text='The last 100 run summaries are stored locally. Quest totals remain across app restarts.\nA force-close can leave the last run summary missing; turn-ins are saved when confirmed.',wraplength=680,foreground='#9eafc6').pack(fill='x',pady=12)
         self.refresh()
 
@@ -91,12 +93,14 @@ class Dashboard(tk.Toplevel):
         for index,q in enumerate(rows):
             values=(q['label'],q['completed'],duration(q['average']) if q['average'] else '—',
                 f'{q["per_hour"]:.1f}' if q['per_hour'] else '—',rep_text(q['rep'],q['rep_known'],q['completed']),
+                rep_text(q['bound_gold'],q['bound_gold_known'],q['completed']),rep_text(q['blue_crystals'],q['blue_crystals_known'],q['completed']),
                 f'{q["rep_hour"]:.0f}' if q['rep_hour'] is not None else '—')
             if self.quest_tree.exists(q['id']):self.quest_tree.item(q['id'],values=values);self.quest_tree.move(q['id'],'',index)
             else:self.quest_tree.insert('',index,iid=q['id'],values=values)
         with self.app.history.lock:sessions=list(reversed(self.app.history.data['sessions']))
         for index,s in enumerate(sessions):
-            key=str(index);values=(s['started'][:19].replace('T',' '),s['label'],s['completed'],duration(s['elapsed']),rep_text(s['rep'],s['rep_known'],s['completed']) if s['activity']=='Repeatable quests' else '—',s['reason'])
+            rewards=[rep_text(s.get(k,0),s.get(k+'_known',0),s['completed']) if s['activity']=='Repeatable quests' else '—' for k in ('rep','bound_gold','blue_crystals')]
+            key=str(index);values=(s['started'][:19].replace('T',' '),s['label'],s['completed'],duration(s['elapsed']),*rewards,s['reason'])
             if self.recent_tree.exists(key):self.recent_tree.item(key,values=values)
             else:self.recent_tree.insert('','end',iid=key,values=values)
 
@@ -105,6 +109,8 @@ class Dashboard(tk.Toplevel):
         if not selected:return
         with self.app.history.lock:q=dict(self.app.history.quest(selected[0]))
         self.quest_name.set(q['label']);self.quest_rep.set('' if q['rep_per_turn'] is None else str(q['rep_per_turn']))
+        self.quest_gold.set('' if q['bound_gold_per_turn'] is None else str(q['bound_gold_per_turn']))
+        self.quest_crystals.set('' if q['blue_crystals_per_turn'] is None else str(q['blue_crystals_per_turn']))
         mask=decode_title(q['title']);rgb=np.full((*mask.shape,3),(20,27,38),dtype=np.uint8);rgb[mask>50]=(74,180,255)
         image=Image.fromarray(rgb);image.thumbnail((600,50));image=image.resize((image.width*2,image.height*2)) if image.height<25 else image
         self.title_photo=ImageTk.PhotoImage(image);self.title_preview.configure(image=self.title_photo,text='')
@@ -116,7 +122,8 @@ class Dashboard(tk.Toplevel):
             self.quest_note.set('Stop the run before changing its saved reward amount.');return
         try:
             raw=self.quest_rep.get().strip();rep=int(raw) if raw else None
-            self.app.history.edit(selected[0],self.quest_name.get(),rep)
+            gold=self.quest_gold.get().strip();crystals=self.quest_crystals.get().strip()
+            self.app.history.edit(selected[0],self.quest_name.get(),rep,bound_gold=int(gold) if gold else None,blue_crystals=int(crystals) if crystals else None)
             self.quest_note.set('Saved. Future turn-ins use this reward; earlier totals stay unchanged.');self.refresh_rows()
         except ValueError as exc:self.quest_note.set(str(exc))
 
@@ -125,9 +132,14 @@ class Dashboard(tk.Toplevel):
         if session:
             s=session.snapshot();average=duration(s['average']) if s['average'] else 'Waiting for a full cycle'
             rate=f'{s["per_hour"]:.1f}/hour' if s['per_hour'] else '—'
-            rep=rep_text(s['rep'],s['rep_known'],s['completed']) if s['activity']=='Repeatable quests' else '—'
-            rep_rate=f' · {s["rep_hour"]:.0f} rep/hour' if s['rep_hour'] is not None else ''
-            self.summary.set(f'{s["activity"]} · {s["label"]}\nCompleted: {s["completed"]}    Elapsed: {duration(s["elapsed"])}    Active: {duration(s["active"])}\nAverage cycle: {average}    Rate: {rate}\nReputation earned: {rep}{rep_rate}\nTimer: {s["timer"]}'+(f' · {s["stop_at"]:%a %H:%M}' if s['stop_at'] else ''))
+            reward_lines=[]
+            if s['activity']=='Repeatable quests':
+                for key,title in [('rep','Reputation'),('bound_gold','Bound gold'),('blue_crystals','Blue crystals')]:
+                    value=rep_text(s[key],s[key+'_known'],s['completed'])
+                    speed=f' · {s[key+"_hour"]:.0f}/hour' if s[key+'_hour'] is not None else ''
+                    reward_lines.append(f'{title} from turn-ins: {value}{speed}')
+            rewards='\n'.join(reward_lines)
+            self.summary.set(f'{s["activity"]} · {s["label"]}\nCompleted: {s["completed"]}    Elapsed: {duration(s["elapsed"])}    Active: {duration(s["active"])}\nAverage cycle: {average}    Rate: {rate}\n{rewards}\nTimer: {s["timer"]}'+(f' · {s["stop_at"]:%a %H:%M}' if s['stop_at'] else ''))
             self.stage.set(s['stage'])
         if self.app.history.error:self.note.set(self.app.history.error)
         self.refresh_rows();self.refresh_job=self.after(1000,self.refresh)
