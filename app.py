@@ -756,7 +756,7 @@ class App(tk.Tk):
         cfg=copy.deepcopy(self.cfg)
         def emit(kind,value):
             run_session.handle(kind,value)
-            if kind not in ('stage','quest_identity','quest_count'):self.events.put((kind,value))
+            if kind not in ('stage','quest_identity','quest_count','quest_rewards'):self.events.put((kind,value))
         def work():
             runner=None;result='Requested run finished.'
             try:
@@ -872,6 +872,9 @@ if __name__=='__main__':
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.health import glyphs
         glyphs()
+        from legion.rewards import digits,icon,KEYS
+        assert set(digits()[0])==set('0123456789')
+        for key in KEYS:icon(key).load()
         from legion.session import Session,History
         from legion.dashboard import Dashboard
         with tempfile.TemporaryDirectory() as directory:

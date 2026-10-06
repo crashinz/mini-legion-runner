@@ -2584,5 +2584,67 @@
       "blue_crystals_per_turn": 8,
       "completed_at_install": 0
     }
+  },
+  "automatic_quest_rewards_0.3.0rc8": {
+    "automated_tests": 247,
+    "automated_test_seconds": 89.244,
+    "recorded_evidence": "Two cropped GRATZ frames from the supplied quest recording: 10 bound gold, 50 reputation, 8 Training Camp Blue Crystals.",
+    "synthetic_checks": [
+      "Different quantities including all decimal digits",
+      "Reordered cards",
+      "Faction title removed while shared emblem remains",
+      "Minor UI scale changes and normalized capture widths",
+      "Obscured quantity, dimmed screen, duplicate icons, empty reward screen",
+      "Consecutive agreement, conflicting readings and new-cycle reset"
+    ],
+    "integration": "Two reactive quest loops with no configured reward amounts read changing rewards and persisted 125 rep, 35 bound gold, 20 Blue Crystals across 2 turn-ins.",
+    "unknown_behavior": "Unreadable amounts stay unknown for that turn-in; saved amounts are not reused. Quest repetition continues.",
+    "performance": {
+      "amounts": {
+        "rep": 50,
+        "bound_gold": 10,
+        "blue_crystals": 8
+      },
+      "median_ms": 116.9,
+      "max_ms": 139.6
+    },
+    "source_ui_check": {
+      "Dungeons": {
+        "height": 820,
+        "start_bottom": 667,
+        "stats_bottom": 731
+      },
+      "Repeatable quests": {
+        "height": 820,
+        "start_bottom": 692,
+        "stats_bottom": 756
+      },
+      "dashboard": {
+        "width": 780,
+        "height": 700
+      }
+    },
+    "live_game_inputs_sent": 0,
+    "limits": [
+      "Recorded live visual evidence covers Bug Clean; other quantities/layouts are synthetic regression checks, not live coverage of every quest.",
+      "Unrecognized reward icons and unreadable quantities remain unknown.",
+      "Totals exclude spending, combat loot and account wallet balances."
+    ],
+    "packaging": {
+      "packaged_asset_and_ui_checks": "PASS",
+      "archive_sha256": "cd25176a3b59ce1de6727eaa33612ad978c6008c81d4dbdf818a010ee8730852",
+      "installed_asset_and_ui_checks": "PASS",
+      "executable_sha256": "a8d0160cbdce8154b007fadb88d91362fd4006a6abe7278e42500a32ce90df66",
+      "files_hash_verified": 1184,
+      "source_self_test": "PASS"
+    },
+    "source_sha256": {
+      "app.py": "eafee95d827257801e5090ae68a784d8f5890588a20be008622b5ea4966265b5",
+      "legion/rewards.py": "0dd5007b627066e46a870f68ec58385687b15c2a51569249546d761b10182538",
+      "legion/quests.py": "5f1e7f273964ef408f48b99090102bb36a9b72b2f5161072fce5f7fe22c28f00",
+      "legion/session.py": "2777c7ae766647657534b479822918dd9f84b6cdacd28efbf076316fa5ac40cf",
+      "legion/dashboard.py": "28330f5b5f6f1404591f5f794b08ea178c6583f015a5e290016d391f75e14c51",
+      "legion/__init__.py": "428caccbfb769ddb58ea554e7faa9d2e522a56d7a53aa867e42050b746057b3e"
+    }
   }
 }

@@ -104,6 +104,20 @@ class SessionTests(unittest.TestCase):
         loaded.identify(self.title)
         self.assertEqual(self.history.path.read_text(),'broken')
 
+    def test_observed_rewards_override_saved_amounts_and_unknown_is_not_guessed(self):
+        session=self.session();session.handle('quest_identity',self.title)
+        self.history.edit(session.quest_id,'Bug Clean',50,bound_gold=10,blue_crystals=8)
+        session.handle('quest_rewards',dict(rep=75,bound_gold=25,blue_crystals=12))
+        self.assertEqual(session.snapshot()['blue_crystals'],0)
+        session.handle('quest_count',1);session.handle('quest_count',1)
+        session.handle('quest_rewards',dict(rep=None,bound_gold=30,blue_crystals=None))
+        self.now.value=60;session.handle('quest_count',2)
+        s=session.snapshot()
+        self.assertEqual((s['rep'],s['bound_gold'],s['blue_crystals']),(75,55,12))
+        self.assertEqual((s['rep_known'],s['bound_gold_known'],s['blue_crystals_known']),(1,2,1))
+        q=History(self.history.path).rows()[0]
+        self.assertEqual((q['completed'],q['blue_crystals'],q['blue_crystals_per_turn']),(2,12,12))
+
     def test_old_rep_history_migrates_without_inventing_currency(self):
         key=self.history.identify(self.title);self.history.edit(key,'Bug Clean',50)
         self.history.record(key,None);self.history.record(key,60)

@@ -10,6 +10,7 @@ from PIL import Image
 from .config import assets
 from .adb import DeviceError
 from .vision import normalized, matches
+from .rewards import read_rewards,RewardReadings
 
 
 @lru_cache(maxsize=12)
@@ -302,6 +303,7 @@ class QuestRunner:
     def run(self):
         self.emit('log','Repeatable quests: follow the blue (Repeat) quest, use Teleport, and verify each reward. F8 pauses; F9 stops.')
         pending=None;last_status=None;last_log=0;reported=0;identified=False
+        rewards=RewardReadings()
         while not self.policy.done:
             was_paused=self.control.paused.is_set();self.control.check()
             if self.policy.target is None or not self.policy.cycle_active:self.control.check_boundary()
@@ -317,13 +319,19 @@ class QuestRunner:
             capture_ms=round((time.monotonic()-captured)*1000)
             image=normalized(native);self.last_image=image
             obs=observe(image);now=self.control.active_time()
+            if obs.reward and self.policy.phase in ('await_reward','reward_close'):
+                rewards.observe(read_rewards(image))
             action=self.policy.next(obs,now,finish=self.control.finish_requested)
             if self.policy.target is not None and not identified:
                 self.emit('quest_identity',self.policy.target.copy());identified=True
             if self.control.preview.is_set():self.emit('image',image)
             if self.policy.completed!=reported:
                 reported=self.policy.completed;self.emit('log',f'Completed repeatable quests: {reported}. Reward screen verified.')
+                amounts=rewards.totals()
+                self.emit('quest_rewards',amounts)
+                self.emit('log','Rewards read: '+', '.join(f'{key.replace("_"," ")}: {value if value is not None else "unknown"}' for key,value in amounts.items())+'.')
                 self.emit('quest_count',reported)
+                rewards=RewardReadings()
             if not self.policy.cycle_active:self.control.check_boundary()
             if self.policy.status!=last_status or now-last_log>=20:
                 self.emit('log',self.policy.status);last_status=self.policy.status;last_log=now

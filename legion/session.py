@@ -120,10 +120,13 @@ class History:
         with self.lock:
             self.quest(key).update(label=label.strip()[:100],**{k+'_per_turn':v for k,v in rewards.items() if v is not UNCHANGED});self.save()
 
-    def record(self,key,cycle_seconds):
+    def record(self,key,cycle_seconds,observed=UNCHANGED):
         with self.lock:
             q=self.quest(key);q['completed']+=1
-            rewards={key:q[key+'_per_turn'] for key in REWARDS}
+            rewards={key:q[key+'_per_turn'] for key in REWARDS} if observed is UNCHANGED else {key:observed.get(key) for key in REWARDS}
+            if observed is not UNCHANGED:
+                for currency,value in rewards.items():
+                    if value is not None:q[currency+'_per_turn']=value
             for key,value in rewards.items():
                 if value is not None:q[key]+=value;q[key+'_known']+=1
             if cycle_seconds is not None and cycle_seconds>0:
@@ -149,6 +152,7 @@ class Session:
         self.rewards={key:dict(total=0,known=0,cycle_total=0,cycle_known=0) for key in REWARDS}
         self.last_complete=None;self.paused_at=None;self.paused_seconds=0.
         self.timer_reached=False;self.reason=None
+        self.pending_rewards=UNCHANGED
 
     def expired(self):
         with self.lock:
@@ -182,13 +186,16 @@ class Session:
             elif kind=='log':self.detail=value
             elif kind=='quest_identity' and self.quest_id is None and self.history:
                 self.quest_id=self.history.identify(value);self.label=self.history.quest(self.quest_id)['label']
+            elif kind=='quest_rewards':
+                self.pending_rewards={key:value.get(key) for key in REWARDS}
             elif kind in ('count','quest_count') and value>self.completed:
                 active=self.times()[1]
                 cycle=None if self.last_complete is None else max(0,active-self.last_complete)
                 self.last_complete=active;self.completed=value
                 if cycle is not None and cycle>0:self.cycles+=1;self.cycle_seconds+=cycle
                 if kind=='quest_count' and self.quest_id and self.history:
-                    rewards=self.history.record(self.quest_id,cycle)
+                    rewards=self.history.record(self.quest_id,cycle,self.pending_rewards)
+                    self.pending_rewards=UNCHANGED
                     for key,value in rewards.items():
                         if value is None:continue
                         metric=self.rewards[key];metric['total']+=value;metric['known']+=1

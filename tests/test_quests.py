@@ -196,6 +196,8 @@ class QuestsTests(unittest.TestCase):
         class Device:
             def __init__(self):self.stage='working';self.taps=[];self.combat_frames=0
             def screenshot(self):
+                if self.stage=='reward':
+                    return fixture('reward-items' if sum(s=='complete' for s,*_ in self.taps)==1 else 'reward-items-more')
                 if self.stage=='combat':
                     self.combat_frames+=1
                     if self.combat_frames>=5:self.stage='ready'
@@ -214,7 +216,7 @@ class QuestsTests(unittest.TestCase):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         history=History(Path(directory.name)/'runs.json')
         key=history.identify(observe(fixture('working')).labels[0].mask)
-        history.edit(key,'Bug Clean',50,bound_gold=10,blue_crystals=8)
+        history.edit(key,'Bug Clean',None)
         session=Session({'activity':'Repeatable quests'},history,clock=lambda:clock.now)
         clock.session=session
         def emit(kind,value):session.handle(kind,value);events.append((kind,value))
@@ -231,14 +233,15 @@ class QuestsTests(unittest.TestCase):
         self.assertEqual(kinds.count('reward'),2)
         self.assertEqual(kinds.count('accept'),1)
         self.assertEqual(kinds.count('teleport'),2)
-        self.assertEqual(session.snapshot()['rep'],100)
-        self.assertEqual(session.snapshot()['bound_gold'],20)
-        self.assertEqual(session.snapshot()['blue_crystals'],16)
+        self.assertEqual(session.snapshot()['rep'],125)
+        self.assertEqual(session.snapshot()['bound_gold'],35)
+        self.assertEqual(session.snapshot()['blue_crystals'],20)
         self.assertEqual(session.snapshot()['cycles'],1)
         self.assertGreater(session.snapshot()['per_hour'],0)
         saved=History(history.path).rows()[0]
-        self.assertEqual((saved['completed'],saved['rep'],saved['cycles']),(2,100,1))
-        self.assertEqual((saved['bound_gold'],saved['blue_crystals']),(20,16))
+        self.assertEqual((saved['completed'],saved['rep'],saved['cycles']),(2,125,1))
+        self.assertEqual((saved['bound_gold'],saved['blue_crystals']),(35,20))
+        self.assertEqual((saved['rep_per_turn'],saved['bound_gold_per_turn'],saved['blue_crystals_per_turn']),(75,25,12))
 
     def test_stop_prevents_any_quest_input(self):
         class Device:
