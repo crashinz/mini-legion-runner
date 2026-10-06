@@ -84,3 +84,5 @@ Python 3.12 is used for development. From PowerShell, run `./build.ps1` to creat
 Run tests directly with `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`.
 
 The GUI can be checked with `--smoke-test`. Set `MINILEGION_DATA` to a temporary directory when testing alongside an existing installation so its settings and logs stay separate.
+
+Candidate 0.3.0rc5 fixes matching the same repeatable quest between the tracker and native NPC menu. A run can resume from a single visible blue Repeat link in the NPC list. Teleport uses faster raw screenshots and acts on the first fresh frame containing both its word and orb, after the runner has selected the quest route. Menu selections still require two agreeing screens; Pause, Stop, and frame-age checks remain active. Action logs include capture time.

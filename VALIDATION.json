@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc4",
+  "current_test_candidate": "0.3.0rc5",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -2290,5 +2290,166 @@
     "reopened_title": "Mini Legion Runner 0.3.0rc4",
     "initial_activity": "Repeatable quests",
     "initial_quest_runs": 1
+  },
+  "repeatable_quests_0.3.0rc5": {
+    "status": "Regression suite and bounded live pending turn-in PASS",
+    "automated_tests": 223,
+    "test_seconds": 58.161,
+    "fixes": [
+      "Exclude stray suffix-parenthesis pixels when matching quest names across tracker and NPC fonts.",
+      "Resume from a unique blue Repeat link in the NPC list.",
+      "Use raw capture with PNG fallback, shorter travel polling, and first-frame Teleport dispatch gated by word, orb, world HUD, recent quest navigation, Pause/Stop and frame age.",
+      "Preserve longer debounce for repeated Teleport taps and log capture/input latency."
+    ],
+    "generic_name_checks": "Three synthetic different quest titles recognized and followed through the same NPC/Complete flow; no Bug Clean preset required.",
+    "recording_replay": {
+      "frames": 353,
+      "completed": 1,
+      "actions": [
+        {
+          "t": 0.25,
+          "kind": "follow",
+          "point": [
+            114.5,
+            988.0
+          ]
+        },
+        {
+          "t": 2.5,
+          "kind": "teleport",
+          "point": [
+            468.0,
+            773.0
+          ]
+        },
+        {
+          "t": 4.25,
+          "kind": "teleport",
+          "point": [
+            468.0,
+            773.0
+          ]
+        },
+        {
+          "t": 66.5,
+          "kind": "return",
+          "point": [
+            115.0,
+            988.0
+          ]
+        },
+        {
+          "t": 73.5,
+          "kind": "teleport",
+          "point": [
+            468.0,
+            773.0
+          ]
+        },
+        {
+          "t": 76.0,
+          "kind": "quest",
+          "point": [
+            292.0,
+            562.0
+          ]
+        },
+        {
+          "t": 78.0,
+          "kind": "complete",
+          "point": [
+            381.0,
+            1000.5
+          ]
+        },
+        {
+          "t": 81.25,
+          "kind": "confirm",
+          "point": [
+            388.0,
+            842.5
+          ]
+        },
+        {
+          "t": 82.75,
+          "kind": "quest",
+          "point": [
+            291.5,
+            561.5
+          ]
+        },
+        {
+          "t": 84.25,
+          "kind": "accept",
+          "point": [
+            379.5,
+            988.5
+          ]
+        },
+        {
+          "t": 86.25,
+          "kind": "follow",
+          "point": [
+            114.0,
+            988.0
+          ]
+        }
+      ],
+      "mean_processing_ms": 35.74,
+      "p95_processing_ms": 121.69,
+      "live_inputs_sent": 0
+    },
+    "native_capture_ms": {
+      "png": [
+        690,
+        622,
+        695
+      ],
+      "raw": [
+        635,
+        492,
+        544
+      ]
+    },
+    "live_pending_turn_in": {
+      "confirmed_rewards": 1,
+      "elapsed_seconds": 8.5,
+      "actions": [
+        "quest",
+        "complete",
+        "confirm"
+      ],
+      "capture_ms": [
+        453,
+        485,
+        516
+      ],
+      "input_ms": [
+        79,
+        62,
+        78
+      ],
+      "new_quest_accepted": false,
+      "new_dungeon_started": false
+    },
+    "limits": [
+      "Live verification covered the already-completed Bug Clean turn-in, not a full new quest cycle.",
+      "Faster Teleport dispatch passed recording and single-frame regression checks; revised live Teleport latency has not yet been measured.",
+      "Other quest names use the generic Repeat suffix and learned title. Every quest type and alternate menu layout has not been live tested."
+    ],
+    "packaging": {
+      "files_hash_verified": 1180,
+      "executable_sha256": "5a1b8d6212ea484084a9c6cd362e4690a31531688b3efc034500cb7370fd08f6",
+      "archive_sha256": "42a25d9fe667710fbd03b9c2dd282ebc6cfaf135e310e5fb0975179590ef4d7a",
+      "source_self_test": "PASS",
+      "packaged_self_test_and_quest_ui": "PASS",
+      "installed_self_test_and_quest_ui": "PASS"
+    },
+    "source_sha256": {
+      "legion/quests.py": "b18cd7d7f57289338fbacc83a1074a3f72fdf8a2ed58bb129e2bc69e47adb213",
+      "app.py": "e2bbcd872ad12d6df3f83e2fb9bdc201ab66462abd8f47b04bfc6c0c507ff1ba",
+      "legion/__init__.py": "69f1bb43904e5f21b09e1be66811324aa7fe162789811297afb37874682ace53"
+    },
+    "preserved_quest_runs": 0
   }
 }

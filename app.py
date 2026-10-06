@@ -120,7 +120,7 @@ class App(tk.Tk):
         self.quest_runs_var=tk.IntVar(value=self.cfg.get('quest_runs',1))
         ttk.Spinbox(line,textvariable=self.quest_runs_var,from_=0,to=9999,width=6).pack(side='left',padx=8)
         ttk.Label(self.quest_options,text='0 repeats = continue until you stop',foreground='#9eafc6').pack(anchor='w',pady=(3,8))
-        ttk.Label(self.quest_options,text='Show the blue quest ending in (Repeat) in the game tracker.\nThe runner follows that quest, uses Teleport, completes it, confirms rewards, and accepts it again.',wraplength=430).pack(anchor='w',pady=6)
+        ttk.Label(self.quest_options,text='Show one blue (Repeat) quest in the tracker or NPC list.\nThe runner follows that quest, uses Teleport, completes it, confirms rewards, and accepts it again.',wraplength=430).pack(anchor='w',pady=6)
         line=ttk.Frame(self.quest_options);line.pack(fill='x',pady=5)
         ttk.Label(line,text='Retry if progress stalls (seconds)').pack(side='left')
         self.quest_retry_var=tk.IntVar(value=self.cfg.get('quest_retry',90))

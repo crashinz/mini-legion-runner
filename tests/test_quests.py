@@ -3,10 +3,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image
+from PIL import Image,ImageDraw,ImageFont
 
 from legion.engine import Control,Stopped
-from legion.quests import QuestPolicy,QuestRunner,Observation,Action,observe,labels,blue,same_title
+from legion.quests import QuestPolicy,QuestRunner,Observation,Action,observe,labels,blue,same_title,trimmed
 
 
 ROOT=Path(__file__).parent/'fixtures'/'quests'
@@ -22,6 +22,32 @@ class Clock(Control):
 
 
 class QuestsTests(unittest.TestCase):
+    def test_unlisted_quest_names_use_same_repeat_suffix_and_menu_flow(self):
+        # Synthetic different names prove no Bug Clean name/catalog is needed;
+        # these are not recordings or claims of live quest coverage.
+        original=fixture('working');base=observe(original).labels[0]
+        suffix=base.mask[:,96:]
+        for name in ('Ore Hunt','New Job','Herb Aid'):
+            with self.subTest(name=name):
+                name_image=Image.new('L',(180,30))
+                ImageDraw.Draw(name_image).text((0,0),name,font=ImageFont.load_default(size=18),fill=255)
+                name_mask=trimmed(np.asarray(name_image))
+                name_mask=np.asarray(Image.fromarray(name_mask).resize((round(name_mask.shape[1]*18/name_mask.shape[0]),18)))
+                mask=np.concatenate((name_mask,np.zeros((18,7),dtype=np.uint8),suffix),axis=1)
+                # Replace only the blue title. Everything else stays the same.
+                image=original.copy();image.paste((70,65,50),(26,975,255,1010))
+                ink=Image.new('RGB',(mask.shape[1],18),(35,163,240))
+                image.paste(ink,(32,982),Image.fromarray(mask))
+                obs=observe(image);self.assertEqual(len(obs.labels),1)
+                self.assertFalse(same_title(base.mask,obs.labels[0].mask))
+                policy=QuestPolicy();action=policy.next(obs,0)
+                self.assertEqual(action.kind,'follow');policy.sent(action,0)
+                npc=observe(fixture('npc-native'))
+                npc.labels[0].mask=np.asarray(Image.fromarray(mask).resize((round(mask.shape[1]*1.4),25)))
+                action=policy.next(npc,3);self.assertEqual(action.kind,'quest');policy.sent(action,3)
+                npc.complete=(380,1000);npc.labels[0].link=False
+                self.assertEqual(policy.next(npc,5).kind,'complete')
+
     def test_recorded_world_and_dialog_controls(self):
         start=observe(fixture('working'))
         self.assertTrue(start.world);self.assertEqual(len(start.labels),1)
@@ -31,10 +57,60 @@ class QuestsTests(unittest.TestCase):
         for name,attribute in [('complete','complete'),('accept','accept'),('reward','confirm'),
                                ('teleport','teleport'),('return-teleport','teleport')]:
             with self.subTest(name=name):self.assertIsNotNone(getattr(observe(fixture(name)),attribute))
-        for name in ('npc','complete','accept'):
+        for name in ('npc','npc-native','complete','accept'):
             obs=observe(fixture(name));self.assertFalse(obs.world)
             self.assertEqual(len(obs.labels),1)
             self.assertTrue(same_title(start.labels[0].mask,obs.labels[0].mask))
+
+    def test_native_npc_name_keeps_suffix_parenthesis_out_of_identity(self):
+        world=observe(fixture('working'));npc=observe(fixture('npc-native'))
+        policy=QuestPolicy();policy.sent(policy.next(world,0),0)
+        action=policy.next(npc,5)
+        self.assertEqual(action.kind,'quest')
+        self.assertTrue(npc.labels[0].link)
+        policy.sent(action,5)
+        self.assertEqual(policy.next(observe(fixture('complete')),6).kind,'complete')
+
+    def test_resume_unique_npc_link_but_never_pick_between_two(self):
+        obs=observe(fixture('npc-native'));policy=QuestPolicy()
+        action=policy.next(obs,0)
+        self.assertEqual(action.kind,'quest');policy.sent(action,0)
+        self.assertEqual(policy.next(observe(fixture('complete')),2).kind,'complete')
+        obs.labels*=2
+        self.assertIsNone(QuestPolicy().next(obs,0))
+
+    def test_teleport_does_not_wait_for_navigation_debounce(self):
+        policy=QuestPolicy();world=observe(fixture('working'))
+        policy.sent(policy.next(world,0),0)
+        self.assertIsNone(policy.next(observe(fixture('teleport')),.2))
+        self.assertEqual(policy.next(observe(fixture('teleport')),.4).kind,'teleport')
+
+    def test_runner_catches_one_frame_teleport_prompt(self):
+        class Device:
+            def __init__(self,control):self.control=control;self.stage='working';self.prompt_frames=0;self.taps=[]
+            def screenshot_raw(self):
+                if self.stage=='teleport':
+                    self.control.now+=.4  # Time spent obtaining the next frame.
+                    self.prompt_frames+=1
+                    if self.prompt_frames>1:
+                        self.control.stop.set();return fixture('working')
+                return fixture(self.stage)
+            def tap(self,x,y):
+                self.taps.append(self.stage)
+                if self.stage=='teleport':self.control.stop.set()
+                else:self.stage='teleport'
+        control=Clock();device=Device(control)
+        with self.assertRaises(Stopped):QuestRunner(device,{},control).run()
+        self.assertEqual(device.taps,['working','teleport'])
+
+    def test_raw_capture_failure_falls_back_without_clicking_stale_target(self):
+        from legion.adb import DeviceError
+        class Device:
+            def screenshot_raw(self):raise DeviceError('Unsupported raw capture')
+            def screenshot(self):control.stop.set();return fixture('working')
+            def tap(self,*args):raise AssertionError('Input after stop')
+        control=Clock()
+        with self.assertRaises(Stopped):QuestRunner(Device(),{},control).run()
 
     def test_blue_marker_is_required_and_other_quest_identity_is_rejected(self):
         image=fixture('working');a=np.asarray(image).copy();b=blue(a)>0

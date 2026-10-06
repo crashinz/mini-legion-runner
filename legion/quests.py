@@ -75,11 +75,26 @@ class Label:
         return (x+w/2,y+h/2)
 
 
+def title_name(mask):
+    suffix=repeat_suffix(mask)
+    if suffix is None:return None
+    boundary=round(suffix[1])
+    # Template scaling can place the suffix boundary one pixel into its opening
+    # parenthesis. Split at the adjacent word space, never include that fragment
+    # in the name's bounding box (it would stretch every glyph during resizing).
+    empty=~mask.any(axis=0)
+    edges=np.diff(np.r_[False,empty,False].astype(np.int8))
+    gaps=zip(np.flatnonzero(edges==1),np.flatnonzero(edges==-1))
+    nearby=[(start,end) for start,end in gaps
+            if end-start>=max(3,mask.shape[0]*.18)
+            and abs(end-boundary)<=mask.shape[0]*.6 and start>0]
+    if nearby:boundary=min(nearby,key=lambda gap:abs(gap[1]-boundary))[0]
+    return trimmed(mask[:,:max(1,boundary)])
+
+
 def same_title(a,b):
     """Match the name, not just the suffix shared by unrelated repeat quests."""
-    sa,sb=repeat_suffix(a),repeat_suffix(b)
-    if sa is None or sb is None:return False
-    a=trimmed(a[:,:max(1,round(sa[1]))]);b=trimmed(b[:,:max(1,round(sb[1]))])
+    a=title_name(a);b=title_name(b)
     if a is None or b is None:return False
     if not .78<(a.shape[1]/a.shape[0])/(b.shape[1]/b.shape[0])<1.28:return False
     a=cv2.resize(a,(160,24),interpolation=cv2.INTER_AREA)>50
@@ -211,17 +226,23 @@ class QuestPolicy:
                 self.status='Waiting for verified rewards; no additional quest will be accepted yet.'
                 same=[q for q in (obs.labels or []) if same_title(self.target,q.mask)]
                 return Action('complete',obs.complete) if len(same)==1 and obs.complete else None
-        cooldown=.75 if self.last_kind in ('quest','accept','confirm') else 1.5
+        # Teleport has its own explicit word + orb + world-screen checks. Do
+        # not hold it behind the longer navigation/menu debounce.
+        teleport_ready=obs.world and obs.teleport and now-self.last_navigation<60
+        cooldown=(.35 if teleport_ready and self.last_kind in ('follow','return')
+                  else (.75 if self.last_kind in ('quest','accept','confirm') else 1.5))
         if now-self.last_input<cooldown:return None
         candidates=obs.labels or []
         if self.target is None:
-            if not obs.world or len(candidates)!=1:
-                self.status='Show one blue (Repeat) quest in the world tracker to begin.'
+            npc_link=(not obs.world and len(candidates)==1 and candidates[0].link
+                      and not obs.complete and not obs.accept and not obs.reward)
+            if len(candidates)!=1 or not (obs.world or npc_link):
+                self.status='Show one blue (Repeat) quest in the tracker or NPC list to begin.'
                 return None
             self.target=candidates[0].mask.copy();self.last_progress=now
         matches_=[q for q in candidates if same_title(self.target,q.mask)]
         if obs.world:
-            if obs.teleport and now-self.last_navigation<60:
+            if teleport_ready:
                 self.status='Using the quest Teleport prompt.'
                 return Action('teleport',obs.teleport)
             if len(matches_)!=1:
@@ -239,7 +260,8 @@ class QuestPolicy:
             self.status='Working on the quest; waiting for its objective to turn green.'
             return None
         if len(matches_)!=1:
-            self.status='Waiting for the matching repeatable quest menu.'
+            self.status=('A repeat quest is visible, but its name does not match the selected quest; rechecking.'
+                         if candidates else 'Waiting for the matching repeatable quest menu.')
             return None
         if obs.complete:
             self.status='Completing the repeatable quest.'
@@ -282,10 +304,13 @@ class QuestRunner:
             was_paused=self.control.paused.is_set();self.control.check()
             if was_paused:pending=None
             captured=time.monotonic()
-            try:native=self.adb.screenshot()
+            try:
+                try:native=self.adb.screenshot_raw() if hasattr(self.adb,'screenshot_raw') else self.adb.screenshot()
+                except DeviceError:native=self.adb.screenshot()
             except DeviceError as exc:
                 pending=None;self.emit('log',f'Quest capture unavailable; retrying: {exc}')
                 self.control.wait(2);continue
+            capture_ms=round((time.monotonic()-captured)*1000)
             image=normalized(native);self.last_image=image
             obs=observe(image);now=self.control.active_time()
             action=self.policy.next(obs,now)
@@ -294,16 +319,20 @@ class QuestRunner:
                 reported=self.policy.completed;self.emit('log',f'Completed repeatable quests: {reported}. Reward screen verified.')
             if self.policy.status!=last_status or now-last_log>=20:
                 self.emit('log',self.policy.status);last_status=self.policy.status;last_log=now
-            # Require two fresh agreeing screens. A pause, changed target, stale
-            # frame or Stop invalidates the pending click, including Teleport.
-            if action and pending and action.kind==pending.kind and np.linalg.norm(np.subtract(action.point,pending.point))<22 and time.monotonic()-captured<1.5:
+            # Menus/quest rows need two agreeing screens. Teleport can act on
+            # its first fresh frame: its animated word AND orb were recognized,
+            # on the world screen, after this runner selected the quest route.
+            confirmed=action and (action.kind=='teleport' or
+                (pending and action.kind==pending.kind and np.linalg.norm(np.subtract(action.point,pending.point))<22))
+            if confirmed and time.monotonic()-captured<1.5:
                 if self.control.paused.is_set():pending=None;continue
                 self.control.check()
                 x,y=action.point
+                input_started=time.monotonic()
                 self.adb.tap(round(x*native.width/image.width),round(y*native.height/image.height))
                 self.policy.sent(action,self.control.active_time())
-                self.emit('log',f'Quest action: {action.kind}.')
+                self.emit('log',f'Quest action: {action.kind} (capture {capture_ms} ms, input {round((time.monotonic()-input_started)*1000)} ms).')
                 pending=None
             else:pending=action
-            self.control.wait(.35)
+            self.control.wait(.10 if now-self.policy.last_navigation<15 else .25)
         self.emit('log',f'Quest run finished: {self.policy.completed} confirmed repeats.')
