@@ -38,7 +38,7 @@ def text_shape(mask,height=20):
 @lru_cache(maxsize=1)
 def suffixes():
     targets=[]
-    for name in ('repeat','repeat-video'):
+    for name in ('repeat','repeat-video','repeat-details'):
         shape=text_shape(blue(template(name)))
         for scale in (.85,1,1.15,1.25):
             target=cv2.resize(shape,(round(shape.shape[1]*scale),20),interpolation=cv2.INTER_AREA)
@@ -106,6 +106,40 @@ def same_title(a,b):
     return score>=.85
 
 
+def wrapped_title(mask,stats,index):
+    """Unwrap adjacent tracker lines, but require the literal Repeat suffix."""
+    x,y,w,h,_=map(int,stats[index]);part=trimmed(mask[y:y+h,x:x+w])
+    if part is None:return None
+    if repeat_suffix(part):return part,(x,y,w,h),set()
+    variants=[part];used=set();last_y=y;last_h=h
+    right=x+w;bottom=y+h
+    for _ in range(2):
+        following=[(i,row) for i,row in enumerate(stats) if i!=index and i not in used
+                   and 0<=int(row[1])-(last_y+last_h)<=max(10,round(h*.6))
+                   and abs(int(row[0])-x)<=12 and 7<=row[3]<=h*1.55]
+        if len(following)!=1:break
+        i,row=following[0];nx,ny,nw,nh,_=map(int,row)
+        tail=trimmed(mask[ny:ny+nh,nx:nx+nw])
+        if tail is None:break
+        used.add(i);last_y=ny;last_h=nh;right=max(right,nx+nw);bottom=ny+nh
+        joined=[]
+        for head in variants:
+            height=max(head.shape[0],tail.shape[0])
+            for gap in (max(3,round(height*.28)),1):
+                # A line may wrap between words or inside '(Repeat)'.
+                for align in (0,(height-tail.shape[0])//2):
+                    a=np.pad(head,((0,height-head.shape[0]),(0,0)))
+                    b=np.pad(tail,((align,height-tail.shape[0]-align),(0,0)))
+                    joined.append(np.concatenate((a,np.zeros((height,gap),np.uint8),b),axis=1))
+        candidates=[(repeat_suffix(value),value) for value in joined]
+        candidates=[(suffix,value) for suffix,value in candidates if suffix and suffix[1]>20]
+        if candidates:
+            _,value=max(candidates,key=lambda item:item[0][0])
+            return value,(x,y,right-x,bottom-y),used
+        variants=joined[:8]
+    return None
+
+
 def labels(image,world=False):
     w,h=image.size
     box=(26,round(h*.64),255,round(h*.78)) if world else (110,round(h*.15),650,round(h*.72))
@@ -114,9 +148,24 @@ def labels(image,world=False):
     mask=blue(rgb[y0:y1,x0:x1])
     closed=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,25),np.uint8))
     stats=cv2.connectedComponentsWithStats(closed)[2]
-    result=[]
-    for x,y,bw,bh,area in stats[1:]:
+    result=[];consumed=set();rows=stats[1:]
+    for index,(x,y,bw,bh,area) in enumerate(rows):
+        if index in consumed:continue
         if not (65<=bw<=500 and 7<=bh<=42 and bw/bh>3.5):continue
+        if world:
+            folded=wrapped_title(mask,rows,index)
+            if folded is None:continue
+            part,(x,y,bw,bh),used=folded
+            suffix=repeat_suffix(part)
+            if not suffix or suffix[1]<20:continue
+            consumed.update(used)
+            objective=rgb[y0+y+bh+2:min(y0+y+bh+64,h),6:235].astype(np.int16)
+            r,g,b=objective.transpose(2,0,1)
+            green=(g>130)&(g-r>45)&(g-b>40)
+            bright=(objective.min(axis=2)>190)&(objective.max(axis=2)-objective.min(axis=2)<55)
+            progress=cv2.resize((bright|green).astype(np.uint8),(115,30),interpolation=cv2.INTER_NEAREST)
+            result.append(Label((x0+x,y0+y,bw,bh),part,bool(green.sum()>55),progress,False))
+            continue
         part=mask[y:y+bh,x:x+bw]
         part=part.copy()
         # NPC quest links have a blue underline, separate from their glyphs.
@@ -134,15 +183,7 @@ def labels(image,world=False):
         part=trimmed(part)
         suffix=repeat_suffix(part) if part is not None else None
         if suffix is None or suffix[1]<20:continue
-        ready=False;progress=None
-        if world:
-            objective=rgb[y0+y+bh+2:min(y0+y+bh+64,h),6:235].astype(np.int16)
-            r,g,b=objective.transpose(2,0,1)
-            green=(g>130)&(g-r>45)&(g-b>40)
-            ready=bool(green.sum()>55)
-            bright=(objective.min(axis=2)>190)&(objective.max(axis=2)-objective.min(axis=2)<55)
-            progress=cv2.resize((bright|green).astype(np.uint8),(115,30),interpolation=cv2.INTER_NEAREST)
-        result.append(Label((x0+x,y0+y,bw,bh),part,ready,progress,link))
+        result.append(Label((x0+x,y0+y,bw,bh),part,False,None,link))
     return sorted(result,key=lambda q:q.box[1])
 
 

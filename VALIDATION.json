@@ -2687,5 +2687,44 @@
       "legion/__init__.py": "7ce580706633f1df166dad70064e1e9a5191b28f29566e6e068f012ea69bb9b5"
     },
     "deployment": "Versioned installation and desktop shortcut updated. Existing active rc8 quest run preserved; new option takes effect after reopening rc9."
+  },
+  "wrapped_quests_0.3.0rc10": {
+    "automated_tests": 255,
+    "test_seconds": 104.449,
+    "fixed": [
+      "Wrapped tracker titles, including the closing parenthesis or entire Repeat marker on a following line",
+      "Objective readiness sampled below the full wrapped title",
+      "Larger Repeat text on the Complete/details screen"
+    ],
+    "regressions": [
+      "Live Lift the Curse tracker crop and Complete title/button",
+      "Synthetic two-line and three-line reflow",
+      "NPC-font identity match and different-name rejection",
+      "Missing closing parenthesis and distant blue text rejection",
+      "Ready objective below the last line"
+    ],
+    "live_verification": {
+      "quest": "Lift the Curse",
+      "follow_and_teleport": "Verified",
+      "objective_20_of_20": "Observed",
+      "return_and_npc_selection": "Verified",
+      "complete": "Blocked by large suffix font during initial test; fixed and verified against saved actual Complete-screen crop afterward",
+      "confirmed_turn_ins": 0,
+      "test_limit_seconds": 240
+    },
+    "limit": "A full turn-in after the second recognition fix was not live-verified; no unverified reward was added.",
+    "packaging": {
+      "source_self_test": "PASS",
+      "packaged_asset_check": "PASS",
+      "installed_asset_and_ui_checks": "PASS",
+      "files_hash_verified": 1185,
+      "archive_sha256": "cdbb4a18d3f2711b3e62ec3872606caf548e545c1b2867098ae628ef62c904d7",
+      "executable_sha256": "057a7e98b0a71c837ca006f0a54cb8494c26db69f9839d31e93f1e9dfa477375"
+    },
+    "source_sha256": {
+      "app.py": "9b10366848ed1c660c91dfb1ee4fa6a9bbf12fe5b7f63ebe71dc5bbd78c4b92a",
+      "legion/quests.py": "87a97452fb9cbcf21806ff30485f69bfebcfde271a724153488087114b731744",
+      "legion/__init__.py": "bc694578b8572aff7ca54909a8fed05f0f8eb59da4c813e94d41fd133ddfbb68"
+    }
   }
 }

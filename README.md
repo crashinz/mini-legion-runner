@@ -101,3 +101,5 @@ Average cycle, repeats/hour and rep/hour use intervals between consecutive verif
 Version 0.3.0rc8 reads quest rewards automatically, including different quantities on later quests. The last successfully read amounts are saved per quest; historical totals remain unchanged. Recognition was checked against the supplied Bug Clean reward recording and synthetic quantity/layout variations. Unfamiliar icons or unsupported quantity formats (such as abbreviated numbers) remain unknown, while quest repetition continues.
 
 For repeatable quests, **Use Teleport** is checked by default beside Completed repeats. Uncheck it before starting to walk to the objective and back to the NPC, ignoring Teleport prompts even when visible. The choice is saved across restarts.
+
+Version 0.3.0rc10 recognizes repeatable quest titles that wrap across tracker lines, including a closing parenthesis or the complete (Repeat) marker on the next line. Objective readiness is checked below the full title, and the reconstructed name is matched to the NPC quest list.
