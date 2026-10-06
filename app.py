@@ -130,8 +130,11 @@ class App(tk.Tk):
         ttk.Label(line,text='Completed repeats').pack(side='left')
         self.quest_runs_var=tk.IntVar(value=self.cfg.get('quest_runs',1))
         ttk.Spinbox(line,textvariable=self.quest_runs_var,from_=0,to=9999,width=6).pack(side='left',padx=8)
+        self.quest_teleport_var=tk.BooleanVar(value=self.cfg.get('quest_teleport',True))
+        self.quest_teleport_check=ttk.Checkbutton(line,text='Use Teleport',variable=self.quest_teleport_var,command=self.toggle_quest_teleport)
+        self.quest_teleport_check.pack(side='left',padx=(8,0))
         ttk.Label(self.quest_options,text='0 repeats = continue until you stop',foreground='#9eafc6').pack(anchor='w',pady=(3,8))
-        ttk.Label(self.quest_options,text='Show one blue (Repeat) quest in the tracker or NPC list.\nThe runner follows that quest, uses Teleport, completes it, confirms rewards, and accepts it again.',wraplength=430).pack(anchor='w',pady=6)
+        ttk.Label(self.quest_options,text='Show one blue (Repeat) quest in the tracker or NPC list.\nUncheck Use Teleport to walk and ignore Teleport prompts.\nThe runner completes the quest, confirms rewards, and accepts it again.',wraplength=430).pack(anchor='w',pady=6)
         line=ttk.Frame(self.quest_options);line.pack(fill='x',pady=5)
         ttk.Label(line,text='Retry if progress stalls (seconds)').pack(side='left')
         self.quest_retry_var=tk.IntVar(value=self.cfg.get('quest_retry',90))
@@ -445,6 +448,11 @@ class App(tk.Tk):
         self.cfg['activity']=self.activity_var.get()
         save(self.cfg)
 
+    def toggle_quest_teleport(self):
+        if self.running:return
+        self.cfg['quest_teleport']=self.quest_teleport_var.get()
+        save(self.cfg)
+
     def collect(self):
         activity=self.activity_var.get()
         timer_seconds(self.cfg)
@@ -453,7 +461,7 @@ class App(tk.Tk):
             count,retry=self.quest_runs_var.get(),self.quest_retry_var.get()
             if not 0<=count<=9999 or not 30<=retry<=7200:
                 raise ValueError('Choose 0–9999 quest repeats and a retry interval of 30–7200 seconds.')
-            self.cfg.update(quest_runs=count,quest_retry=retry)
+            self.cfg.update(quest_runs=count,quest_retry=retry,quest_teleport=self.quest_teleport_var.get())
             save(self.cfg)
             return
         n, runs = self.boss_var.get(), self.runs_var.get()
@@ -753,6 +761,7 @@ class App(tk.Tk):
         self.start_button.configure(state='disabled'); self.status.set('Running. F8 pauses; F9 stops.')
         self.avoid_check.configure(state='disabled')
         self.activity_box.configure(state='disabled')
+        self.quest_teleport_check.configure(state='disabled')
         cfg=copy.deepcopy(self.cfg)
         def emit(kind,value):
             run_session.handle(kind,value)
@@ -809,6 +818,7 @@ class App(tk.Tk):
                     self.running=False; self.start_button.configure(state='normal'); self.pause_button.configure(text='Pause · F8')
                     self.avoid_check.configure(state='normal')
                     self.activity_box.configure(state='readonly')
+                    self.quest_teleport_check.configure(state='normal')
                     self.status.set(value); self.log(value)
         except queue.Empty: pass
         except Exception as exc: self.error(str(exc))

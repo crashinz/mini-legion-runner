@@ -195,8 +195,9 @@ class Action:
 
 class QuestPolicy:
     """Count completed turn-ins, keep identity through dialogs, retry same route."""
-    def __init__(self,limit=1,retry_after=90):
+    def __init__(self,limit=1,retry_after=90,use_teleport=True):
         self.limit=limit;self.retry_after=retry_after
+        self.use_teleport=use_teleport
         self.target=None;self.phase='start';self.completed=0
         self.last_kind=None
         self.last_input=-float('inf');self.last_navigation=-float('inf')
@@ -231,7 +232,7 @@ class QuestPolicy:
                 return Action('complete',obs.complete) if len(same)==1 and obs.complete else None
         # Teleport has its own explicit word + orb + world-screen checks. Do
         # not hold it behind the longer navigation/menu debounce.
-        teleport_ready=obs.world and obs.teleport and now-self.last_navigation<60
+        teleport_ready=self.use_teleport and obs.world and obs.teleport and now-self.last_navigation<60
         cooldown=(.35 if teleport_ready and self.last_kind in ('follow','return')
                   else (.75 if self.last_kind in ('quest','accept','confirm') else 1.5))
         if now-self.last_input<cooldown:return None
@@ -298,10 +299,11 @@ class QuestRunner:
         cv2.setNumThreads(2)
         self.adb=adb;self.cfg=cfg;self.control=control;self.emit=emit
         self.last_image=None
-        self.policy=QuestPolicy(cfg.get('quest_runs',1),cfg.get('quest_retry',90))
+        self.policy=QuestPolicy(cfg.get('quest_runs',1),cfg.get('quest_retry',90),cfg.get('quest_teleport',True))
 
     def run(self):
-        self.emit('log','Repeatable quests: follow the blue (Repeat) quest, use Teleport, and verify each reward. F8 pauses; F9 stops.')
+        travel='use Teleport when offered' if self.policy.use_teleport else 'walk and ignore Teleport prompts'
+        self.emit('log',f'Repeatable quests: follow the blue (Repeat) quest, {travel}, and verify each reward. F8 pauses; F9 stops.')
         pending=None;last_status=None;last_log=0;reported=0;identified=False
         rewards=RewardReadings()
         while not self.policy.done:

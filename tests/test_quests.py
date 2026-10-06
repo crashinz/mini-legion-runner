@@ -22,6 +22,49 @@ class Clock(Control):
 
 
 class QuestsTests(unittest.TestCase):
+    def test_teleport_setting_defaults_on_and_persists_off(self):
+        import tempfile
+        from legion.config import defaults,load,save
+        self.assertTrue(defaults()['quest_teleport'])
+        self.assertTrue(QuestRunner(None,{},Clock()).policy.use_teleport)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch('legion.config.data_dir',return_value=Path(directory)):
+                cfg=load();cfg['quest_teleport']=False;save(cfg)
+                self.assertIs(load()['quest_teleport'],False)
+
+    def test_walking_mode_ignores_outbound_and_return_teleport_prompts(self):
+        runner=QuestRunner(None,{'quest_teleport':False},Clock());p=runner.policy
+        p.sent(p.next(observe(fixture('working')),0),0)
+        for t in (2,15,45):self.assertIsNone(p.next(observe(fixture('teleport')),t))
+        ready=observe(fixture('ready'));ready.teleport=(455,770)
+        action=p.next(ready,50);self.assertEqual(action.kind,'return');p.sent(action,50)
+        self.assertIsNone(p.next(ready,52))
+        self.assertEqual(p.next(observe(fixture('npc')),55).kind,'quest')
+
+    def test_runner_walks_full_turn_in_despite_visible_teleport_prompts(self):
+        class Device:
+            def __init__(self):self.stage='working';self.frames=0;self.taps=[]
+            def screenshot(self):
+                if self.stage in ('outbound','inbound'):
+                    self.frames+=1
+                    if self.frames<=4:return fixture('teleport' if self.stage=='outbound' else 'return-teleport')
+                    self.stage='ready' if self.stage=='outbound' else 'npc'
+                return fixture('reward-items' if self.stage=='reward' else self.stage)
+            def tap(self,*args):
+                if self.stage in ('outbound','inbound'):raise AssertionError('Tapped a Teleport prompt with walking selected')
+                self.taps.append(self.stage);self.frames=0
+                self.stage={'working':'outbound','ready':'inbound','npc':'complete','complete':'reward','reward':'npc'}[self.stage]
+        device=Device();clock=Clock();events=[]
+        original_wait=clock.wait
+        def bounded_wait(seconds):
+            if clock.now>30:raise AssertionError('Walking test stalled')
+            original_wait(seconds)
+        clock.wait=bounded_wait
+        QuestRunner(device,{'quest_runs':1,'quest_teleport':False},clock,lambda *e:events.append(e)).run()
+        self.assertEqual(device.taps,['working','ready','npc','complete','reward'])
+        self.assertIn(('quest_count',1),events)
+        self.assertIn(('quest_rewards',dict(rep=50,bound_gold=10,blue_crystals=8)),events)
+
     def test_unlisted_quest_names_use_same_repeat_suffix_and_menu_flow(self):
         # Synthetic different names prove no Bug Clean name/catalog is needed;
         # these are not recordings or claims of live quest coverage.

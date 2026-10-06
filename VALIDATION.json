@@ -2646,5 +2646,46 @@
       "legion/dashboard.py": "28330f5b5f6f1404591f5f794b08ea178c6583f015a5e290016d391f75e14c51",
       "legion/__init__.py": "428caccbfb769ddb58ea554e7faa9d2e522a56d7a53aa867e42050b746057b3e"
     }
+  },
+  "optional_quest_teleport_0.3.0rc9": {
+    "quest_tests": 24,
+    "test_seconds": 37.828,
+    "default": true,
+    "persistence": "Checkbox saves immediately; false survives settings reload. Disabled while a run is active.",
+    "walking_test": "Production QuestRunner completed one simulated quest with outbound and return Teleport prompts visible, without clicking either; reward values and completion emitted.",
+    "source_ui_check": {
+      "Dungeons": {
+        "height": 820,
+        "start_bottom": 667,
+        "stats_bottom": 731
+      },
+      "Repeatable quests": {
+        "height": 820,
+        "start_bottom": 693,
+        "stats_bottom": 757
+      },
+      "dashboard": {
+        "width": 780,
+        "height": 700
+      }
+    },
+    "source_ui_setting_toggle": "Checked default; checkbox toggled off/on and saved values reloaded correctly.",
+    "live_game_inputs_sent": 0,
+    "limit": "A live walking-only game route was not tested.",
+    "packaging": {
+      "archive_sha256": "a596bef6cab033f7503f1bcb785b2ae78ec7d9d88a338aca001d34feb87f4268",
+      "packaged_asset_check": "PASS",
+      "files_hash_verified": 1184,
+      "executable_sha256": "a16fd30476ea310423b98aa0b94db692147828d85c85c86489a1ce2363274864",
+      "source_self_test": "PASS",
+      "installed_asset_and_ui_checks": "PASS"
+    },
+    "source_sha256": {
+      "app.py": "78fa2ce37355eec63a89b3c930ddac1bf9bf5ae6ec9b8e3bad269c0b1fee99ee",
+      "legion/config.py": "ae06f564c5b72a2043a0b4609f2f52adc5ccea4a82f5691b309c044177e4cc09",
+      "legion/quests.py": "9c12e7d2c560e9f00a941b26b261279d681766cc43eb63312add153273aefc98",
+      "legion/__init__.py": "7ce580706633f1df166dad70064e1e9a5191b28f29566e6e068f012ea69bb9b5"
+    },
+    "deployment": "Versioned installation and desktop shortcut updated. Existing active rc8 quest run preserved; new option takes effect after reopening rc9."
   }
 }
