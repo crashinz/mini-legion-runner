@@ -2,8 +2,9 @@ import unittest
 from unittest.mock import Mock,patch
 import time
 import numpy as np
-from PIL import ImageDraw
-from legion.combat_panel import PanelPolicy, enemy_bars, boss_bar, control, dungeon_visible, template
+from PIL import Image, ImageDraw
+from pathlib import Path
+from legion.combat_panel import PanelPolicy, boss_bar, control, dungeon_visible, template
 from legion.avoidance import world_mask
 from legion.navigation import registration_mask
 from legion.engine import Runner,Stopped,RunError
@@ -20,7 +21,12 @@ class CombatPanelTests(unittest.TestCase):
         for t in (11,11.7,12.4):self.assertIsNone(policy.update(4,t,boss=False))
         self.assertEqual(policy.update(4,12.5,boss=False),'expand')
         policy.changed(False,12.5)
+        self.assertTrue(policy.boss_seen)
+        for t in (12.6,13,15,30):self.assertIsNone(policy.update(4,t,boss=False))
+        policy.begin_encounter()
         self.assertFalse(policy.boss_seen)
+        self.assertIsNone(policy.update(4,31,boss=False))
+        self.assertEqual(policy.update(4,31.1,boss=False),'collapse')
 
     def test_boss_bar_return_resets_absence_and_blocks_panel_reopening(self):
         policy=PanelPolicy();policy.update(1,10,boss=True);policy.changed(True,10)
@@ -30,12 +36,29 @@ class CombatPanelTests(unittest.TestCase):
         self.assertIsNone(policy.update(4,14.4,boss=False))
         self.assertEqual(policy.update(4,14.5,boss=False),'expand')
 
-    def test_unseen_boss_still_uses_approach_enemy_bars(self):
+    def test_unseen_boss_allows_bounded_inspection_despite_false_enemy_bars(self):
         policy=PanelPolicy();policy.changed(True,10)
         self.assertIsNone(policy.update(1,11,boss=False))
-        self.assertIsNone(policy.update(1,30,boss=False))
-        self.assertIsNone(policy.update(0,31,boss=False))
-        self.assertEqual(policy.update(0,32.5,boss=False),'expand')
+        self.assertIsNone(policy.update(1,16.9,boss=False))
+        self.assertEqual(policy.update(1,17,boss=False),'expand')
+        self.assertIsNone(policy.update(1,17.1,boss=True))
+
+    def test_boss_memory_survives_temporary_inspection_and_rehide(self):
+        policy=PanelPolicy();policy.update(1,10,boss=True);policy.changed(True,10)
+        policy.update(4,11,boss=False)
+        self.assertEqual(policy.update(4,12.5,boss=False),'expand')
+        policy.changed(False,12.5)
+        self.assertIsNone(policy.update(4,15,boss=False))
+        policy.changed(True,16)  # The game or user collapses it again.
+        self.assertEqual(policy.update(4,16.1,boss=False),'expand')
+
+    def test_real_boss_return_allows_rehide_without_erasing_encounter_memory(self):
+        policy=PanelPolicy();policy.update(1,10,boss=True);policy.changed(True,10)
+        policy.update(1,11,boss=False);policy.changed(False,13)
+        self.assertIsNone(policy.update(1,15,boss=True))
+        self.assertEqual(policy.update(1,15.1,boss=True),'collapse')
+        policy.changed(True,15.1)
+        for t in (20,40,80):self.assertIsNone(policy.update(1,t,boss=True))
 
     def test_combat_guard_checks_expected_control_and_rechecks_changed_state(self):
         runner=Runner(Device([scene()]),config(),FastControl())
@@ -70,13 +93,53 @@ class CombatPanelTests(unittest.TestCase):
         self.assertIsNone(p.update(0,121))
         self.assertIsNone(p.update(1,122))
 
-    def test_top_boss_bar_keeps_combat_visible_when_world_bars_are_covered(self):
+    def test_boss_hud_requires_frame_percentage_and_bar_outline(self):
         image=scene();draw=ImageDraw.Draw(image)
-        self.assertFalse(boss_bar(image))
         draw.rectangle((110,171,360,187),fill=(205,30,40))
+        self.assertFalse(boss_bar(image))  # Red rectangle alone is not health.
+        image.paste(template('boss-frame'),(50,112))
+        self.assertFalse(boss_bar(image))
+        image.paste(template('boss-percent'),(293,162))
+        self.assertFalse(boss_bar(image))
+        draw.rectangle((110,158,520,160),fill=(0,0,0))
+        draw.rectangle((110,183,520,186),fill=(0,0,0))
         self.assertTrue(boss_bar(image))
-        self.assertEqual(enemy_bars(image),0)
-        self.assertFalse(boss_bar(scene('circle')))
+        # Almost-empty / zero red fill still counts as a visible health HUD.
+        draw.rectangle((110,162,260,182),fill=(45,45,45))
+        draw.rectangle((330,162,520,182),fill=(45,45,45))
+        self.assertTrue(boss_bar(image))
+        draw.rectangle((50,112,110,137),fill=(45,45,45))
+        self.assertFalse(boss_bar(image))
+
+    def test_recorded_hud_for_each_snakebog_boss_and_low_health(self):
+        cases=Image.open(Path(__file__).parent/'fixtures'/'boss-hud-cases.png')
+        self.assertEqual(cases.height,8*90)
+        for i in range(8):
+            image=Image.new('RGB',(780,1377),(100,100,100))
+            image.paste(cases.crop((0,i*90,780,(i+1)*90)),(0,104))
+            with self.subTest(boss=i+1):
+                self.assertTrue(boss_bar(image))
+                self.assertTrue(boss_bar(image.convert('RGBA')))
+                self.assertTrue(boss_bar(image.resize((1560,2754))))
+
+    def test_dodge_grace_renews_after_every_sent_input(self):
+        policy=PanelPolicy();policy.update(True,0,boss=True);policy.changed(True,0)
+        policy.dodge_input(1)
+        self.assertIsNone(policy.update(False,1.1,boss=False))
+        self.assertIsNone(policy.update(False,3.9,boss=False))
+        policy.dodge_input(3.9)
+        self.assertIsNone(policy.update(False,6.8,boss=False))
+        self.assertEqual(policy.update(False,6.91,boss=False),'expand')
+        self.assertEqual(policy.diagnostic(6.91)['dodge_grace_seconds'],0)
+
+    def test_boss_return_during_dodge_grace_prevents_reopen(self):
+        policy=PanelPolicy();policy.update(True,0,boss=True);policy.changed(True,0)
+        policy.dodge_input(1)
+        policy.update(False,2,boss=False)
+        policy.update(True,3.9,boss=True)
+        self.assertIsNone(policy.update(True,4.1,boss=True))
+        self.assertIsNone(policy.update(False,4.2,boss=False))
+        self.assertEqual(policy.update(False,5.71,boss=False),'expand')
 
     def test_hidden_panel_exposes_floor_but_keeps_auto_and_minimap_excluded(self):
         for mask in (world_mask,registration_mask):
@@ -84,13 +147,12 @@ class CombatPanelTests(unittest.TestCase):
             self.assertFalse(before[900,250]);self.assertTrue(after[900,250])
             self.assertFalse(after[900,680]);self.assertFalse(after[400,690])
 
-    def test_enemy_bars_ignore_target_rings_ally_bars_and_warning_fill(self):
+    def test_battlefield_bars_and_warning_fill_are_not_boss_hud(self):
         image=scene('small-ring');draw=ImageDraw.Draw(image)
         draw.rectangle((400,510,480,516),fill=(30,230,35))
-        self.assertEqual(enemy_bars(image),0)
         draw.rectangle((400,600,470,605),fill=(230,25,25))
-        self.assertEqual(enemy_bars(image),1)
-        self.assertEqual(enemy_bars(scene('circle')),0)
+        self.assertFalse(boss_bar(image))
+        self.assertFalse(boss_bar(scene('circle')))
 
     def test_expand_control_requires_distinct_icon_in_expected_area(self):
         image=scene();self.assertIsNone(control(image,PANEL,'expand'))
@@ -110,7 +172,7 @@ class CombatPanelTests(unittest.TestCase):
         runner.visible=Mock(return_value={7:object()})
         runner.row_status=Mock(return_value=('skull',None))
         runner.seek=Mock();runner.observe_warning=Mock()
-        with patch('legion.engine.enemy_bars',return_value=0):runner.wait_with_avoidance(7)
+        with patch('legion.engine.boss_bar',return_value=False):runner.wait_with_avoidance(7)
         self.assertEqual(runner.visible.call_count,2)
         runner.toggle_boss_panel.assert_called_once()
         runner.seek.assert_not_called();runner.observe_warning.assert_not_called()

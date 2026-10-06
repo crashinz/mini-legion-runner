@@ -208,6 +208,7 @@ class InputTests(unittest.TestCase):
         runner.avoidance.update=lambda *args:plan
         runner.observe_warning(image)
         self.assertEqual(device.taps,[])
+        self.assertEqual(runner.panel_policy.reopen_after,-float('inf'))
 
     def test_stop_between_ground_taps_prevents_second_tap(self):
         image,plan=self.plan();cfg=config();cfg['avoidance_mode']='Dodge'
@@ -219,6 +220,7 @@ class InputTests(unittest.TestCase):
         device.tap=tap
         with self.assertRaises(Stopped):runner.observe_warning(image)
         self.assertEqual(len(device.taps),1)
+        self.assertGreater(runner.panel_policy.reopen_after,time.monotonic()+2.5)
 
     def test_menu_blocks_avoidance_taps(self):
         cfg=config();cfg['avoidance_mode']='Dodge';device=Device([scene()])

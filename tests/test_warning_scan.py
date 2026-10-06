@@ -139,7 +139,7 @@ class FastScanTests(unittest.TestCase):
         self.assertEqual(len(scanner.timing_events),1)
         scanner.timing(True,True,45.1)
         self.assertIn('35.10s after Go',scanner.timing_events[-1])
-        self.assertIn('25.00s after first enemy bars',scanner.timing_events[-1])
+        self.assertIn('25.00s after first boss health display',scanner.timing_events[-1])
         scanner.timing(True,True,45.2)
         self.assertEqual(len(scanner.timing_events),2)
 

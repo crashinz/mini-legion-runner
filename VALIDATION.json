@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc2",
+  "current_test_candidate": "0.3.0rc3",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -2083,5 +2083,55 @@
       "legion\\engine.py": "4be2ca5d95b20bd31a1f82b7d9aa7947705e9a207735cd722844da2d81264d34",
       "legion\\__init__.py": "26a54c028532b17816f523a6d3e432688d7d80eefec19c7a2612cf1c3db84b5f"
     }
+  },
+  "panel_reopen_0.3.0rc3": {
+    "status": "INSTALLED_FOR_SUPERVISED_TEST",
+    "regression_tests": 202,
+    "regression_result": "PASS",
+    "changes": [
+      "Recognize the fixed boss HUD using dragon-crest shape, percentage glyph and enclosing bar outlines; remove in-world red-strip combat heuristic.",
+      "Retain boss encounter history across panel toggles; reset only on a verified next encounter.",
+      "Block reopening DG Goal for three seconds after every successfully sent dodge input.",
+      "Log boss-presence history, absence duration and remaining dodge grace."
+    ],
+    "recording_check": {
+      "frames_sampled": 360,
+      "boss_hud_frames": 170,
+      "boss_examples": {
+        "35": "Sareal",
+        "75": "Liora",
+        "105": "Thalion",
+        "147": "Eldrin",
+        "194": "Vorgath",
+        "225": "Vexis",
+        "280": "Korsen",
+        "340": "Algar"
+      },
+      "postfight_frames": 120,
+      "postfight_false_positives": 0,
+      "unreadable_copied_frame_count": 1,
+      "original_native_screenshot_detected": true,
+      "mean_detector_ms": 6.222,
+      "maximum_detector_ms": 18.378
+    },
+    "recording_method": "Sampled full Snakebog recording once per second; manually reviewed comparisons with prior red-strip detector, including low health, scenery and non-boss target headers. Eight isolated boss HUD examples are regression fixtures without player names. Postfight negatives are preserved Sareal and Vexis live frames. One truncated copied PNG was excluded.",
+    "movement_validation": "Grace was verified after dispatched input, including stop between taps; preview sends no input and does not start grace. Warning detection and route planning are unchanged; this check does not establish successful live full-party avoidance.",
+    "live_dungeon_started": false,
+    "source_sha256": {
+      "legion\\combat_panel.py": "b3520ae8b56a3c14e32f23a139d30cfa20cc1f60af836ab0dd4b5dcaa6d21dd6",
+      "legion\\engine.py": "48592c2580e0bf4bffd215d00c4fe3e5c99588b632e50c2c4f84a746ff6c4835",
+      "legion\\warning_scan.py": "b1d07843a9b544a9ce6e49deba8fee4c443f8a9229f6b39219b59bd50e4edf79",
+      "legion\\__init__.py": "ee173e3b883742bd9aad53803185df5fd50e73ec3e5b35365412c84b87e5851a"
+    },
+    "packaging": {
+      "archive_sha256": "4f657241cc6d2baaa7877386fd6f18544e6c0bd6e02de91ad67f304976993f5c",
+      "executable_sha256": "688c8b2205b500d7b9776f9702ebae8997339c963054a4a800c08bc981d39eba",
+      "files_hash_verified": 1170,
+      "build": "PASS",
+      "source_self_test_and_ui": "PASS",
+      "packaged_self_test_and_ui": "PASS",
+      "installed_self_test_and_ui": "PASS"
+    },
+    "reopened_title": "Mini Legion Runner 0.3.0rc3"
   }
 }

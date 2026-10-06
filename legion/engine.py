@@ -12,7 +12,7 @@ from .navigation import navigator_for_config
 from .movement import MovementVerifier
 from .positions import PositionController, boss_positions
 from .warning_scan import FastWarningScanner, ScanFrame, MapTracker
-from .combat_panel import PanelPolicy, control as panel_control, dungeon_visible, enemy_bars, boss_bar
+from .combat_panel import PanelPolicy, control as panel_control, dungeon_visible, boss_bar
 from .health import read_health
 
 
@@ -610,6 +610,7 @@ class Runner:
             self.last_avoidance_log=now
         if now-self.last_diagnostic_log>=10 or (plan.state=='checking' and self.warning_counts[plan.state]==1):
             if self.warning_scanner:self.log(f'Fast warning scan: {self.warning_scanner.stats()}')
+            self.log(f'DG Goal state: {self.panel_policy.diagnostic(now)}')
             self.log(f'Avoidance check: {plan.state}; {self.avoidance.diagnostic}; processing={processing:.2f}s; frame age={time.monotonic()-self.capture_started:.2f}s.')
             self.last_diagnostic_log=now
         if self.avoidance_mode!='Dodge':
@@ -640,6 +641,7 @@ class Runner:
             if time.monotonic()-self.capture_started>1.3: break
             if not sent:self.first_warning_input_at=time.monotonic()
             self.tap(x,y)
+            self.panel_policy.dodge_input(time.monotonic())
             sent+=1
             self.warning_taps+=1
         if sent:
@@ -653,6 +655,7 @@ class Runner:
             self.diagnostics.offer(image,dict(state=plan.state,reason=plan.reason,
                 destination=plan.destination,party=plan.party,anchor=plan.anchor,
                 movement_purpose=plan.purpose,
+                boss_panel=self.panel_policy.diagnostic(time.monotonic()),
                 whole_party_clear=plan.whole_party_clear,taps_sent=sent,
                 movement_result=self.last_movement_result,
                 movement_pending=self.movement.pending is not None,
@@ -692,7 +695,7 @@ class Runner:
                 self.log(f'Boss {index+1}: defeated (skull confirmed).')
                 return
             boss_visible=boss_bar(image)
-            action=self.panel_policy.update(boss_visible or enemy_bars(image),time.monotonic(),boss=boss_visible)
+            action=self.panel_policy.update(boss_visible,time.monotonic(),boss=boss_visible)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
             if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and self.fast_warning_mask is None:
                 if self.toggle_boss_panel(image,action):
@@ -808,6 +811,7 @@ class Runner:
             try:
                 if not self.tap(hit.x,hit.y,validate): return None
                 self.go_at=time.monotonic()
+                self.panel_policy.begin_encounter()
                 self.positioning=None
                 self.go_capture=(self.last_image,self.capture_started) if self.last_image is not None else None
                 self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")

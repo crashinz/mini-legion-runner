@@ -7,7 +7,7 @@ from .config import assets
 from .vision import TemplateLocator
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=5)
 def template(name):
     return Image.open(assets()/'combat'/f'{name}.png').convert('RGB')
 
@@ -30,26 +30,36 @@ def dungeon_visible(image):
     return control_locator((),'leave').locate(image) is not None
 
 
-def enemy_bars(image):
-    w,h=image.size
-    rgb=np.asarray(image.crop((round(w*.16),round(h*.26),round(w*.77),round(h*.76))),dtype=np.int16)
-    r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
-    mask=((r>150)&(r-g>65)&(r-b>55)).astype(np.uint8)*255
-    # Only flat horizontal in-world bars; reject filled warning regions and text.
-    mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,np.ones((2,22),np.uint8))
-    _,_,stats,_=cv2.connectedComponentsWithStats(mask)
-    return sum(25<=bw<=140 and 2<=bh<=10 and area/(bw*bh)>.7 for x,y,bw,bh,area in stats[1:])
-
-
 def boss_bar(image):
-    """The large red target-health strip above the playfield, separate from names."""
+    """Recognize the boss HUD's frame, percentage glyph and health-bar borders.
+
+    Red fill is deliberately not evidence: pets have real red health bars too,
+    and an almost defeated boss may have fewer than 24 red pixels remaining.
+    Images from the capture path are normalized to 780 pixels wide.
+    """
+    image=image.convert('RGB')
+    if image.width!=780:
+        image=image.resize((780,round(image.height*780/image.width)))
     w,h=image.size
-    rgb=np.asarray(image.crop((round(w*.135),round(h*.116),round(w*.68),round(h*.142))),dtype=np.int16)
-    r,g,b=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
-    mask=((r>140)&(r-g>65)&(r-b>55)).astype(np.uint8)*255
-    mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,np.ones((4,24),np.uint8))
-    _,_,stats,_=cv2.connectedComponentsWithStats(mask)
-    return any(bw>=24 and bh>=4 and area/(bw*bh)>.7 for x,y,bw,bh,area in stats[1:])
+    top=round(h*.075)
+    rgb=np.asarray(image)
+    def crest_mask(pixels):
+        r,g,b=np.asarray(pixels,dtype=np.int16).transpose(2,0,1)
+        return ((r>110)&(g>80)&(r-g<100)&(g-b>45)).astype(np.uint8)*255
+    frame=crest_mask(template('boss-frame'))
+    scores=cv2.matchTemplate(crest_mask(rgb[top:round(h*.115),20:120]),frame,cv2.TM_CCOEFF_NORMED)
+    _,score,_,(_,y)=cv2.minMaxLoc(scores)
+    if score<.82:return False
+    # Align to the fixed dragon crest; names, portraits and HP digits vary.
+    crest_y=top+y
+    area=rgb[crest_y+45:crest_y+75,265:325]
+    white=(area.min(axis=2)>125).astype(np.uint8)*255
+    glyph=(np.asarray(template('boss-percent')).min(axis=2)>125).astype(np.uint8)*255
+    if cv2.minMaxLoc(cv2.matchTemplate(white,glyph,cv2.TM_CCOEFF_NORMED))[1]<.73:return False
+    dark=rgb[crest_y+43:crest_y+78,115:505].max(axis=2)<75
+    lines=dark.mean(axis=1)>.82
+    # Top and bottom outlines enclose the percentage, even at very low HP.
+    return bool(lines[:9].any() and lines[25:].any())
 
 
 class PanelPolicy:
@@ -59,16 +69,41 @@ class PanelPolicy:
         self.absent_since=None
         self.present_frames=0
         self.boss_seen=False
+        self.boss_absent_since=None
+        self.reopen_after=-float('inf')
+
+    def begin_encounter(self):
+        self.boss_seen=False
+        self.boss_absent_since=None
+        self.absent_since=None
+        self.present_frames=0
+        self.reopen_after=-float('inf')
+
+    def dodge_input(self,now):
+        """Each successfully sent movement input renews the three-second grace."""
+        self.reopen_after=max(self.reopen_after,now+3.)
 
     def update(self,enemies,now,boss=None):
         if boss is not None:
             self.boss_seen=self.boss_seen or bool(boss)
+            if boss:self.boss_absent_since=None
+            elif self.boss_absent_since is None:self.boss_absent_since=now
+            if self.hidden and now<self.reopen_after:
+                self.absent_since=None
+                self.present_frames=0
+                return None
             # Red resources, equipment and scenery can resemble small enemy
             # bars. Once the top boss bar was seen, its sustained disappearance
             # must allow a skull inspection even if those red objects remain.
             # Opening the list never establishes defeat; the runner still needs
             # two independent skull checks before advancing.
             if self.boss_seen:enemies=bool(boss)
+            # A missed/occluded top bar cannot trap a finished encounter behind
+            # the list forever. With no observed boss, allow a slower inspection
+            # despite ambiguous red objects; only skulls can advance the run.
+            if (self.hidden and not boss and self.boss_absent_since is not None and
+                    now-self.boss_absent_since >= (1.5 if self.boss_seen else 6.)):
+                return 'expand'
         if enemies:
             self.absent_since=None;self.present_frames+=1
         else:
@@ -84,4 +119,10 @@ class PanelPolicy:
     def changed(self,hidden,now):
         self.hidden=hidden;self.changed_at=now
         self.absent_since=None;self.present_frames=0
-        if not hidden:self.boss_seen=False
+        # Panel toggles are not encounter boundaries. Keep boss evidence until
+        # the next verified Go click, including a temporary mid-fight inspection.
+
+    def diagnostic(self,now):
+        return dict(hidden=self.hidden,boss_seen=self.boss_seen,
+                    dodge_grace_seconds=round(max(0,self.reopen_after-now),2),
+                    boss_absent_seconds=round(now-self.boss_absent_since,2) if self.boss_absent_since is not None else None)

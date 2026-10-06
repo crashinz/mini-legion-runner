@@ -12,7 +12,7 @@ from .avoidance import warning_regions, world_mask, colour_distance
 from .vision import normalized
 from .navigation import MapView, registration_mask, valid_transform
 from .health import CharacterHealth, read_health
-from .combat_panel import boss_bar, enemy_bars
+from .combat_panel import boss_bar
 
 
 class SceneryReference:
@@ -351,12 +351,12 @@ class FastWarningScanner:
         if self.combat_at is None and self.combat_frames>=2:
             self.combat_at=captured
             offset=f'{captured-self.go_at:.2f}s after Go' if self.go_at is not None else 'Go time unavailable'
-            self.timing_events.append(f'Combat timing: enemy health bars first confirmed ({offset}); this is an observed combat marker, not exact aggro time.')
+            self.timing_events.append(f'Combat timing: boss health display first confirmed ({offset}); this is an observed combat marker, not exact aggro time.')
         if warning:
             if self.last_warning_at is None or captured-self.last_warning_at>3.5:
                 offsets=[]
                 if self.go_at is not None:offsets.append(f'{captured-self.go_at:.2f}s after Go')
-                if self.combat_at is not None:offsets.append(f'{captured-self.combat_at:.2f}s after first enemy bars')
+                if self.combat_at is not None:offsets.append(f'{captured-self.combat_at:.2f}s after first boss health display')
                 self.timing_events.append('Warning timing: first confirmed flash '+(', '.join(offsets) or 'without a combat-start marker')+'. Use observed timings to test the 25-second first-cast hypothesis; no timer-triggered movement.')
             self.last_warning_at=captured
 
@@ -398,7 +398,7 @@ class FastWarningScanner:
                     with self.lock:detector,reference,memory=self.detector,self.reference,self.memory
                     mask = detector.observe(image, captured, reference)
                     health = read_health(image)
-                    enemies=boss_bar(image) or enemy_bars(image)
+                    enemies=boss_bar(image)
                     last = captured
                     with self.lock:
                         if detector is not self.detector:continue
