@@ -201,13 +201,15 @@ class QuestPolicy:
         self.last_input=-float('inf');self.last_navigation=-float('inf')
         self.last_progress=0.;self.progress=None
         self.reward_seen=False;self.reward_missing=0
+        self.cycle_active=True
         self.status='Waiting for one visible blue (Repeat) quest in the tracker.'
 
     @property
     def done(self):return bool(self.limit and self.completed>=self.limit)
 
-    def next(self,obs,now):
+    def next(self,obs,now,finish=False):
         if self.done:return None
+        if finish and not self.cycle_active:return None
         if self.phase in ('await_reward','reward_close'):
             if obs.reward:
                 self.reward_seen=True;self.reward_missing=0
@@ -216,9 +218,9 @@ class QuestPolicy:
             if self.reward_seen:
                 self.reward_missing+=1
                 if self.reward_missing<2:return None
-                self.completed+=1;self.phase='reaccept';self.reward_seen=False
+                self.completed+=1;self.phase='reaccept';self.reward_seen=False;self.cycle_active=False
                 self.status=f'Confirmed completed repeats: {self.completed}.'
-                if self.done:return None
+                if self.done or finish:return None
             elif now-self.last_input<8:
                 self.status='Waiting for the quest reward screen.'
                 return None
@@ -285,7 +287,7 @@ class QuestPolicy:
             self.last_navigation=now
             if action.kind!='teleport':self.phase='returning' if action.kind=='return' else 'working'
         elif action.kind=='quest':self.phase='details'
-        elif action.kind=='accept':self.phase='start';self.progress=None;self.last_progress=now
+        elif action.kind=='accept':self.phase='start';self.progress=None;self.last_progress=now;self.cycle_active=True
         elif action.kind=='complete':self.phase='await_reward';self.reward_seen=False;self.reward_missing=0
         elif action.kind=='confirm':self.phase='reward_close'
 
@@ -299,26 +301,33 @@ class QuestRunner:
 
     def run(self):
         self.emit('log','Repeatable quests: follow the blue (Repeat) quest, use Teleport, and verify each reward. F8 pauses; F9 stops.')
-        pending=None;last_status=None;last_log=0;reported=0
+        pending=None;last_status=None;last_log=0;reported=0;identified=False
         while not self.policy.done:
             was_paused=self.control.paused.is_set();self.control.check()
+            if self.policy.target is None or not self.policy.cycle_active:self.control.check_boundary()
             if was_paused:pending=None
             captured=time.monotonic()
             try:
                 try:native=self.adb.screenshot_raw() if hasattr(self.adb,'screenshot_raw') else self.adb.screenshot()
-                except DeviceError:native=self.adb.screenshot()
+                except DeviceError:
+                    captured=time.monotonic();native=self.adb.screenshot()
             except DeviceError as exc:
                 pending=None;self.emit('log',f'Quest capture unavailable; retrying: {exc}')
                 self.control.wait(2);continue
             capture_ms=round((time.monotonic()-captured)*1000)
             image=normalized(native);self.last_image=image
             obs=observe(image);now=self.control.active_time()
-            action=self.policy.next(obs,now)
+            action=self.policy.next(obs,now,finish=self.control.finish_requested)
+            if self.policy.target is not None and not identified:
+                self.emit('quest_identity',self.policy.target.copy());identified=True
             if self.control.preview.is_set():self.emit('image',image)
             if self.policy.completed!=reported:
                 reported=self.policy.completed;self.emit('log',f'Completed repeatable quests: {reported}. Reward screen verified.')
+                self.emit('quest_count',reported)
+            if not self.policy.cycle_active:self.control.check_boundary()
             if self.policy.status!=last_status or now-last_log>=20:
                 self.emit('log',self.policy.status);last_status=self.policy.status;last_log=now
+                self.emit('stage',self.policy.status)
             # Menus/quest rows need two agreeing screens. Teleport can act on
             # its first fresh frame: its animated word AND orb were recognized,
             # on the world screen, after this runner selected the quest route.
@@ -327,6 +336,7 @@ class QuestRunner:
             if confirmed and time.monotonic()-captured<1.5:
                 if self.control.paused.is_set():pending=None;continue
                 self.control.check()
+                if not self.policy.cycle_active:self.control.check_boundary()
                 x,y=action.point
                 input_started=time.monotonic()
                 self.adb.tap(round(x*native.width/image.width),round(y*native.height/image.height))

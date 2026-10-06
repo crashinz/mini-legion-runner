@@ -86,3 +86,14 @@ Run tests directly with `.\.venv\Scripts\python.exe -m unittest discover -s test
 The GUI can be checked with `--smoke-test`. Set `MINILEGION_DATA` to a temporary directory when testing alongside an existing installation so its settings and logs stay separate.
 
 Candidate 0.3.0rc5 fixes matching the same repeatable quest between the tracker and native NPC menu. A run can resume from a single visible blue Repeat link in the NPC list. Teleport uses faster raw screenshots and acts on the first fresh frame containing both its word and orb, after the runner has selected the quest route. Menu selections still require two agreeing screens; Pause, Stop, and frame-age checks remain active. Action logs include capture time.
+
+
+## Dashboard, timers and quest efficiency
+
+**Dashboard & timer** shows completed runs, elapsed/active time, current action, average full-cycle time, repeats per hour, and calculated quest reputation. The main window keeps a compact live summary. Recent runs and quest totals are stored locally in `run-history.json` beside the settings.
+
+Choose a duration or a 24-hour local clock time, then **Save timer**. Settings apply to the next run. A clock time already passed means tomorrow, and timers include pauses. **Finish current** allows the current quest/dungeon to finish and claims rewards before stopping; it can extend past the deadline while progress is blocked. **Stop immediately** prevents further input once the limit is checked, including while paused; an Android command already in flight can finish. F9 always remains an immediate manual stop.
+
+Quest efficiency groups runs by the recognized blue Repeat title. Select a saved quest to view its captured title, give it a readable name, and set reputation per turn-in (blank means unknown). Reputation is calculated only from verified turn-ins and each quest's configured reward; it is not a reading of the character's faction balance and excludes combat reputation. Editing the reward changes future counts, without rewriting past totals. Unknown portions are marked explicitly.
+
+Average cycle, repeats/hour and rep/hour use intervals between consecutive verified turn-ins, excluding manual pauses. The first turn-in of each session contributes to completed/rep totals but not cycle timing, since the runner might start partway through a quest. Rates include travel, menus and recovery delays. Compare like-for-like conditions; these rates do not measure XP or predict another character's results. Quest totals persist across restarts, and the last 100 session summaries are retained. Abrupt termination may omit the final session summary, but each confirmed turn-in is saved immediately.

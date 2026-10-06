@@ -21,6 +21,7 @@ from legion.adb import Adb, find_adb
 from legion.config import load, save, data_dir, template_path, STEPS, resolve_template, assets, apply_catalog_roster, SNAKEBOG_IDS
 from legion.engine import Runner, Control, Stopped, RunError
 from legion.vision import normalized, matches, pixel_box
+from legion.session import History,Session,duration,timer_seconds
 
 
 class App(tk.Tk):
@@ -31,6 +32,8 @@ class App(tk.Tk):
         self.minsize(560, 800)
         self.configure(bg='#141b26')
         self.cfg = load()
+        self.history=History(data_dir()/'run-history.json')
+        self.session=None;self.dashboard_window=None;self.last_dashboard_update=0.
         self.cfg['mode'] = 'Visual skull detection'
         self.setup_window = None
         self.events = queue.Queue()
@@ -49,6 +52,7 @@ class App(tk.Tk):
         self._style()
         self._build()
         self.log(f'Mini Legion Runner {__version__} ready.')
+        if self.history.error:self.log(self.history.error)
         if '--smoke-test' not in sys.argv:
             self._hotkeys()
         self.after(100, self.poll)
@@ -69,6 +73,12 @@ class App(tk.Tk):
         s.configure('TCombobox', fieldbackground='#253247', foreground='white')
         s.map('TCombobox', fieldbackground=[('readonly', '#253247')], foreground=[('readonly', 'white')])
         s.configure('TSpinbox', fieldbackground='#253247', foreground='white')
+        s.configure('Treeview',background='#1c2634',fieldbackground='#1c2634',foreground='#edf3fb',rowheight=25)
+        s.configure('Treeview.Heading',background='#30445b',foreground='#edf3fb')
+        s.map('Treeview',background=[('selected','#41617e')],foreground=[('selected','white')])
+        s.configure('TNotebook',background='#141b26')
+        s.configure('TNotebook.Tab',background='#253247',foreground='#edf3fb',padding=(10,6))
+        s.map('TNotebook.Tab',background=[('selected','#41617e')])
 
     def _build(self):
         shell = ttk.Frame(self, padding=16)
@@ -104,6 +114,7 @@ class App(tk.Tk):
         line=ttk.Frame(left); line.pack(fill='x',pady=10)
         ttk.Button(line, text='Dungeon boss catalog', command=self.catalog).pack(side='left')
         ttk.Button(line, text='Setup', command=self.open_setup).pack(side='left',padx=6)
+        ttk.Button(line,text='Dashboard & timer',command=self.open_dashboard).pack(side='left')
         run = ttk.LabelFrame(left, text='2  Choose the run', padding=10)
         run.pack(fill='x')
         mode_line=ttk.Frame(run);mode_line.pack(fill='x',pady=(0,8))
@@ -158,6 +169,8 @@ class App(tk.Tk):
         ttk.Button(buttons, text='■ Stop · F9', command=self.stop).pack(side='left')
         self.status = tk.StringVar(value='Ready to connect. Nothing will run until you press Start.')
         ttk.Label(left, textvariable=self.status, foreground='#8cc7ff', wraplength=450).pack(anchor='w')
+        self.quick_stats=tk.StringVar(value='Dashboard: no run started yet')
+        ttk.Label(left,textvariable=self.quick_stats,foreground='#9eafc6',font=('Segoe UI',9),wraplength=500).pack(anchor='w',pady=(4,0))
         self.log_box = tk.Text(left, height=6, width=55, bg='#0d131d', fg='#becde0', font=('Consolas', 9), state='disabled', wrap='word')
         self.log_box.pack(fill='both', expand=True, pady=(8, 0))
         self.instruction = tk.StringVar(value='Screenshot preview for calibration and recognition checks.\nIt is not a second game window. Dragging selects a region.')
@@ -192,6 +205,12 @@ class App(tk.Tk):
             self.minsize(560,800)
             self.geometry(f'600x{height}')
         self.after_idle(self.render)
+
+    def open_dashboard(self):
+        if self.dashboard_window and self.dashboard_window.winfo_exists():
+            self.dashboard_window.lift();return
+        from legion.dashboard import Dashboard
+        self.dashboard_window=Dashboard(self)
 
     def show_preview(self):
         if not self.preview_visible.get():
@@ -428,6 +447,7 @@ class App(tk.Tk):
 
     def collect(self):
         activity=self.activity_var.get()
+        timer_seconds(self.cfg)
         self.cfg.update(activity=activity,adb=self.adb_var.get(),serial=self.device_var.get())
         if activity=='Repeatable quests':
             count,retry=self.quest_runs_var.get(),self.quest_retry_var.get()
@@ -725,28 +745,35 @@ class App(tk.Tk):
                 raise ValueError(f'{self.cfg.get("profile","This dungeon")}: {len(self.cfg["roster"])} of {self.cfg["bosses"]} portraits saved. Teach the missing boss portraits before starting.')
             if self.cfg['activity']=='Dungeons' and self.cfg['runs'] != 1 and len(self.cfg['restart']) != len(STEPS): raise ValueError('Teach all restart steps before repeating dungeons.')
             adb = self.get_adb()
+            run_session=Session(self.cfg,self.history)
         except Exception as exc: return self.error(str(exc))
         self.cancel(); self.control=Control(); self.running=True
+        self.session=run_session;self.control.session=run_session
         if self.preview_visible.get():self.control.preview.set()
         self.start_button.configure(state='disabled'); self.status.set('Running. F8 pauses; F9 stops.')
         self.avoid_check.configure(state='disabled')
         self.activity_box.configure(state='disabled')
         cfg=copy.deepcopy(self.cfg)
+        def emit(kind,value):
+            run_session.handle(kind,value)
+            if kind not in ('stage','quest_identity','quest_count'):self.events.put((kind,value))
         def work():
-            runner=None
+            runner=None;result='Requested run finished.'
             try:
                 if cfg['activity']=='Repeatable quests':
                     from legion.quests import QuestRunner
                     runner_type=QuestRunner
                 else:runner_type=Runner
-                runner=runner_type(adb,cfg,self.control,lambda kind,value:self.events.put((kind,value)))
+                runner=runner_type(adb,cfg,self.control,emit)
                 self.control.wait(3)
                 runner.run()
-                self.events.put(('finished','Requested run finished.'))
-            except Stopped: self.events.put(('finished','Stopped. No further taps will be sent.'))
+            except Stopped as exc:result=str(exc) or 'Stopped. No further taps will be sent.'
             except Exception as exc:
                 if runner and runner.last_image: runner.last_image.save(data_dir()/'last-issue.png')
-                self.events.put(('finished',str(exc)))
+                result=str(exc)
+            finally:
+                run_session.finish(result)
+                self.events.put(('finished',result))
         threading.Thread(target=work,daemon=True).start()
 
     def pause(self):
@@ -755,6 +782,7 @@ class App(tk.Tk):
             self.control.paused.clear(); self.pause_button.configure(text='Pause · F8'); self.status.set('Running.')
         else:
             self.control.paused.set(); self.pause_button.configure(text='Resume · F8'); self.status.set('Paused. A tap already sent may finish. F8 resumes.')
+        if self.session:self.session.pause(self.control.paused.is_set())
 
     def stop(self):
         self.control.stop.set(); self.control.paused.clear()
@@ -784,6 +812,14 @@ class App(tk.Tk):
                     self.status.set(value); self.log(value)
         except queue.Empty: pass
         except Exception as exc: self.error(str(exc))
+        if time.monotonic()-self.last_dashboard_update>=1:
+            self.last_dashboard_update=time.monotonic()
+            if self.session:
+                s=self.session.snapshot()
+                from legion.dashboard import rep_text
+                rep=f' · Rep: {rep_text(s["rep"],s["rep_known"],s["completed"])}' if s['activity']=='Repeatable quests' else ''
+                self.quick_stats.set(f'{s["completed"]} completed · {duration(s["elapsed"])} elapsed{rep} · Timer: {s["timer"]}')
+            else:self.quick_stats.set(f'No run started · Timer: {self.cfg.get("stop_mode","Off")} · Dashboard for details')
         if self.hotkeys:
             msg=wintypes.MSG()
             while ctypes.windll.user32.PeekMessageW(ctypes.byref(msg),None,0x312,0x312,1):
@@ -834,6 +870,11 @@ if __name__=='__main__':
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.health import glyphs
         glyphs()
+        from legion.session import Session,History
+        from legion.dashboard import Dashboard
+        with tempfile.TemporaryDirectory() as directory:
+            session=Session({'activity':'Repeatable quests'},History(Path(directory)/'history.json'))
+            session.finish('Self-test')
         print('Mini Legion Runner assets and imports OK')
     else:
         try:

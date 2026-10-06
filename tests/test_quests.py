@@ -209,7 +209,16 @@ class QuestsTests(unittest.TestCase):
                 self.stage=transitions[self.stage]
                 if self.stage=='working':self.combat_frames=0
         device=Device();clock=Clock();events=[]
-        runner=QuestRunner(device,{'quest_runs':2},clock,lambda *event:events.append(event))
+        import tempfile
+        from legion.session import History,Session
+        directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
+        history=History(Path(directory.name)/'runs.json')
+        key=history.identify(observe(fixture('working')).labels[0].mask)
+        history.edit(key,'Bug Clean',50)
+        session=Session({'activity':'Repeatable quests'},history,clock=lambda:clock.now)
+        clock.session=session
+        def emit(kind,value):session.handle(kind,value);events.append((kind,value))
+        runner=QuestRunner(device,{'quest_runs':2},clock,emit)
         # Bound this fake-world test so a state-machine regression cannot hang.
         original_wait=clock.wait
         def bounded_wait(seconds):
@@ -222,6 +231,11 @@ class QuestsTests(unittest.TestCase):
         self.assertEqual(kinds.count('reward'),2)
         self.assertEqual(kinds.count('accept'),1)
         self.assertEqual(kinds.count('teleport'),2)
+        self.assertEqual(session.snapshot()['rep'],100)
+        self.assertEqual(session.snapshot()['cycles'],1)
+        self.assertGreater(session.snapshot()['per_hour'],0)
+        saved=History(history.path).rows()[0]
+        self.assertEqual((saved['completed'],saved['rep'],saved['cycles']),(2,100,1))
 
     def test_stop_prevents_any_quest_input(self):
         class Device:

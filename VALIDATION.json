@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc5",
+  "current_test_candidate": "0.3.0rc6",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -2451,5 +2451,75 @@
       "legion/__init__.py": "69f1bb43904e5f21b09e1be66811324aa7fe162789811297afb37874682ace53"
     },
     "preserved_quest_runs": 0
+  },
+  "dashboard_timer_efficiency_0.3.0rc6": {
+    "features": [
+      "Live run dashboard with counts, elapsed/active time, current action, full-cycle average, repeats per hour and turn-in reputation.",
+      "Wall-clock duration and local-clock stopping, with immediate or finish-current behavior.",
+      "Persistent per-quest history, captured title identity, editable names/reward amounts, per-hour comparisons and last 100 session summaries."
+    ],
+    "timer_semantics": "Timers include pauses. Graceful stop claims current rewards and prevents another acceptance/restart; it may exceed the deadline while waiting for progress. An Android command already sent can finish.",
+    "rep_semantics": "Calculated from verified reward completions and each quest saved rep per turn-in. Bug Clean configured locally at 50 per user instruction. Other quests default unknown. No combat reputation or character faction balance is inferred. Prior totals are not backfilled when a reward amount changes.",
+    "efficiency_semantics": "Intervals between consecutive confirmed completions, excluding manual pauses; first completion of every session excluded from timing but included in totals.",
+    "automated_tests": 237,
+    "focused_session_tests": 14,
+    "quest_integration": "Production QuestRunner with a reactive fake device completed two cycles, recorded 100 rep, and saved one full-cycle timing sample.",
+    "boundary_checks": [
+      "Immediate deadline while paused",
+      "Finish current claims dungeon reward steps 0-2 without Again",
+      "Deadline arriving during restart button verification prevents input",
+      "Verified quest reward boundary prevents accepting next quest",
+      "Deadline during candidate quest acceptance recognition prevents input"
+    ],
+    "source_ui_check": {
+      "Dungeons": {
+        "height": 820,
+        "start_bottom": 667,
+        "stats_bottom": 731
+      },
+      "Repeatable quests": {
+        "height": 820,
+        "start_bottom": 692,
+        "stats_bottom": 756
+      },
+      "dashboard": {
+        "width": 780,
+        "height": 700
+      }
+    },
+    "ui_images_reviewed": [
+      "Current run and timer",
+      "Quest efficiency and captured title"
+    ],
+    "live_game_inputs_sent": 0,
+    "limits": [
+      "No live dungeon or quest was started for this update; playback and simulated input checks do not establish new live timing behavior.",
+      "Rep totals use configured rewards and do not verify changes to the account faction balance.",
+      "Unreadable or unusually similar quest names may require checking the saved title before comparing statistics.",
+      "A force-close can omit the last session summary; confirmed turn-ins are saved immediately."
+    ],
+    "automated_test_seconds": 61.949,
+    "packaging": {
+      "files_hash_verified": 1180,
+      "executable_sha256": "f57da2afc357b2d4d3471f31307b85fc8bc39fdecd1d1b23f67dcddfca5fa236",
+      "archive_sha256": "240b28e3c46f4457c21f66d7520e1f2e17d5618739d1c69cb797345f3e396e3a",
+      "source_self_test": "PASS",
+      "packaged_asset_and_ui_checks": "PASS",
+      "installed_asset_and_ui_checks": "PASS"
+    },
+    "source_sha256": {
+      "app.py": "347eb9340abe74ea6940011a4408f910de6311f25b0a9f1e061f2882cf45671b",
+      "legion/session.py": "714955848cc8689bbd04bb883c384ccc7116288006f95fad7a32ba94ab93cb4c",
+      "legion/dashboard.py": "792beb258d6aa5da822ae92bb2dc6354af4b8f6670a67de8a715073c175615cf",
+      "legion/engine.py": "97b53ccf005d56469ef8ffd80e74b5261c21c1e3192f60ed53c87a7736d69982",
+      "legion/quests.py": "63f9a208eaefd1be8898648f53487f44ef5c346fc3d6b01c2b199cbe32981b85"
+    },
+    "initial_timer": "Off",
+    "local_quest_reward_seed": {
+      "quest": "Bug Clean",
+      "rep_per_turn": 50,
+      "completed": 0,
+      "rep_earned": 0
+    }
   }
 }

@@ -1,0 +1,198 @@
+"""Local run metrics and wall-clock stop limits; no game input."""
+import base64
+import copy
+from datetime import datetime, timedelta
+import io
+import json
+import threading
+import time
+import uuid
+
+import numpy as np
+from PIL import Image
+
+
+def duration(seconds):
+    seconds=max(0,int(seconds))
+    return f'{seconds//3600:02}:{seconds//60%60:02}:{seconds%60:02}'
+
+
+def timer_seconds(config, now=None):
+    mode=config.get('stop_mode','Off')
+    if mode=='Off':return None
+    if mode=='After minutes':
+        minutes=float(config.get('stop_minutes',60))
+        if not np.isfinite(minutes) or not 1<=minutes<=10080:
+            raise ValueError('Choose a timer from 1 to 10,080 minutes.')
+        return minutes*60
+    if mode=='At clock time':
+        try:
+            hour,minute=map(int,config.get('stop_clock','23:00').split(':'))
+            if not (0<=hour<=23 and 0<=minute<=59):raise ValueError()
+        except (ValueError,AttributeError):raise ValueError('Enter a local clock time as HH:MM (24-hour).')
+        now=now or datetime.now()
+        target=now.replace(hour=hour,minute=minute,second=0,microsecond=0)
+        if target<=now:target+=timedelta(days=1)
+        return target.timestamp()-now.timestamp()
+    raise ValueError('Choose Off, After minutes, or At clock time.')
+
+
+def encode_title(mask):
+    output=io.BytesIO();Image.fromarray(mask.astype('uint8')).save(output,format='PNG')
+    return base64.b64encode(output.getvalue()).decode('ascii')
+
+
+def decode_title(text):
+    return np.asarray(Image.open(io.BytesIO(base64.b64decode(text))).convert('L'))
+
+
+class History:
+    def __init__(self,path):
+        self.path=path;self.lock=threading.RLock();self.error=None
+        self.data={'version':1,'quests':[],'sessions':[]}
+        try:
+            if path.exists():
+                loaded=json.loads(path.read_text(encoding='utf-8'))
+                if loaded.get('version')!=1 or not isinstance(loaded['quests'],list) or not isinstance(loaded['sessions'],list):
+                    raise ValueError('Unrecognized history format')
+                for q in loaded['quests']:
+                    if not isinstance(q['id'],str) or not isinstance(q['label'],str):raise ValueError('Invalid quest identity')
+                    mask=decode_title(q['title'])
+                    if mask.ndim!=2 or not 1<=mask.shape[0]<=100 or not 1<=mask.shape[1]<=1000:raise ValueError('Invalid captured quest title')
+                    for key in ('completed','rep','rep_known','cycles','cycle_seconds','cycle_rep','cycle_rep_known'):
+                        if not isinstance(q[key],(int,float)) or not np.isfinite(q[key]) or q[key]<0:raise ValueError('Invalid quest totals')
+                    if q['rep_per_turn'] is not None and (not isinstance(q['rep_per_turn'],int) or not 0<=q['rep_per_turn']<=1000000):raise ValueError('Invalid quest reward')
+                for s in loaded['sessions']:
+                    for key in ('started','label','completed','elapsed','rep','rep_known','activity','reason'):s[key]
+                self.data=loaded
+        except Exception as exc:
+            self.error=f'History could not be loaded; original file preserved: {exc}'
+
+    def save(self):
+        with self.lock:
+            if self.error:return
+            try:
+                self.path.parent.mkdir(parents=True,exist_ok=True)
+                temp=self.path.with_suffix('.tmp')
+                temp.write_text(json.dumps(self.data,indent=2),encoding='utf-8');temp.replace(self.path)
+            except OSError as exc:self.error=f'History could not be saved: {exc}'
+
+    def identify(self,mask):
+        from .quests import same_title
+        with self.lock:
+            matching=[q for q in self.data['quests'] if same_title(decode_title(q['title']),mask)]
+            if len(matching)==1:return matching[0]['id']
+            key=uuid.uuid4().hex
+            self.data['quests'].append(dict(id=key,label=f'Quest {len(self.data["quests"])+1}',
+                title=encode_title(mask),rep_per_turn=None,completed=0,rep=0,rep_known=0,
+                cycles=0,cycle_seconds=0.,cycle_rep=0,cycle_rep_known=0))
+            self.save();return key
+
+    def rows(self):
+        with self.lock:return copy.deepcopy(self.data['quests'])
+
+    def quest(self,key):
+        return next(q for q in self.data['quests'] if q['id']==key)
+
+    def edit(self,key,label,rep):
+        if not label.strip():raise ValueError('Enter a quest name.')
+        if rep is not None and (not isinstance(rep,int) or not 0<=rep<=1000000):
+            raise ValueError('Rep per turn-in must be a whole number from 0 to 1,000,000, or blank for unknown.')
+        with self.lock:
+            self.quest(key).update(label=label.strip()[:100],rep_per_turn=rep);self.save()
+
+    def record(self,key,cycle_seconds):
+        with self.lock:
+            q=self.quest(key);rep=q['rep_per_turn'];q['completed']+=1
+            if rep is not None:q['rep']+=rep;q['rep_known']+=1
+            if cycle_seconds is not None and cycle_seconds>0:
+                q['cycles']+=1;q['cycle_seconds']+=cycle_seconds
+                if rep is not None:q['cycle_rep']+=rep;q['cycle_rep_known']+=1
+            self.save();return rep
+
+
+class Session:
+    def __init__(self,config,history=None,clock=time.monotonic,wall=None):
+        self.lock=threading.RLock();self.clock=clock;self.history=history
+        self.started=clock();self.ended=None;self.wall=wall or datetime.now()
+        self.activity=config['activity'];self.label=config.get('profile','Dungeon') if self.activity=='Dungeons' else 'Waiting for quest'
+        self.stop_behavior=config.get('stop_behavior','Finish current')
+        if self.stop_behavior not in ('Finish current','Stop immediately'):raise ValueError('Invalid timed stop behavior.')
+        seconds=timer_seconds(config,self.wall)
+        self.deadline=None if seconds is None else self.started+seconds
+        self.stop_at=None if seconds is None else datetime.fromtimestamp(self.wall.timestamp()+seconds)
+        self.stage='Starting in 3 seconds';self.detail='';self.completed=0;self.quest_id=None
+        self.rep=0;self.rep_known=0;self.cycles=0;self.cycle_seconds=0.
+        self.cycle_rep=0;self.cycle_rep_known=0
+        self.last_complete=None;self.paused_at=None;self.paused_seconds=0.
+        self.timer_reached=False;self.reason=None
+
+    def expired(self):
+        with self.lock:
+            if self.deadline is not None and (self.ended if self.ended is not None else self.clock())>=self.deadline:
+                self.timer_reached=True
+            return self.timer_reached
+
+    @property
+    def finish_due(self):return self.expired() and self.stop_behavior=='Finish current'
+
+    @property
+    def immediate_due(self):return self.expired() and self.stop_behavior=='Stop immediately'
+
+    def pause(self,paused):
+        with self.lock:
+            now=self.clock()
+            if paused and self.paused_at is None:self.paused_at=now
+            if not paused and self.paused_at is not None:
+                self.paused_seconds+=now-self.paused_at;self.paused_at=None
+
+    def times(self):
+        now=self.ended if self.ended is not None else self.clock()
+        elapsed=max(0,now-self.started)
+        paused=self.paused_seconds+(max(0,now-self.paused_at) if self.paused_at is not None else 0)
+        return elapsed,max(0,elapsed-paused)
+
+    def handle(self,kind,value):
+        with self.lock:
+            if self.ended is not None:return
+            if kind=='stage':self.stage=value
+            elif kind=='log':self.detail=value
+            elif kind=='quest_identity' and self.quest_id is None and self.history:
+                self.quest_id=self.history.identify(value);self.label=self.history.quest(self.quest_id)['label']
+            elif kind in ('count','quest_count') and value>self.completed:
+                active=self.times()[1]
+                cycle=None if self.last_complete is None else max(0,active-self.last_complete)
+                self.last_complete=active;self.completed=value
+                if cycle is not None and cycle>0:self.cycles+=1;self.cycle_seconds+=cycle
+                if kind=='quest_count' and self.quest_id and self.history:
+                    rep=self.history.record(self.quest_id,cycle)
+                    if rep is not None:self.rep+=rep;self.rep_known+=1
+                    if rep is not None and cycle is not None and cycle>0:
+                        self.cycle_rep+=rep;self.cycle_rep_known+=1
+
+    def snapshot(self):
+        with self.lock:
+            elapsed,active=self.times();average=self.cycle_seconds/self.cycles if self.cycles else None
+            stage=self.stage
+            if self.paused_at is not None and self.ended is None:stage='Paused — '+stage
+            timer='Off'
+            if self.deadline is not None:
+                timer=('Timer reached — finishing current' if self.finish_due else 'Timer reached — stop now') if self.expired() else f'{duration(self.deadline-(self.ended if self.ended is not None else self.clock()))} remaining'
+                if self.ended is not None:timer='Limit reached' if self.expired() else 'Run ended before the limit'
+            return dict(activity=self.activity,label=self.label,stage=stage,detail=self.detail,
+                completed=self.completed,elapsed=elapsed,active=active,average=average,
+                per_hour=3600/average if average else None,cycles=self.cycles,rep=self.rep,
+                rep_hour=3600*self.cycle_rep/self.cycle_seconds if self.cycles and self.cycles==self.cycle_rep_known else None,
+                rep_known=self.rep_known,timer=timer,stop_at=self.stop_at,reason=self.reason)
+
+    def finish(self,reason):
+        with self.lock:
+            if self.ended is not None:return
+            self.expired();self.ended=self.clock();self.reason=reason;self.stage=reason
+            if self.history:
+                result=self.snapshot();result['stop_at']=self.stop_at.isoformat() if self.stop_at else None
+                result['started']=self.wall.isoformat();result['quest_id']=self.quest_id
+                with self.history.lock:
+                    self.history.data['sessions'].append(result)
+                    self.history.data['sessions']=self.history.data['sessions'][-100:]
+                    self.history.save()

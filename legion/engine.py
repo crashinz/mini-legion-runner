@@ -20,6 +20,10 @@ class Stopped(Exception):
     pass
 
 
+class TimedStop(Stopped):
+    pass
+
+
 class RunError(RuntimeError):
     pass
 
@@ -39,13 +43,32 @@ class Control:
         self.paused = threading.Event()
         self.preview = threading.Event()
         self.paused_seconds = 0.
+        self.session = None
+
+    @property
+    def finish_requested(self):
+        return bool(self.session and self.session.finish_due)
+
+    def check_boundary(self):
+        self.check()
+        if self.finish_requested:
+            raise TimedStop('Time limit reached. Current activity finished; no new repeat started.')
+
+    def check_deadline(self):
+        if self.session and self.session.immediate_due:
+            raise TimedStop('Time limit reached. Stopped; an Android command already sent may finish.')
 
     def check(self):
         start=time.monotonic()
         paused=self.paused.is_set()
-        while self.paused.is_set() and not self.stop.is_set():
-            self.stop.wait(.1)
-        if paused: self.paused_seconds += time.monotonic()-start
+        if self.session:self.session.pause(paused)
+        try:
+            self.check_deadline()
+            while self.paused.is_set() and not self.stop.is_set():
+                self.stop.wait(.1);self.check_deadline()
+        finally:
+            if paused:self.paused_seconds += time.monotonic()-start
+            if self.session and not self.paused.is_set():self.session.pause(False)
         if self.stop.is_set():
             raise Stopped()
 
@@ -256,6 +279,7 @@ class Runner:
                 self.control.check()
             except RunError as exc:
                 attempts += 1
+                self.emit('stage','Rechecking the game screen')
                 if self.last_image and (attempts == 1 or attempts % 10 == 0):
                     self.last_image.save(data_dir()/'last-issue.png')
                 delay = min(5., 1. + attempts*.5)
@@ -718,6 +742,8 @@ class Runner:
 
     def restart(self):
         for index, step in enumerate(self.cfg["restart"]):
+            if index>=3:self.control.check_boundary()
+            self.emit('stage',('Claiming rewards: ' if index<3 else 'Restarting: ')+step['name'])
             self.log(f"Restart: {step['name']}")
             self.recover(lambda: self.restart_step(index, step))
         self.control.wait(self.cfg["load_wait"])
@@ -761,6 +787,7 @@ class Runner:
     def restart_step(self, index, step):
         confirmed = None
         for _ in range(45):
+            if index>=3:self.control.check_boundary()
             image=self.screen()
             if step.get('auto_wait'):
                 next_screen=self.later_optional_screen(image,index)
@@ -777,6 +804,7 @@ class Runner:
                     fresh=self.screen()
                     current=self.step_hit(fresh,step)
                     if current:
+                        if index>=3:self.control.check_boundary()
                         self.tap(current.x+step['offset'][0],current.y+step['offset'][1])
                         self.control.wait(step['delay'])
                         return
@@ -825,20 +853,23 @@ class Runner:
     def run(self):
         completed = 0
         while self.cfg["runs"] == 0 or completed < self.cfg["runs"]:
+            self.control.check_boundary()
             self.log(f"Dungeon {completed+1}: finding the first unfinished boss.")
             if self.skull_order:
                 self.recover(self.begin_ordered_list)
             for index in range(self.cfg["bosses"]):
+                self.emit('stage',f'Finding boss {index+1}/{self.cfg["bosses"]}')
                 hit=self.recover(lambda:self.start_encounter(index))
                 if hit is None:
                     self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                     continue
                 self.control.wait(.1 if self.avoidance_mode!='Off' else 2)
+                self.emit('stage',f'Fighting boss {index+1}/{self.cfg["bosses"]}')
                 self.recover(lambda: self.wait_for_boss(index, hit))
             completed += 1
             self.emit("count", completed)
             # Loot is claimed on the final run, but never enter a surplus dungeon.
-            final = self.cfg["runs"] and completed >= self.cfg["runs"]
+            final = (self.cfg["runs"] and completed >= self.cfg["runs"]) or self.control.finish_requested
             if self.cfg["restart"]:
                 original = self.cfg["restart"]
                 if final:
@@ -850,5 +881,6 @@ class Runner:
             elif not final:
                 raise RunError("Teach the restart sequence before repeating dungeons.")
             if final:
+                self.control.check_boundary()
                 self.log("Finished the requested dungeon count." + ("" if self.cfg["restart"] else " Reward chest was left for you."))
                 return
