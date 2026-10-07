@@ -4266,5 +4266,156 @@
       "tests/test_new_maps.py": "4c5c3765aed9341e1d658f107a5dffb27cb5e1b4d19f4ab587019975dcd9b71d"
     },
     "live_status": "Installed and opened idle; desktop shortcut updated. User chose to finish rewards with five minutes left, so no live continuation or new dungeon was started. Clearance in the installed version remains unverified."
+  },
+  "ed_van_manual_recording_2026_10_07": {
+    "date": "2026-10-07",
+    "app_version": "0.3.0rc18",
+    "status": "Recording review only; no production code or installed app changes.",
+    "source": "Screen Recording 2026-10-07 003106.mp4",
+    "duration_seconds": 69.973313,
+    "source_size": [
+      824,
+      1392
+    ],
+    "source_fps": 30,
+    "crop": [
+      0,
+      0,
+      784,
+      1392
+    ],
+    "canonical_size": [
+      780,
+      1387
+    ],
+    "calibration": "Cropped recording resizes to 780x1385 with the generic helper. Explicit mapping to native normalized 780x1387 restores the fixed-layout health reader; exact replay timing varies with calibration and scheduling.",
+    "visual_observations": [
+      "First expanding warning visible approximately 20.7-22 seconds, heavily covered by actors and effects; manual joystick movement is visible around 21.3 seconds.",
+      "Second expanding warning visible approximately 46.6-47.7 seconds; filled red area is clear around 47.9-48.4 seconds; attack effect visible around 48.9 seconds.",
+      "The leader moves clear before the trailing party members. Holding the joystick continues separation while the boss remains behind."
+    ],
+    "generic_replay": {
+      "scanner": {
+        "frames": 990,
+        "confirmed_frames": 4,
+        "confirmation_sources": {
+          "ring": 4
+        },
+        "map_frames": 480,
+        "map_rejections": {
+          "no-reference": 2,
+          "scenery-track-lost": 484,
+          "expired-reference": 22,
+          "camera-fit-rejected": 2
+        },
+        "health_readable_frames": 0,
+        "checks_per_second": 14.3,
+        "error": null
+      },
+      "map_tracker": {
+        "attempts": 133,
+        "matches": 119,
+        "error": null
+      },
+      "simulated_input_seconds": [
+        47.562,
+        50.046,
+        52.14
+      ]
+    },
+    "canonical_replay": {
+      "scanner": {
+        "frames": 910,
+        "confirmed_frames": 3,
+        "confirmation_sources": {
+          "ring": 3
+        },
+        "map_frames": 350,
+        "map_rejections": {
+          "no-reference": 2,
+          "scenery-track-lost": 530,
+          "expired-reference": 28
+        },
+        "health_readable_frames": 910,
+        "checks_per_second": 13.2,
+        "error": null
+      },
+      "map_tracker": {
+        "attempts": 133,
+        "matches": 124,
+        "error": null
+      },
+      "simulated_input_seconds": [
+        50.172
+      ],
+      "windows": [
+        {
+          "seconds": [
+            20,
+            23
+          ],
+          "observed_checks": 42,
+          "mapped_checks": 2,
+          "confirmed_checks": []
+        },
+        {
+          "seconds": [
+            46,
+            49
+          ],
+          "observed_checks": 36,
+          "mapped_checks": 18,
+          "confirmed_checks": [
+            47.533,
+            47.6,
+            48.667
+          ]
+        }
+      ]
+    },
+    "diagnostic_absolute_mapping": {
+      "frames": 107,
+      "mapped": 68,
+      "first_warning": 47.3,
+      "warning_times": [
+        47.3,
+        47.5,
+        47.6,
+        47.7,
+        47.8,
+        47.9,
+        48.0,
+        48.1,
+        48.2,
+        48.3,
+        48.4
+      ],
+      "limits": "Offline map matching on each sampled frame, not a real-time performance claim. First warning remains missed."
+    },
+    "health": "Canonical replay read 100 percent before, during and after the detected later warning. Healing or missed samples may conceal damage; this is the manual run, not evidence that the runner avoided it. Other party members not verified.",
+    "conclusions": [
+      "Current Ed Van detection and continued steering remain unreliable.",
+      "The later warning can be recognized during expansion before full red, but this does not establish first-frame detection or successful avoidance.",
+      "First warning is missed even in the absolute-mapping diagnostic; map tracking alone is not the entire problem.",
+      "During the first warning window the real-time replay had a map on only 2 of 42 observed checks. During the later window it had a map on 18 of 36 checks."
+    ],
+    "next_work": [
+      "Use both warning windows and normal healing effects as regression cases for early warning recognition.",
+      "Improve continuity of verified scenery tracking during camera movement without treating stale coordinates as current.",
+      "Verify sustained follower retreat after early detection; do not infer success from one short movement command."
+    ],
+    "limits": [
+      "All commands were simulated offline; no ADB input or dungeon entry.",
+      "Recorded manual joystick displacement correctly prevents some simulated gestures; those refusals cannot establish equivalent failure with an untouched joystick.",
+      "Recorded camera movement cannot be attributed to simulated commands. Any Go-route inferred from manual movement is not a real observed Go approach.",
+      "Initial dungeon-name guard failures in the first approximately 2.5 seconds occur before the reviewed warning windows.",
+      "No new release or live avoidance success claimed."
+    ],
+    "source_sha256": {
+      "legion\\warning_scan.py": "75c2ca9a97b543dc723f8b9faf2cb55baf6ab6033826f7fdcb89b3ad147bd1b2",
+      "legion\\avoidance.py": "8d851f68fb83431f836fe18334da0e1e994d27e8f3971b3bd2d4cdf307ec283b",
+      "legion\\joystick.py": "ea9a2657dc9b1180f46b24417cdf6ae26601e0d6f4225d938e565fcd14f2a145",
+      "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
+    }
   }
 }
