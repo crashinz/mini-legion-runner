@@ -41,7 +41,7 @@ def joystick_center(image):
 
 
 def escape_gesture(image, plan):
-    """Translate a verified straight map route into at most 300 ms of steering."""
+    """Bound steering to the verified straight route; travel can hold longer."""
     if plan.state != 'candidate' or plan.destination is None or plan.mapped_ground is None:
         return None
     center = joystick_center(image)
@@ -82,4 +82,11 @@ def escape_gesture(image, plan):
     if not (.38*w <= end[0] <= .62*w and .63*h <= end[1] <= .76*h):
         return None
     duration = 250 if gathering else 300 if distance >= 100 else 150
+    if plan.purpose=='preclear':
+        if plan.screen_to_map is None:return None
+        # Longer travel holds reduce stop/start combat between gestures. Use
+        # the leader reader's conservative 480 world-pixels/s motion bound and
+        # leave a 45px margin before the waypoint, with a 650ms absolute cap.
+        scale=float(np.linalg.norm(plan.screen_to_map[:,0]))
+        duration=max(100,min(650,int(max(0,distance-45)*scale/480*1000)))
     return (*center, int(end[0]), int(end[1]), duration)

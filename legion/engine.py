@@ -933,8 +933,8 @@ class Runner:
         encounter clear, and never toggles either Auto button.
         """
         import numpy as np
-        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point
-        from .leader import LeaderPosition
+        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point,near_staging
+        from .leader import LeaderPosition,read_coordinates
         from .joystick import joystick_center
         from .positions import waypoint,grid_route,map_key
         from .avoidance import DodgePlan
@@ -949,12 +949,15 @@ class Runner:
             self.log(f'Boss {index+1}: mob clearing skipped; no verified map/encounter landmark is available.')
             return False
         state=MobClearance(point if point is not None else [0,0],max(6,min(25,self.cfg.get('clear_mobs_distance',12)))*60)
-        leader=LeaderPosition();started=self.control.active_time();last_notice=-float('inf')
+        # Travel gestures and map analysis can span more than half a second.
+        # Combat keeps its stricter default; staging still requires fresh map
+        # evidence, plausible speed and agreement before initial movement.
+        leader=LeaderPosition(max_gap=1.5);started=self.control.active_time();last_notice=-float('inf')
         last_status=-float('inf');last_reason=None;last_travel_log=-float('inf')
         self.emit('stage',f'Approaching mob-clearing stop for boss {index+1}')
         self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
-        planned=False
+        planned=False;go_started=False;go_travel=False;last_go_position=None
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
@@ -967,8 +970,31 @@ class Runner:
                     return False
                 if not self.panel_policy.hidden:
                     if self.toggle_boss_panel(image,'collapse'):
-                        leader=LeaderPosition();continue
+                        leader=LeaderPosition(max_gap=1.5);continue
                 panel=None if self.panel_policy.hidden else self.cfg['panel']
+                if go_travel:
+                    # Let the game's pathfinder handle long travel. The minimap
+                    # remains readable without matching moving scenery, and a
+                    # stationary joystick press can cancel Go without a route.
+                    cell=read_coordinates(image)
+                    close=cell is not None and near_staging(np.array(cell)*60+30,state.hold,point)
+                    if cell is not None:last_go_position=now
+                    lost=last_go_position is not None and now-last_go_position>1.2
+                    if not close and not lost:
+                        self.control.wait(.05);continue
+                    center=joystick_center(image)
+                    self.control.check()
+                    if center is not None and time.monotonic()-self.capture_started<=.9:
+                        factor=self.native_size[0]/780
+                        self.adb.swipe(*(float(v)*factor for v in (*center,*center)),625)
+                        self.control.check();go_travel=False
+                        leader=LeaderPosition(max_gap=1.5)
+                        self.log(f'Boss {index+1}: stopped Go near the mob stop; using joystick for the final approach.' if close else
+                                 f'Boss {index+1}: stopped Go because minimap coordinates became unreadable; reacquiring position before steering.')
+                    elif now-last_status>=5:
+                        self.log('Mob stop: waiting for a fresh visible joystick to interrupt Go; retrying automatically.')
+                        last_status=now
+                    self.control.wait(.05);continue
                 view=nav.locate(image,panel)
                 anchor=leader.locate(image,view,self.capture_started) if view is not None else None
                 world=view.screen_to_map@np.array([*anchor,1.]) if anchor is not None else None
@@ -993,6 +1019,15 @@ class Runner:
                             return False
                         target=candidates[-1]
                     state.travel_to(target);planned=True
+                if world is not None and planned and not go_started:
+                    go_started=True
+                    if not near_staging(world,state.hold,point):
+                        self.restore_boss_panel()
+                        if self.start_encounter(index) is None:return False
+                        go_travel=True;last_go_position=self.control.active_time()
+                        self.emit('stage',f'Following Go toward the mob stop for boss {index+1}')
+                        self.log(f'Boss {index+1}: Go handles the approach; joystick takes over near the mob stop.')
+                        continue
                 phase=state.update(world,now,enemy_bars(image,panel))
                 if phase=='too-close':
                     self.log(f'Boss {index+1}: already inside the approach margin; no safe earlier stopping point was observed. Mob clearance unverified.')
@@ -1003,21 +1038,21 @@ class Runner:
                 if phase in ('stop','return') and anchor is not None:
                     danger=np.zeros((image.height,image.width),np.uint8)
                     plan=DodgePlan('candidate',danger,anchor,mapped_ground=view.walkable,screen_to_map=view.screen_to_map,purpose='preclear')
-                    result=waypoint(image,plan,view,nav,state.hold,panel,danger)
+                    result=waypoint(image,plan,view,nav,state.hold,panel,danger,joystick=True)
                     gesture=None
                     if result:
                         plan.destination,plan.clickable_ground=result
                         gesture=escape_gesture(image,plan)
                     if phase=='stop' and gesture is None:
                         center=joystick_center(image)
-                        # A stationary hold crosses the client's 500ms joystick
-                        # activation threshold and cancels Go without a ground tap.
+                        # A stationary joystick hold cancels navigation without
+                        # selecting an actor or sending a ground tap.
                         if center is not None:gesture=(*center,*center,625)
                     if gesture is None:
                         reason=('waiting for a visible walkable waypoint toward the mob stop' if not result and phase!='stop' else
                                 'waiting for the visible joystick and a straight walkable route')
-                    if gesture and now-state.last_input>=.45:
-                        if self.control.paused.is_set():self.control.check();leader=LeaderPosition();continue
+                    if gesture and now-state.last_input>=.08:
+                        if self.control.paused.is_set():self.control.check();leader=LeaderPosition(max_gap=1.5);continue
                         self.control.check()
                         if time.monotonic()-self.capture_started<=.9:
                             x1,y1,x2,y2,ms=gesture;factor=self.native_size[0]/780
@@ -1032,7 +1067,7 @@ class Runner:
                                 self.emit('stage',f'Clearing trailing mobs before boss {index+1}')
                                 self.log(f'Boss {index+1}: reached the mob stop; waiting for trailing mobs. Auto controls unchanged.')
                         else:reason='waiting for a fresh movement frame after map analysis'
-                if reason and (reason!=last_reason or now-last_status>=5):
+                if reason and now-last_status>=5:
                     self.log(f'Mob stop: {reason}; retrying automatically.')
                     last_reason=reason;last_status=now
                 elif reason is None:last_reason=None

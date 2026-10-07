@@ -15,7 +15,7 @@ from legion.avoidance import warm_floor_warning,DodgePlan
 from legion.positions import PositionController,boss_positions,grid_route,waypoint
 from legion.joystick import escape_gesture
 from legion.warning_scan import SceneryReferences
-from legion.preclear import MobClearance,enemy_bars,encounter_point,staging_point,landmarks
+from legion.preclear import MobClearance,enemy_bars,encounter_point,staging_point,landmarks,near_staging
 from test_joystick import scene
 
 
@@ -79,7 +79,7 @@ class LeaderTests(unittest.TestCase):
         im=Image.new('RGB',(780,1387));im.paste(Image.open(Path(__file__).parent/f'fixtures/minimap-{label}.png'),(580,280));return im
 
     def test_read_held_out_recorded_labels_and_no_label(self):
-        for label,expected in [('201-34',(201,34)),('28-21',(28,21)),('156-28',(156,28)),('18-52',(18,52))]:
+        for label,expected in [('201-34',(201,34)),('28-21',(28,21)),('156-28',(156,28)),('18-52',(18,52)),('18-58',(18,58))]:
             self.assertEqual(read_coordinates(self.image(label)),expected)
         self.assertIsNone(read_coordinates(Image.new('RGB',(780,1387))))
 
@@ -98,6 +98,16 @@ class LeaderTests(unittest.TestCase):
         for i,(x,y,w,h,area) in enumerate(stats[1:],1):
             if w<=4 and h<=5:crop[labels==i]=0
         self.assertIsNone(read_coordinates(Image.fromarray(rgb)))
+
+    def test_travel_position_survives_bounded_drag_but_rejects_stale_or_implausible_jump(self):
+        image=Image.new('RGB',(780,1387));ground=np.full((1387,780),255,np.uint8)
+        view=MapView(np.float64([[1,0,9000],[0,1,980]]),ground,30,0)
+        for gap,cell,expected in [(.8,(157,28),True),(1.6,(157,28),False),(.8,(190,28),False)]:
+            leader=LeaderPosition(max_gap=1.5)
+            with patch('legion.leader.read_coordinates',return_value=(156,28)):
+                leader.locate(image,view,0);self.assertIsNotNone(leader.locate(image,view,.1))
+            with patch('legion.leader.read_coordinates',return_value=cell):
+                self.assertEqual(leader.locate(image,view,.1+gap) is not None,expected)
 
     def test_coordinate_agreement_motion_outlier_and_terrain_guards(self):
         image=Image.new('RGB',(780,1387));ground=np.full((1387,780),255,np.uint8)
@@ -162,6 +172,56 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_go_handles_far_travel_then_stationary_joystick_cancels_near_stop(self):
+        import time
+        from legion.engine import Runner,Stopped
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[30,12]}})
+        device=Device([scene()]);runner=Runner(device,cfg,FastControl());runner.panel_policy.hidden=True
+        runner.ensure_combat_screen=lambda im:None;runner.restore_boss_panel=Mock()
+        runner.start_encounter=Mock(return_value=object())
+        original=runner.screen;calls=[]
+        def screen():
+            calls.append(1)
+            if len(calls)>3:raise Stopped()
+            self.assertEqual(len(device.swipes),0)
+            return original()
+        runner.screen=screen
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        nav=Mock(grid=np.ones((70,80),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',return_value=(390,750)),\
+             patch('legion.leader.read_coordinates',side_effect=[(10,12),(29,12)]):
+            with self.assertRaises(Stopped):runner.clear_approach(0)
+        runner.start_encounter.assert_called_once_with(0)
+        self.assertEqual(len(device.swipes),1)
+        x1,y1,x2,y2,ms=device.swipes[0]
+        self.assertEqual((x1,y1),(x2,y2));self.assertEqual(ms,625)
+        self.assertEqual(nav.locate.call_count,1)  # Go needs no repeated map fit.
+
+    def test_go_takeover_near_stop_or_before_passing_it_toward_boss(self):
+        stop=np.array([3000,3000]);boss=np.array([3600,3000])
+        self.assertFalse(near_staging([1000,3000],stop,boss))
+        self.assertTrue(near_staging([2750,3000],stop,boss))
+        self.assertTrue(near_staging([3400,3400],stop,boss))
+
+    def test_joystick_route_can_pass_party_covered_ground_without_clicking_it(self):
+        im=Image.open(Path(__file__).parent/'fixtures/dim-mine-party-route.png')
+        nav=MapNavigator(assets()/'navigation/dim-mine.npz');view=nav.locate(im,None)
+        leader=LeaderPosition();leader.locate(im,view,0);anchor=leader.locate(im,view,.1)
+        self.assertIsNotNone(anchor)
+        danger=np.zeros((im.height,im.width),np.uint8)
+        plan=DodgePlan('candidate',danger,anchor,mapped_ground=view.walkable,screen_to_map=view.screen_to_map,purpose='preclear')
+        goal=staging_point(nav,[52,59])
+        self.assertIsNone(waypoint(im,plan,view,nav,goal,None,danger))
+        result=waypoint(im,plan,view,nav,goal,None,danger,joystick=True)
+        self.assertIsNotNone(result);plan.destination,plan.clickable_ground=result
+        gesture=escape_gesture(im,plan);self.assertIsNotNone(gesture)
+        self.assertLess(abs(gesture[0]-390),8)
+        # Mapped steering must still reject a wall across that same segment.
+        view.walkable[760:775,:]=0
+        self.assertIsNone(escape_gesture(im,plan))
+
     def test_recorded_dim_entry_can_plan_a_joystick_step_without_clipping_corner(self):
         im=Image.open(Path(__file__).parent/'fixtures/dim-mine-entry.png')
         self.assertEqual(read_coordinates(im),(18,52))

@@ -63,7 +63,7 @@ def grid_route(navigator,start,goal):
     return None
 
 
-def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
+def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None,joystick=False):
     origin=view.screen_to_map@np.array([*plan.anchor,1.])
     route=None
     if recorded:
@@ -84,7 +84,11 @@ def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
         dense.extend(np.linspace(a,b,max(2,math.ceil(math.dist(a,b)/18)+1))[:-1])
     projected=dense+projected[-1:]
     allowed=world_mask(image.size,panel)
-    clickable=visible_map_ground(image,view.background,allowed) if view.background is not None else np.zeros_like(allowed)
+    # Joystick travel touches only the joystick, so a character covering a
+    # mapped waypoint is not an input obstruction. Ground taps still require
+    # exposed matching scenery at the actual click location.
+    clickable=(cv2.bitwise_and(allowed,view.walkable) if joystick else
+               visible_map_ground(image,view.background,allowed) if view.background is not None else np.zeros_like(allowed))
     edge=cv2.distanceTransform((view.walkable>0).astype(np.uint8),cv2.DIST_L2,5)
     ax,ay=plan.anchor
     # Furthest directly reachable visible waypoint; bends are handled on later frames.

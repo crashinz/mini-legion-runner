@@ -38,6 +38,14 @@ def staging_point(navigator,cell):
     return (np.array([x,y])+.5)*navigator.cell_size
 
 
+def near_staging(point,stop,landmark=None):
+    """Take over near the stop, or before Go passes it on a different route."""
+    point,stop=np.asarray(point),np.asarray(stop)
+    if np.linalg.norm(point-stop)<=300:return True
+    return bool(landmark is not None and
+                np.linalg.norm(point-landmark)<=np.linalg.norm(stop-landmark)+180)
+
+
 def enemy_bars(image,panel):
     """Count framed red HP bars, never red warning areas or character bodies.
 

@@ -3801,8 +3801,8 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc15",
-  "latest_validation": "mob_stop_stall_fix_0.3.0rc15",
+  "latest_version": "0.3.0rc16",
+  "latest_validation": "go_first_mob_stops_0.3.0rc16",
   "ed_van_offline_partial_unreleased": {
     "date": "2026-10-06",
     "base_version": "0.3.0rc14",
@@ -3992,6 +3992,77 @@
       "legion/combat_panel.py": "09b693df947804e23cf8088876575110ea0d81f160af1561835806d674c88bad",
       "legion/__init__.py": "3c8acaaa9c47e5c629473b3d72e7456fc54eeaaa52c7120183dbfa1aae4c42f8",
       "GUIDE.html": "0e061dd141c596456dfaf74342099b8d83d93a221c517740ca9d7a823b92e9fa"
+    }
+  },
+  "go_first_mob_stops_0.3.0rc16": {
+    "date": "2026-10-06",
+    "version": "0.3.0rc16",
+    "regression_tests": 316,
+    "regression_result": "PASS",
+    "problem": "Mob-stop travel at (18,58) was blocked by a scaled parenthesis and party-covered route points. Travel also repeatedly lost coordinate continuity across input delays and used short drags separated by a long minimum gap.",
+    "changes": [
+      "Use the verified boss Go for long approach, cancel near the saved stop (or before passing it toward the encounter landmark), then steer locally. Resume the same boss Go after verified mob clearance.",
+      "During Go, minimap proximity checks do not require repeated scenery matching; unreadable coordinates for more than 1.2 seconds request a stationary joystick stop and position recovery.",
+      "Allow confidently distinguished boundary parentheses to vary under scaling while retaining digit thresholds.",
+      "Allow staging coordinate intervals up to 1.5 seconds with plausible-speed, terrain and fresh-frame checks; combat defaults stay at 0.5 seconds.",
+      "Joystick-only waypoints may be obscured by the party; ground taps still require visible scenery. Per-pixel walls remain checked.",
+      "Distance-bounded staging drags up to 650ms, shorter near waypoints, and 80ms post-command interval instead of 450ms. Combat dodge limits unchanged."
+    ],
+    "regression_cases": [
+      "Recorded live (18,58) coordinate read",
+      "Recorded party-covered route produces valid joystick gesture while ground tap route remains rejected",
+      "Wall across that route still rejects steering",
+      "Far Go travel sends no steering, then a stationary joystick press interrupts near stop",
+      "Go takeover before bypassing stop toward boss",
+      "Bounded longer travel gesture and unchanged combat gesture",
+      "Travel coordinate continuity, stale samples and implausible jump rejection"
+    ],
+    "source_checks": [
+      "self-test PASS",
+      "UI smoke PASS"
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc16",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc16",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1194,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc16",
+      "executable_sha256": "f8576f2212b5aaf2202c6819de8b6d8829c597d7277634cfd20fe6a1c71af0da",
+      "archive_sha256": "e3477f371c29e6e8d76570f9596bde0d2065e1f57e266e305eedcafd75c08c9f"
+    },
+    "archive_verified_files": 1194,
+    "live_status": "Installed and reopened idle. User was already fighting Elli Red; did not start the runner or issue game movement. No new dungeon entry used.",
+    "limits": [
+      "Go-first travel, stop handoff and mob clearance still need live validation.",
+      "Ed Van early warning avoidance remains unresolved."
+    ],
+    "source_sha256": {
+      "legion/leader.py": "02ee2403d697eda7ed7906ceb5a2cfff25543705f9b797bf9bf60d3f2796b838",
+      "legion/positions.py": "0b92d12f788b868ad7e5c3c16ae153f45f3605ff30b4ab3ecd77a1e1c5d45d95",
+      "legion/engine.py": "0ca5c263a1b5c7f56743fe21542e8ac25d5c979ef0c9ffdadaf584fb194f2cfb",
+      "legion/joystick.py": "ea9a2657dc9b1180f46b24417cdf6ae26601e0d6f4225d938e565fcd14f2a145",
+      "legion/preclear.py": "160ec521ce01253b872928c880e9748041561dd87e601ccd49e3fce552b45a3d",
+      "legion/__init__.py": "658ae6f88f0821e64cb21badcb46f6ed0b7499209acf18ec78b8bfb177379dd3",
+      "GUIDE.html": "c6fdc0c52be128255e9327e5d6d9c2db1bd450db0db4249f26f7449685078cb9"
     }
   }
 }
