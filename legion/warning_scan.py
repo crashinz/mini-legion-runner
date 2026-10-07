@@ -31,6 +31,20 @@ class SceneryReference:
         mask=cv2.resize(mask,(self.gray.shape[1],self.gray.shape[0]),interpolation=cv2.INTER_AREA)
         mask=(mask==255).astype(np.uint8)*255
         self.points=cv2.goodFeaturesToTrack(self.gray,250,.03,7,mask=mask)
+        # Absolute map matches are also scenery evidence, even when lighting
+        # makes the strict colour-agreement seed mask sparse (ship decks).
+        matched=getattr(view,'scenery_points',None)
+        if matched is not None:
+            points=[] if self.points is None else list(self.points.reshape(-1,2))
+            for point in np.asarray(matched).reshape(-1,2)*.5:
+                if not points or np.linalg.norm(np.asarray(points)-point,axis=1).min()>=4:
+                    points.append(point)
+            if points:self.points=np.float32(points[:350]).reshape(-1,1,2)
+
+    def usable(self):
+        if self.points is None or len(self.points)<18:return False
+        spread=np.ptp(self.points.reshape(-1,2),axis=0)*2
+        return bool(spread[0]>=130 and spread[1]>=150)
 
     def align(self,image,captured,panel):
         self.failure=None
@@ -68,6 +82,27 @@ class SceneryReference:
                 cv2.warpAffine(self.walkable,matrix,image.size,flags=flags|cv2.INTER_NEAREST),
                 *quality,cv2.warpAffine(self.background,matrix,image.size,flags=flags|cv2.INTER_LINEAR),
                 method='scanner-tracked')
+
+
+class SceneryReferences:
+    """An occluded new seed must not erase still-fresh visible scenery.
+
+    Every candidate independently passes the same optical-flow and transform
+    checks. No pose is reused without matching this frame; all expire at 2s.
+    """
+    def __init__(self,reference,previous=None):
+        old=previous.references if isinstance(previous,SceneryReferences) else ([previous] if previous is not None else [])
+        self.references=([r for r in old if 0<=reference.captured-r.captured<=2]+[reference])[-5:]
+        self.failure=None
+
+    def align(self,image,captured,panel):
+        self.failure='expired-reference'
+        # Strongest recent seed first; party effects often leave a weak new one.
+        for reference in sorted(self.references,key=lambda r:len(r.points),reverse=True):
+            result=reference.align(image,captured,panel)
+            if result is not None:self.failure=None;return result
+            self.failure=reference.failure
+        return None
 
 
 class GrowingRings:
@@ -327,8 +362,9 @@ class FastWarningScanner:
         if view is None or view.background is None:return
         if not check_panel:panel=self.panel
         reference=SceneryReference(image,view,captured,panel)
+        if not reference.usable():return
         with self.lock:
-            if not check_panel or panel==self.panel:self.reference=reference
+            if not check_panel or panel==self.panel:self.reference=SceneryReferences(reference,self.reference)
 
     def set_panel(self,panel):
         with self.lock:

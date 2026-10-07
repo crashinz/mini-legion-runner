@@ -25,6 +25,8 @@ CASES={
 # not fitted to warning locations. This recording includes a small border.
 OCT6_TRANSFORM=[[.993656758,-.000028628921,-2.95469236],[-.00000331618212,.994253850,1.00558737]]
 CASES.update({
+    'Harrfka Dim Mine':dict(file='Screen Recording 2026-10-06 205159.mp4',crop=[0,0,784,1392],start=388,end=399,
+                          catalog_id='S_f1003',episodes=[dict(onset=[393.0,393.2],end=399)]),
     'Vexis Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=224,end=234,
                      transform=OCT6_TRANSFORM,episodes=[dict(onset=[227.7,227.9],end=234)]),
     'Algar Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=310,end=323,
@@ -60,7 +62,7 @@ def benchmark(video_dir,output,repeats=3,cases=None):
             destination=output/f'{name.lower()}-{repeat}'
             with contextlib.redirect_stdout(io.StringIO()):
                 transform=np.array(case['transform']) if 'transform' in case else None
-                result=replay(video_dir/case['file'],case['crop'],case['start'],case['end'],destination,False,transform)
+                result=replay(video_dir/case['file'],case['crop'],case['start'],case['end'],destination,False,transform,case.get('catalog_id','S_f1002'))
             row=dict(boss=name,trial=repeat,**evaluate(result,case['episodes']))
             trials.append(row);print(json.dumps(row),flush=True)
     report=dict(passed=all(row['passed'] for row in trials),target_seconds=.5,trials=trials,

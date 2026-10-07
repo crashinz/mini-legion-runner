@@ -47,7 +47,25 @@ def escape_gesture(image, plan):
     center = joystick_center(image)
     if center is None:
         return None
-    vector = np.array(plan.destination, float)-plan.anchor
+    gathering=plan.purpose=='gather'
+    if gathering:
+        if not plan.leader_verified or plan.gather_direction is None:return None
+        vector=np.asarray(plan.gather_direction,dtype=float)
+        if not np.isfinite(vector).all() or not .99<=np.linalg.norm(vector)<=1.01:return None
+        x,y=plan.anchor;h,w=plan.mapped_ground.shape
+        if not (0<=x<w and 0<=y<h) or not plan.mapped_ground[y,x] or plan.danger[y,x]:return None
+        if cv2.distanceTransform((plan.danger==0).astype(np.uint8),cv2.DIST_L2,5)[y,x]<45:return None
+        ray=np.rint(np.array([x,y])+np.arange(1,101)[:,None]*vector).astype(int)
+        inside=(ray[:,0]>=0)&(ray[:,0]<w)&(ray[:,1]>=0)&(ray[:,1]<h)
+        outside=np.flatnonzero(~inside)
+        if len(outside):ray=ray[:outside[0]]
+        if not len(ray):return None
+        blocked=np.flatnonzero(plan.mapped_ground[ray[:,1],ray[:,0]]==0)
+        if not len(blocked) or plan.danger[ray[:blocked[0],1],ray[:blocked[0],0]].any():return None
+        ys,xs=np.where(plan.danger>0)
+        if not len(xs) or np.dot(np.array([x-xs.mean(),y-ys.mean()]),vector)<=0:return None
+        vector=vector*70
+    else:vector = np.array(plan.destination, float)-plan.anchor
     distance = float(np.linalg.norm(vector))
     if distance < 35:
         return None
@@ -55,7 +73,7 @@ def escape_gesture(image, plan):
     # pathfinding around a wall. Check the full segment again on this fresh map.
     line = np.rint(np.linspace(plan.anchor, plan.destination, math.ceil(distance)+1)).astype(int)
     h, w = plan.mapped_ground.shape
-    if ((line < 0).any() or (line[:, 0] >= w).any() or (line[:, 1] >= h).any() or
+    if not gathering and ((line < 0).any() or (line[:, 0] >= w).any() or (line[:, 1] >= h).any() or
             not plan.mapped_ground[line[:, 1], line[:, 0]].all()):
         return None
     end = np.rint(np.array(center)+vector/distance*70).astype(int)
@@ -63,5 +81,5 @@ def escape_gesture(image, plan):
     # ALTS AUTO, skills, chest, and DG Goal; it never drags on the destination.
     if not (.38*w <= end[0] <= .62*w and .63*h <= end[1] <= .76*h):
         return None
-    duration = 300 if distance >= 100 else 150
+    duration = 250 if gathering else 300 if distance >= 100 else 150
     return (*center, int(end[0]), int(end[1]), duration)

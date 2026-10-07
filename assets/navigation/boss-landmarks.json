@@ -1,0 +1,87 @@
+{
+  "description": "Approximate party encounter landmarks manually read from recorded minimaps. These are not exact boss spawn points or verified aggro radii. Coordinates are logic cells; multiply by 60 and add 30 for cell centers.",
+  "maps": {
+    "f1001": [
+      [
+        86,
+        42
+      ],
+      [
+        88,
+        25
+      ],
+      [
+        52,
+        23
+      ],
+      [
+        26,
+        44
+      ]
+    ],
+    "f1002": [
+      [
+        52,
+        32
+      ],
+      [
+        16,
+        55
+      ],
+      [
+        13,
+        26
+      ],
+      [
+        28,
+        21
+      ],
+      [
+        96,
+        11
+      ],
+      [
+        107,
+        29
+      ],
+      [
+        104,
+        46
+      ],
+      [
+        38,
+        58
+      ]
+    ],
+    "f1003": [
+      [
+        60,
+        53
+      ],
+      [
+        55,
+        22
+      ],
+      [
+        108,
+        30
+      ],
+      [
+        158,
+        31
+      ],
+      [
+        157,
+        55
+      ],
+      [
+        197,
+        36
+      ],
+      [
+        179,
+        49
+      ]
+    ]
+  }
+}

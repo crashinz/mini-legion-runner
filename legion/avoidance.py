@@ -26,6 +26,8 @@ class DodgePlan:
     clickable_ground: np.ndarray | None = None
     screen_to_map: np.ndarray | None = None
     purpose: str = 'escape'
+    leader_verified: bool = False
+    gather_direction: tuple[float,float] | None = None
 
 
 def world_mask(size, panel):
@@ -52,6 +54,20 @@ def colour_distance(first,second):
     """Maximum channel error without a strided NumPy reduction per pixel."""
     r,g,b=cv2.split(cv2.absdiff(first,second))
     return cv2.max(cv2.max(r,g),b)
+
+
+def warm_floor_warning(current,normal):
+    """A green-darkening red overlay on verified yellow floor.
+
+    Dim Mine's deck has very little blue to begin with. Requiring pink pixels
+    loses its warning. Preserve red/blue relative to that exact floor while
+    requiring substantial green loss; shadows and bright gold effects fail.
+    Geometry and independent temporal confirmation still apply to this mask.
+    """
+    r,g,b=cv2.split(current);br,bg,bb=cv2.split(normal)
+    return ((bg>95)&(br-bg>25)&(bg>bb*2)&(r>br*.92)&(r<br*1.13)&
+            (g<bg*.88)&(b>=bb*.40)&(b<=bb*1.3+8)&
+            (b/np.maximum(bb,20)-g/np.maximum(bg,1)>.18))
 
 
 def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False):
@@ -88,6 +104,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         br,bg,bb=normal[:,:,0],normal[:,:,1],normal[:,:,2]
         changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&(b>g*.4)&
                  (b<bb*1.2+8)&(r>br*.72)&(r>110))
+        changed|=warm_floor_warning(current,normal)
         if walkable is not None: changed&=walkable>0
         # A registered scene needs evidence of changed floor colour. Unqualified
         # pink character/spell pixels must not bypass that check.
@@ -137,6 +154,7 @@ def partial_floor_regions(rgb,background,allowed,walkable,scale=1.):
     pixels=((alpha>.10)&(alpha<.85)&(error<22)&(g<bg*.94)&
             (b>g*.5)&(b<bb*1.2+8)&(r>br*.72)&(r>110)&
             ((r-g)-(br-bg)>20))
+    pixels|=warm_floor_warning(current,normal)
     hot=(rgb[:,:,0]>235)&(rgb[:,:,1]>180)&(rgb[:,:,1]-background[:,:,1]>25)
     glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(9*scale)|1,)*2,np.uint8))
     pixels&=glow==0
@@ -189,11 +207,13 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=()):
     # Require red in the visible rim itself, not just a relative change from
     # gray scenery; the dome's brown edge has little red-green separation.
     tint=(r-g>20)&(r-br*ratio>12)&(np.abs(gr-bl)<.16)&(ratio>.25)&(ratio<.97)&(r>80)&((r-g)-(br-bg)>10)
+    warm=warm_floor_warning(current,normal)
+    tint|=warm
     mask=(tint&(walkable>0)&(allowed>0)&~glow).astype(np.uint8)*255
     # The first expanding rim can be only one analysis pixel thick. Opening
     # erases that evidence before it reaches the temporal geometry check.
     vote=mask.copy()
-    vote[(np.abs(gr-bl)>=.08)|(ratio<=.35)]=0
+    vote[((np.abs(gr-bl)>=.08)|(ratio<=.35))&~warm]=0
     vote=cv2.morphologyEx(cv2.morphologyEx(vote,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),
                          cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
     circles=cv2.HoughCircles(vote,cv2.HOUGH_GRADIENT,1.5,70*scale,param1=100,param2=22*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
@@ -490,6 +510,9 @@ class AvoidanceObserver:
         self.reset()
 
     def reset(self):
+        from .leader import LeaderPosition
+        self.leader=LeaderPosition()
+        self.leader_verified=False
         self.previous=None
         self.previous_time=None
         self.confirmed_at=None
@@ -504,12 +527,15 @@ class AvoidanceObserver:
     def update(self,image,now,fast_warning=None,map_view=None,evidence=None,captured=None,raw_warning=None,map_managed=False):
         allowed=world_mask(image.size,self.panel)
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
+        view=map_view if map_managed or map_view is not None else self.navigator.locate(image,self.panel) if self.navigator else None
+        self.current_view=view
+        leader=self.leader.locate(image,view,captured if captured is not None else now) if view is not None else None
+        if leader is not None:anchor=leader
+        self.leader_verified=leader is not None
         geometry=(anchor,image.size)
         if self.route_geometry!=geometry:
             escape_route_samples(*geometry)
             self.route_geometry=geometry
-        view=map_view if map_managed or map_view is not None else self.navigator.locate(image,self.panel) if self.navigator else None
-        self.current_view=view
         retained=None;warning_at=None
         if evidence is not None and view is not None and captured is not None:
             retained,warning_at=evidence(view,captured,image.size)
@@ -533,6 +559,7 @@ class AvoidanceObserver:
         else:expanded=np.zeros_like(raw);near=False
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
+            leader_coordinates_verified=self.leader_verified,leader_anchor=anchor,
             map_method=getattr(view,'method',None),
             near_party=near,temporal_fresh=fresh,fast_scan_confirmed=fast_confirmed,
             warning_observed_at=warning_at,retained_warning=retained is not None,
@@ -629,6 +656,13 @@ class DodgeController:
         if now-self.last_move<.45 or self.attempts>=8:
             return []
         x,y=plan.destination
+        if plan.purpose=='gather':
+            # A joystick-only action. The dispatcher must independently verify
+            # the control, edge, direction and terrain with escape_gesture.
+            if (not plan.leader_verified or plan.gather_direction is None or plan.mapped_ground is None or
+                    not (0<=x<image.width and 0<=y<image.height) or plan.danger[y,x] or not plan.mapped_ground[y,x]):return []
+            self.last_move=now;self.attempts+=1
+            return [(x,y)]
         allowed=world_mask(image.size,self.panel)
         if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x] or plan.danger[y,x]:
             return []

@@ -7,6 +7,7 @@ class MovementVerifier:
         self.pending=None
 
     def started(self,plan,now):
+        if plan.purpose=='gather':return
         if self.pending is not None or plan.screen_to_map is None or plan.destination is None:return
         matrix=plan.screen_to_map.copy()
         origin=matrix@np.array([*plan.anchor,1.])

@@ -87,7 +87,7 @@ class MapTests(unittest.TestCase):
 
     def test_off_and_other_dungeons_do_not_load_snakebog_map(self):
         self.assertIsNone(navigator_for_config({'catalog_id':'S_f1002','avoidance_mode':'Off'}))
-        self.assertIsNone(navigator_for_config({'catalog_id':'f1003','avoidance_mode':'Dodge'}))
+        self.assertIsNone(navigator_for_config({'catalog_id':'f1004','avoidance_mode':'Dodge'}))
 
 
 class MappedRouteTests(unittest.TestCase):

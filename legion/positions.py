@@ -7,11 +7,12 @@ import cv2
 import numpy as np
 
 from .avoidance import DodgePlan, world_mask, visible_map_ground
+from .navigation import map_family
 
 
 def map_key(config):
     key=config.get('catalog_id','')
-    return 'f1002' if key in ('f1002','S_f1002') else key
+    return map_family(key) or key
 
 
 def boss_positions(config,index):
@@ -27,7 +28,7 @@ def valid_point(point):
 
 
 def record_point(image,point,panel,view):
-    if view is None:raise ValueError('Map position could not be verified. Capture visible Snakebog scenery again.')
+    if view is None:raise ValueError('Map position could not be verified. Capture clear scenery in the selected dungeon again.')
     x,y=map(round,point)
     allowed=world_mask(image.size,panel)
     if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x]:
@@ -100,7 +101,7 @@ def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
 
 
 class PositionController:
-    def __init__(self,panel,navigator,profile=None,party_radius=140):
+    def __init__(self,panel,navigator,profile=None,party_radius=140,gather_enabled=False):
         self.panel=panel;self.navigator=navigator;self.profile=profile
         self.party_radius=party_radius
         self.phase='fight' if profile else 'idle'
@@ -110,6 +111,40 @@ class PositionController:
         self.route_checked=False
         self.route_note=None
         self.prepared_profile=None
+        self.gather_enabled=gather_enabled
+        self.last_escape_direction=None;self.last_escape_input=None;self.gather_at=None
+
+    def input_sent(self,plan,now):
+        if plan.purpose!='escape' or plan.screen_to_map is None or plan.destination is None:return
+        vector=plan.screen_to_map[:,:2]@(np.array(plan.destination)-plan.anchor)
+        if np.linalg.norm(vector)<1:return
+        self.last_escape_direction=vector/np.linalg.norm(vector)
+        self.last_escape_input=now
+
+    def gather(self,plan,view,danger,now):
+        if (not self.gather_enabled or not plan.leader_verified or self.last_escape_input is None or
+                now-self.last_escape_input>3 or self.phase!='escape' or now-self.warning_at>1.3 or
+                self.gather_at is not None and now-self.gather_at>1.2):return None
+        x,y=plan.anchor
+        clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+        if not view.walkable[y,x] or clearance[y,x]<45:return None
+        direction=cv2.invertAffineTransform(view.screen_to_map)[:,:2]@self.last_escape_direction
+        direction=direction/np.linalg.norm(direction)
+        ys,xs=np.where(danger>0)
+        if not len(xs) or np.dot(np.array([x-xs.mean(),y-ys.mean()]),direction)<=0:return None
+        ray=np.rint(np.array([x,y])+np.arange(1,101)[:,None]*direction).astype(int)
+        h,w=danger.shape
+        inside=(ray[:,0]>=0)&(ray[:,0]<w)&(ray[:,1]>=0)&(ray[:,1]<h)
+        outside=np.flatnonzero(~inside)
+        if len(outside):ray=ray[:outside[0]]
+        if not len(ray):return None
+        blocked=np.flatnonzero(view.walkable[ray[:,1],ray[:,0]]==0)
+        if not len(blocked):return None
+        if danger[ray[:blocked[0],1],ray[:blocked[0],0]].any():return None
+        if self.gather_at is None:self.gather_at=now
+        return DodgePlan('candidate',danger,plan.anchor,plan.anchor,
+            'Leader is clear beside a mapped edge; continuing brief joystick steering to gather followers.',
+            plan.party,False,view.walkable,None,view.screen_to_map,'gather',True,tuple(direction))
 
     def update(self,image,plan,view,now):
         if view is None or self.navigator is None:return plan
@@ -131,11 +166,13 @@ class PositionController:
                 prepared=self.trail.positions()
                 if prepared:self.prepared_profile=prepared
         if confirmed:
-            if self.phase!='escape':self.phase_at=now;self.arrived_at=None
+            if self.phase!='escape':self.phase_at=now;self.arrived_at=None;self.gather_at=None
             self.phase='escape';self.warning_at=now
             self.hazard=plan.danger.copy();self.hazard_matrix=view.screen_to_map.copy()
             if self.auto_goal is None and plan.destination is not None:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
+            gathering=self.gather(plan,view,plan.danger,now)
+            if gathering is not None:return gathering
             if not self.profile and plan.destination is not None:
                 # The automatic planner has already verified this frame's terrain,
                 # visible floor and party clearance. Re-running A* toward the same
@@ -157,6 +194,8 @@ class PositionController:
             fresh=np.vstack((view.screen_to_map,[0,0,1]))
             transform=np.linalg.inv(fresh)@old
             danger=cv2.warpAffine(self.hazard,transform[:2],image.size,flags=cv2.INTER_NEAREST)
+        gathering=self.gather(plan,view,danger,now)
+        if gathering is not None:return gathering
         inverse=cv2.invertAffineTransform(view.screen_to_map)
         if self.phase=='escape':
             options=[goal]

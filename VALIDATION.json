@@ -3472,5 +3472,335 @@
       "reaction_benchmark.py": "0cc55c2b640e59118b3ea6f4a8dc7eaf6fd639773f6774a2738774db5b2fca63",
       "replay_reactions.py": "b4fd85a58da6e43075351e9044224f3c77d583ddfc3e0a8309febedb62e30a2c"
     }
-  }
+  },
+  "mapped_dungeons_mob_stops_0.3.0rc14": {
+    "version": "0.3.0rc14",
+    "date": "2026-10-06",
+    "regression_tests": 304,
+    "regression_result": "PASS",
+    "changes": [
+      "Add bundled RageAbyss and Dim Mine Normal/Hero maps and saved positions.",
+      "Recognize red-over-yellow floor overlays and preserve multiple independently validated scenery references.",
+      "Read visible minimap coordinates for leader position and use bounded edge gathering after a verified escape input.",
+      "Add optional pre-boss mob staging with persistent per-boss stops, explicit skips, quiet-bar observation and Go-button continuation.",
+      "Seed the user supplied Dim Mine stops and Iron Arm clearing fight position without overwriting edits."
+    ],
+    "source_checks": [
+      {
+        "check": "--self-test",
+        "exit": 0,
+        "stdout": "Mini Legion Runner assets and imports OK\n",
+        "stderr": ""
+      },
+      {
+        "check": "--smoke-test",
+        "exit": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc14",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc14",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1194,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc14",
+      "executable_sha256": "7ac2184605ac39dc5ab8b43bc5e3d875d07e83445b8faf1ed287f7f728a791f3",
+      "archive_sha256": "c1e077b96e6791cbbf8dff607951d1a94db139776f6d552d22b58ca533b8bc77"
+    },
+    "final_recording_benchmark": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Harrfka Dim Mine",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                393.0,
+                393.2
+              ],
+              "first_input": 393.625,
+              "delay_interval": [
+                0.425,
+                0.625
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 13.5,
+          "guard_failures": 1
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.375,
+              "delay_interval": [
+                0.475,
+                0.675
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 11.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.265,
+              "delay_interval": [
+                0.365,
+                0.465
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.9,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "limitations": [
+      "No live game input or new dungeon entries used to validate rc14.",
+      "Staging, automatic 12-cell approach margin, Iron Arm pulling and follower gathering are not live-verified.",
+      "Enemy HP bars can be obscured; friendly red pet bars may delay staging. Quiet-bar observation is not proof every mob is defeated.",
+      "Ed Van replay confirmed the warning but could not verify map position during that interval, so no dodge was dispatched.",
+      "Marned had no confirmed warning in the selected 90-105s sampled clip; full warning coverage is not established.",
+      "Harrfka and Vexis final trials missed the conservative 0.5-second target. Harrfka had one transient obscured-DG-Goal guard event before the warning.",
+      "RageAbyss map matching was verified against recorded scenery; warning escape outcomes were not verified.",
+      "Additional maps require navigation assets plus a saved mob stop or an encounter landmark for staging."
+    ],
+    "deployment": "Closed idle rc13, installed rc14, updated desktop shortcut and reopened idle. Existing activity retained. No run started.",
+    "sampled_dim_detection": [
+      {
+        "start": 34,
+        "mapped": 136,
+        "frames": 141,
+        "first_warning": {
+          "t": 36.4,
+          "map": true,
+          "raw": 22701,
+          "warning": 22701,
+          "sources": [
+            "ring"
+          ],
+          "reference_points": [
+            127,
+            88,
+            92,
+            104,
+            99
+          ],
+          "reference_at": 36.0,
+          "failure": null,
+          "anchor_cell": [
+            60.7,
+            53.5
+          ]
+        },
+        "sources": [
+          "floor",
+          "fragment",
+          "ring"
+        ]
+      },
+      {
+        "start": 90,
+        "mapped": 151,
+        "frames": 151,
+        "first_warning": null,
+        "sources": []
+      },
+      {
+        "start": 148,
+        "mapped": 187,
+        "frames": 201,
+        "first_warning": {
+          "t": 150.6,
+          "map": true,
+          "raw": 24836,
+          "warning": 24836,
+          "sources": [
+            "ring"
+          ],
+          "reference_points": [
+            57,
+            56,
+            54,
+            81,
+            78
+          ],
+          "reference_at": 150.5,
+          "failure": null,
+          "anchor_cell": [
+            109.2,
+            31.8
+          ]
+        },
+        "sources": [
+          "floor",
+          "fragment",
+          "ring"
+        ]
+      },
+      {
+        "start": 236,
+        "mapped": 136,
+        "frames": 141,
+        "first_warning": {
+          "t": 247.0,
+          "map": true,
+          "raw": 4308,
+          "warning": 4308,
+          "sources": [
+            "floor"
+          ],
+          "reference_points": [
+            166,
+            154,
+            179,
+            167,
+            150
+          ],
+          "reference_at": 247.0,
+          "failure": null,
+          "anchor_cell": [
+            156.6,
+            31.3
+          ]
+        },
+        "sources": [
+          "floor"
+        ]
+      },
+      {
+        "start": 308,
+        "mapped": 216,
+        "frames": 221,
+        "first_warning": {
+          "t": 322.6,
+          "map": true,
+          "raw": 7548,
+          "warning": 7338,
+          "sources": [
+            "floor"
+          ],
+          "reference_points": [
+            22,
+            22,
+            23,
+            30,
+            37
+          ],
+          "reference_at": 322.5,
+          "failure": null,
+          "anchor_cell": [
+            155.1,
+            54.1
+          ]
+        },
+        "sources": [
+          "floor",
+          "fragment"
+        ]
+      },
+      {
+        "start": 365,
+        "mapped": 76,
+        "frames": 81,
+        "first_warning": {
+          "t": 368.3,
+          "map": true,
+          "raw": 5556,
+          "warning": 5556,
+          "sources": [
+            "floor"
+          ],
+          "reference_points": [
+            86,
+            101,
+            102,
+            104,
+            94
+          ],
+          "reference_at": 368.0,
+          "failure": null,
+          "anchor_cell": [
+            196.2,
+            36.3
+          ]
+        },
+        "sources": [
+          "floor"
+        ]
+      }
+    ],
+    "source_sha256": {
+      "app.py": "a215e0641e038ee4d5b7d11c5ee192f9afbfdcf283269ae893d9b41ceb35007e",
+      "legion/__init__.py": "8d4f3882b499bcddfdc7c6a3ae18b56abd6a324a00691aac602defb3dfb8c720",
+      "legion/avoidance.py": "8d851f68fb83431f836fe18334da0e1e994d27e8f3971b3bd2d4cdf307ec283b",
+      "legion/config.py": "91cbd3a04d20cb5d8ca0f6f1489791261d4f0825fa789f011cc74353008f096f",
+      "legion/engine.py": "61c45d33f37ef48f65e20cd168720274574b638f797446f9f9f70ccb204e0118",
+      "legion/joystick.py": "ea8cce2661bb8cbc3ba7a19c983f3456b3a8515efdbf11f1b8b4e94a0b9ff6ec",
+      "legion/leader.py": "7ee9dcfebfa4d23d83f540ac0c127b98045c2053ad04dc5a032fbf829459646a",
+      "legion/movement.py": "3d1f90772a11d2d6e10468661a5f2b301131790bbcde5368a3339492bdd2eb19",
+      "legion/navigation.py": "00d2da0576a301bae84aca6e5a37252462f6582774c748e4730df70fc27e4236",
+      "legion/positions.py": "3df8d4761db70ce671023af87f6893f8836dce6d6a22d449856d3de420817a34",
+      "legion/preclear.py": "a051a54e3e6221cd819893a64b6457661f5696488adeeaf7943e3d9a3fb9f754",
+      "legion/warning_scan.py": "807f6ff03e35991934c7c88183b36d84cb39f3cc1fd67e449ad0111c1b1789f9",
+      "tests/test_new_maps.py": "4501e5e2ac768497625f80e44b3bc56f0572d50aec76fb2077fd7cd9df662857",
+      "build_navigation.py": "b99768cd40118c91fae33db2a498b149e5ce9a813adc0d959126d2528bb79dce",
+      "reaction_benchmark.py": "f8f84ec403f095c984922e40908488e9d1bf0e48d9b86412cc670544a6a3a324",
+      "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
+    }
+  },
+  "latest_version": "0.3.0rc14",
+  "latest_validation": "mapped_dungeons_mob_stops_0.3.0rc14"
 }

@@ -76,12 +76,13 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True,transform=None):
+def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002'):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
-    cfg.update(avoidance_mode='Dodge',catalog_id='S_f1002',screen_ratio=1387/780)
+    cfg.update(avoidance_mode='Dodge',catalog_id=catalog_id,screen_ratio=1387/780)
     capture=ReplayCapture(path,crop,start,end,transform);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
     runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
+    runner.positioning.gather_enabled=True
     def record(image,plan,processing,sent):
         checks.append(dict(seconds=runner.capture_started-capture.started,state=plan.state,
             reason=plan.reason,destination=plan.destination,inputs=sent,input_kind=runner.last_input_kind,
@@ -124,4 +125,5 @@ if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('video',type=Path);p.add_argument('--crop',nargs=4,type=int,default=[0,38,780,1425])
     p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--no-frames',action='store_true',help='Keep timing records only; never changes replay processing.')
-    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames)
+    p.add_argument('--catalog-id',default='S_f1002')
+    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames,catalog_id=args.catalog_id)

@@ -547,6 +547,7 @@ class Runner:
             new_positions=self.positioning is None or self.positioning_index!=index
             if new_positions:
                 self.positioning=PositionController(self.cfg['panel'],self.avoidance.navigator,boss_positions(self.cfg,index),self.cfg.get('avoidance_party_radius',140))
+                self.positioning.gather_enabled=self.cfg.get('avoidance_input','Joystick drag')=='Joystick drag'
                 self.positioning_index=index
             self.positioning.panel=None if self.panel_policy.hidden else self.cfg['panel']
             self.dodging=DodgeController(self.cfg['panel'])
@@ -634,6 +635,7 @@ class Runner:
         now=time.monotonic()
         evidence=self.warning_scanner.evidence if self.warning_scanner else None
         plan=self.avoidance.update(image,now,self.fast_warning_mask,self.fast_map_view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
+        plan.leader_verified=getattr(self.avoidance,'leader_verified',False)
         if self.warning_scanner:
             for event in self.warning_scanner.events():self.log(event)
             # Do not indefinitely refresh an optical-flow seed from its own output.
@@ -669,6 +671,7 @@ class Runner:
         eligible=plan.state=='candidate' and plan.destination is not None
         gesture=escape_gesture(image,plan) if eligible and use_joystick else None
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started) if not use_joystick or not eligible or gesture else []
+        if plan.purpose=='gather' and gesture is None:points=[]
         if eligible and use_joystick and gesture is None:
             if now-self.last_stale_warning_log>2:
                 self.log('Waiting for a visible joystick and a verified straight escape route.')
@@ -706,6 +709,7 @@ class Runner:
                 self.last_input_kind='joystick'
                 self.warning_drags+=1
                 sent=1
+                if self.positioning is not None:self.positioning.input_sent(plan,self.first_warning_input_at)
                 self.panel_policy.dodge_input(time.monotonic())
                 if self.control.paused.is_set():
                     self.record_warning(image,plan,processing,sent)
@@ -922,6 +926,109 @@ class Runner:
                 self.log(f'Boss {index+1}: row changed before clicking; automatically finding and verifying it again ({attempt+1}/3).')
                 self.control.wait(.35)
 
+    def clear_approach(self,index):
+        """Move to a saved/route-derived staging point, then wait for mobs.
+
+        Optional and independent of damage avoidance. Never labels an unknown
+        encounter clear, and never toggles either Auto button.
+        """
+        import numpy as np
+        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point
+        from .leader import LeaderPosition
+        from .joystick import joystick_center
+        from .positions import waypoint,grid_route,map_key
+        from .avoidance import DodgePlan
+        point=encounter_point(self.cfg,index)
+        overrides=self.cfg.get('mob_stops',{}).get(map_key(self.cfg),{})
+        if str(index) in overrides and overrides[str(index)] is None:
+            self.log(f'Boss {index+1}: saved preference skips mob clearing; going straight to boss.')
+            return False
+        checkpoint=overrides.get(str(index))
+        nav=navigator_for_config(dict(self.cfg,avoidance_mode='Preview')) if point is not None or checkpoint is not None else None
+        if nav is None:
+            self.log(f'Boss {index+1}: mob clearing skipped; no verified map/encounter landmark is available.')
+            return False
+        state=MobClearance(point if point is not None else [0,0],max(6,min(25,self.cfg.get('clear_mobs_distance',12)))*60)
+        leader=LeaderPosition();started=self.control.active_time();last_notice=-float('inf')
+        self.emit('stage',f'Approaching mob-clearing stop for boss {index+1}')
+        self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
+                 f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
+        planned=False
+        try:
+            self.in_combat=True
+            if hasattr(self.adb,'start_capture'):
+                self.live_capture=self.adb.start_capture(self.native_size);self.last_video_frame=0.
+            while True:
+                image=self.screen();self.ensure_combat_screen(image)
+                now=self.control.active_time()
+                if boss_bar(image):
+                    self.log(f'Boss {index+1}: boss already engaged; ending the mob-clearing stage without claiming clearance.')
+                    return False
+                if not self.panel_policy.hidden:
+                    if self.toggle_boss_panel(image,'collapse'):
+                        leader=LeaderPosition();continue
+                panel=None if self.panel_policy.hidden else self.cfg['panel']
+                view=nav.locate(image,panel)
+                anchor=leader.locate(image,view,self.capture_started) if view is not None else None
+                world=view.screen_to_map@np.array([*anchor,1.]) if anchor is not None else None
+                if world is not None and not planned:
+                    if checkpoint is not None:
+                        target=staging_point(nav,checkpoint)
+                        if target is None:raise RunError('No walkable ground within one cell of the saved mob stop; rechecking.')
+                        route=grid_route(nav,world,target)
+                        if route is None:raise RunError('Saved mob stop has no verified walkable route from here; rechecking.')
+                    else:
+                        destination=staging_point(nav,((point-30)/60).tolist())
+                        route=grid_route(nav,world,destination) if destination is not None else None
+                        if route is None:raise RunError('No verified approach route to the encounter landmark; rechecking.')
+                        candidates=[]
+                        for candidate in route:
+                            if np.linalg.norm(np.array(candidate)-point)<state.distance:break
+                            candidates.append(candidate)
+                        if not candidates:
+                            self.log(f'Boss {index+1}: already inside the approach margin; mob clearance unverified.')
+                            return False
+                        target=candidates[-1]
+                    state.travel_to(target);planned=True
+                phase=state.update(world,now,enemy_bars(image,panel))
+                if phase=='too-close':
+                    self.log(f'Boss {index+1}: already inside the approach margin; no safe earlier stopping point was observed. Mob clearance unverified.')
+                    return False
+                if phase=='cleared':
+                    self.log(f'Boss {index+1}: waited for trailing mobs and saw no framed enemy HP bars for three seconds; continuing to boss.')
+                    return True
+                if phase in ('stop','return') and anchor is not None:
+                    danger=np.zeros((image.height,image.width),np.uint8)
+                    plan=DodgePlan('candidate',danger,anchor,mapped_ground=view.walkable,screen_to_map=view.screen_to_map,purpose='preclear')
+                    result=waypoint(image,plan,view,nav,state.hold,panel,danger)
+                    gesture=None
+                    if result:
+                        plan.destination,plan.clickable_ground=result
+                        gesture=escape_gesture(image,plan)
+                    if phase=='stop' and gesture is None:
+                        center=joystick_center(image)
+                        # A stationary hold crosses the client's 500ms joystick
+                        # activation threshold and cancels Go without a ground tap.
+                        if center is not None:gesture=(*center,*center,625)
+                    if gesture and now-state.last_input>=.45:
+                        if self.control.paused.is_set():self.control.check();leader=LeaderPosition();continue
+                        self.control.check()
+                        if time.monotonic()-self.capture_started<=.9:
+                            x1,y1,x2,y2,ms=gesture;factor=self.native_size[0]/780
+                            self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
+                            self.control.check();state.last_input=self.control.active_time()
+                            if phase=='stop':
+                                state.input_stopped(self.control.active_time())
+                                self.emit('stage',f'Clearing trailing mobs before boss {index+1}')
+                                self.log(f'Boss {index+1}: reached the mob stop; waiting for trailing mobs. Auto controls unchanged.')
+                if now-started>120 and now-last_notice>30:
+                    self.log('Still checking mobs/position; not treating a timeout as defeated enemies. F9 stops the run.')
+                    last_notice=now
+                self.control.wait(.05)
+        finally:
+            self.in_combat=False
+            if self.live_capture:self.live_capture.close();self.live_capture=None
+
     def run(self):
         completed = 0
         while self.cfg["runs"] == 0 or completed < self.cfg["runs"]:
@@ -931,6 +1038,10 @@ class Runner:
                 self.recover(self.begin_ordered_list)
             for index in range(self.cfg["bosses"]):
                 self.emit('stage',f'Finding boss {index+1}/{self.cfg["bosses"]}')
+                if self.cfg.get('clear_mobs'):
+                    kind,_=self.recover(lambda:self.seek_ordered(index) if self.skull_order else self.seek(index))
+                    if kind!='skull':self.recover(lambda:self.clear_approach(index))
+                    self.recover(self.restore_boss_panel)
                 hit=self.recover(lambda:self.start_encounter(index))
                 if hit is None:
                     self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')

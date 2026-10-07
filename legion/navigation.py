@@ -8,6 +8,13 @@ import time
 import cv2
 import numpy as np
 
+MAP_REFERENCES={'f1001':'rageabyss','f1002':'snakebog','f1003':'dim-mine'}
+
+
+def map_family(catalog_id):
+    base=catalog_id[2:] if catalog_id.startswith('S_') else catalog_id
+    return base if base in MAP_REFERENCES else None
+
 
 @dataclass
 class MapView:
@@ -17,6 +24,7 @@ class MapView:
     error: float
     background: np.ndarray | None = None
     method: str = 'global'
+    scenery_points: np.ndarray | None = None
 
 
 def registration_mask(size, panel):
@@ -83,11 +91,12 @@ class MapNavigator:
             self.grid = data['walkable'].astype(bool)
             self.cell_size = data['cell_size']
             self.world_size = data['world_size']
+            contrast=float(data['contrast_threshold']) if 'contrast_threshold' in data else .04
         from PIL import Image
         colour_path=path.with_name(path.stem+'-colour.webp')
         self.colour=np.asarray(Image.open(colour_path).convert('RGB')) if colour_path.exists() else None
-        self.detector = cv2.SIFT_create(nfeatures=2600, contrastThreshold=.04)
-        self.full_detector = cv2.SIFT_create(nfeatures=5000, contrastThreshold=.04)
+        self.detector = cv2.SIFT_create(nfeatures=5000 if contrast<.04 else 2600, contrastThreshold=contrast)
+        self.full_detector = cv2.SIFT_create(nfeatures=5000, contrastThreshold=contrast)
         self.matcher = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=50))
         self.matcher.add([self.descriptors])
         self.matcher.train()
@@ -204,13 +213,15 @@ class MapNavigator:
                                           self.colour.shape[0]/self.world_size[1]])[:,None]
             background=cv2.warpAffine(self.colour,colour_matrix,size,
                 flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP)
-        return MapView(matrix,walkable,*quality,background,method)
+        points=self.tracking[1].copy() if self.tracking is not None else None
+        return MapView(matrix,walkable,*quality,background,method,points)
 
 
 def navigator_for_config(config):
     if config.get('avoidance_mode', 'Off') == 'Off':
         return None
-    if config.get('catalog_id') not in ('f1002', 'S_f1002'):
+    family=map_family(config.get('catalog_id',''))
+    if family is None:
         return None
     from .config import assets
-    return MapNavigator(assets()/'navigation'/'snakebog.npz')
+    return MapNavigator(assets()/'navigation'/f'{MAP_REFERENCES[family]}.npz')

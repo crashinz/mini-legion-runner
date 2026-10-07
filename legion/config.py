@@ -30,7 +30,8 @@ def defaults():
             "threshold": .84, "restart": [], "screen_ratio": None, "scroll_limit": 16,
             "step_delay": 2.5, "load_wait": 12, "calibrated": False, "roster": [], "portrait_threshold": .88,
             "avoidance_mode": "Off", "avoidance_anchor": [.5,.53], "avoidance_party_radius":140,
-            "avoidance_input": "Joystick drag"}
+            "avoidance_input": "Joystick drag", "clear_mobs":False,
+            "clear_mobs_distance":12}
 
 
 def load():
@@ -49,6 +50,20 @@ def load():
     if not config.get('selection_mode'):
         config['selection_mode']='skull_order'
         shared_setup(config)
+        save(config)
+    if not config.get('iron_arm_clearing_added'):
+        # User-selected clearing, minimap (156,28), before the bridge to Ed Van.
+        # Only seed missing settings; disabled or edited positions stay untouched.
+        rows=config.setdefault('boss_positions',{}).setdefault('f1003',{})
+        rows.setdefault('3',dict(enabled=True,fight=[9390,1710],escape=[9030,1830],
+                                 source='Iron Arm clearing'))
+        config['iron_arm_clearing_added']=True
+        save(config)
+    if not config.get('dim_mob_stops_added'):
+        rows=config.setdefault('mob_stops',{}).setdefault('f1003',{})
+        for i,point in enumerate(([52,59],[47,26],[102,22],[158,28],[145,51],None,None)):
+            rows.setdefault(str(i),point)
+        config['dim_mob_stops_added']=True
         save(config)
     return config
 

@@ -152,6 +152,9 @@ class App(tk.Tk):
         self.avoid_var=tk.BooleanVar(value=self.cfg.get('avoidance_mode')=='Dodge')
         self.avoid_check=ttk.Checkbutton(line,text='Avoid damage',variable=self.avoid_var,command=self.toggle_avoidance)
         self.avoid_check.pack(side='left',padx=(12,0))
+        self.clear_mobs_var=tk.BooleanVar(value=self.cfg.get('clear_mobs',False))
+        ttk.Checkbutton(run,text='Clear mobs before boss (experimental)',variable=self.clear_mobs_var,
+                        command=lambda: None if self.running else self.save_mob_option()).pack(anchor='w')
         ttk.Label(run, text='0 dungeons = repeat until you stop', foreground='#9eafc6').pack(anchor='w', pady=(3, 7))
         self.wait_mode = tk.StringVar(value=self.cfg['mode'])
         timing=ttk.Frame(run);timing.pack(fill='x')
@@ -366,12 +369,12 @@ class App(tk.Tk):
         movement=tk.StringVar(value=self.cfg.get('avoidance_input','Joystick drag'))
         ttk.Label(body,text='Movement during avoidance').pack(anchor='w',pady=(10,0))
         ttk.Combobox(body,textvariable=movement,state='readonly',values=['Joystick drag','Ground taps'],width=27).pack(anchor='w')
-        ttk.Label(body,text='Short joystick drags avoid selecting enemies by mistake.\nUses verified Snakebog routes; other maps use ground taps.',wraplength=425).pack(anchor='w')
+        ttk.Label(body,text='Short joystick drags avoid selecting enemies by mistake.\nUses mapped routes in Snakebog, Dim Mine and RageAbyss.',wraplength=425).pack(anchor='w')
         clearance=tk.IntVar(value=self.cfg.get('avoidance_party_radius',140))
         row=ttk.Frame(body); row.pack(fill='x',pady=(10,0))
         ttk.Label(row,text='Extra room for followers').pack(side='left')
         ttk.Spinbox(row,textvariable=clearance,from_=100,to=240,width=6).pack(side='left',padx=8)
-        ttk.Label(body,text='Snakebog uses its walkable map, aligned to visible scenery.\nOther maps currently use visual ground estimates.\nUses the normal camera position for your character; at map edges,\nPick character position can mark the feet in the preview.\nLive party clearance still needs verification.',wraplength=425).pack(anchor='w',pady=10)
+        ttk.Label(body,text='Snakebog, Dim Mine and RageAbyss use walkable maps\naligned to visible scenery (Normal / Hero). Visible minimap\ncoordinates can locate your character at map edges.\nOther maps use visual ground estimates. The picked character\nposition is the fallback. Full-party avoidance is experimental.',wraplength=425).pack(anchor='w',pady=10)
         def pick():
             if self.picture is None:
                 return messagebox.showinfo('Avoidance','Capture the game first.',parent=window)
@@ -400,8 +403,9 @@ class App(tk.Tk):
         else:self.position_edit_dungeon=None
         editing=copy.deepcopy(self.cfg)
         if dungeon is not None:editing.update(catalog_id=dungeon['id'],boss_names=[b['name'] for b in dungeon['bosses']],bosses=len(dungeon['bosses']))
-        if map_key(editing)!='f1002':
-            return self.error('Saved map positions currently support Snakebog Normal / Hero.')
+        from legion.navigation import MAP_REFERENCES
+        if map_key(editing) not in MAP_REFERENCES:
+            return self.error('Saved map positions support RageAbyss, Snakebog and Dim Mine (Normal / Hero).')
         window=tk.Toplevel(self);window.title('Boss fight / escape positions');window.transient(self)
         body=ttk.Frame(window,padding=16);body.pack(fill='both',expand=True)
         ttk.Label(body,text='Choose two floor positions for each boss.',font=('Segoe UI',12,'bold')).pack(anchor='w')
@@ -412,11 +416,16 @@ class App(tk.Tk):
         initial=min(int(previous[1]),len(choices)-1) if previous[0]==map_key(editing) else 0
         if boss_index is not None:initial=boss_index
         selected=tk.StringVar(value=choices[initial]);combo=ttk.Combobox(body,textvariable=selected,values=choices,state='readonly',width=35);combo.pack(anchor='w')
-        enabled=tk.BooleanVar();status=tk.StringVar()
+        enabled=tk.BooleanVar();status=tk.StringVar();stop_x=tk.StringVar();stop_y=tk.StringVar();stop_status=tk.StringVar()
         def row():return self.cfg.setdefault('boss_positions',{}).setdefault(map_key(editing),{}).setdefault(str(combo.current()),{})
         def refresh(*args):
             values=row();enabled.set(values.get('enabled',False))
             status.set('\n'.join(f'{k.title()}: {values.get(k,"not set")}' for k in ('fight','escape')))
+            stops=self.cfg.get('mob_stops',{}).get(map_key(editing),{})
+            point=stops.get(str(combo.current()))
+            stop_x.set(str(point[0]) if point else '');stop_y.set(str(point[1]) if point else '')
+            stop_status.set('Go straight to boss' if str(combo.current()) in stops and point is None else
+                            'Saved mob stop' if point else 'Automatic approach stop')
         combo.bind('<<ComboboxSelected>>',refresh);ttk.Label(body,textvariable=status).pack(anchor='w',pady=8)
         def pick(kind):
             if self.picture is None:return self.error('Capture the game first.')
@@ -437,6 +446,28 @@ class App(tk.Tk):
         def clear():
             row().clear();save(self.cfg);refresh()
         ttk.Button(body,text='Clear this boss’s positions',command=clear).pack(anchor='w')
+        ttk.Label(body,text='Optional mob-clearing stop · minimap X, Y').pack(anchor='w',pady=(12,2))
+        mob=ttk.Frame(body);mob.pack(anchor='w')
+        ttk.Entry(mob,textvariable=stop_x,width=6).pack(side='left')
+        ttk.Entry(mob,textvariable=stop_y,width=6).pack(side='left',padx=6)
+        def mob_stop(action):
+            stops=self.cfg.setdefault('mob_stops',{}).setdefault(map_key(editing),{})
+            key=str(combo.current())
+            if action=='save':
+                try:
+                    from legion.navigation import navigator_for_config
+                    from legion.preclear import staging_point
+                    x,y=int(stop_x.get()),int(stop_y.get())
+                    nav=navigator_for_config(dict(editing,avoidance_mode='Preview'))
+                    if staging_point(nav,[x,y]) is None:raise ValueError()
+                except (ValueError,TypeError,AttributeError):return self.error('Choose valid walkable minimap coordinates in this dungeon.')
+                stops[key]=[x,y]
+            elif action=='skip':stops[key]=None
+            else:stops.pop(key,None)
+            save(self.cfg);refresh()
+        for title,action in [('Save stop','save'),('Skip stop','skip'),('Automatic','auto')]:
+            ttk.Button(mob,text=title,command=lambda a=action:mob_stop(a)).pack(side='left',padx=3)
+        ttk.Label(body,textvariable=stop_status).pack(anchor='w')
         ttk.Button(body,text='Close',command=window.destroy).pack(anchor='e');refresh()
 
     def toggle_avoidance(self):
@@ -457,6 +488,9 @@ class App(tk.Tk):
         self.cfg['quest_teleport']=self.quest_teleport_var.get()
         save(self.cfg)
 
+    def save_mob_option(self):
+        self.cfg['clear_mobs']=self.clear_mobs_var.get();save(self.cfg)
+
     def collect(self):
         activity=self.activity_var.get()
         timer_seconds(self.cfg)
@@ -473,7 +507,7 @@ class App(tk.Tk):
         limit = self.max_var.get()
         if not 10 <= limit <= 7200: raise ValueError('Visual timeout must be 10–7200 seconds.')
         self.cfg.update(adb=self.adb_var.get(), serial=self.device_var.get(), bosses=n, runs=runs,
-                        mode=self.wait_mode.get(), max_wait=limit)
+                        mode=self.wait_mode.get(), max_wait=limit,clear_mobs=self.clear_mobs_var.get())
         while len(self.cfg['waits']) < n: self.cfg['waits'].append([90, 120])
         self.cfg['waits'] = self.cfg['waits'][:n]
         save(self.cfg)
@@ -513,7 +547,7 @@ class App(tk.Tk):
             try:
                 cfg=copy.deepcopy(self.cfg);cfg['avoidance_mode']='Dodge';cfg['catalog_id']=self.position_selection[0]
                 nav=navigator_for_config(cfg)
-                if nav is None:raise ValueError('Select Snakebog before saving map positions.')
+                if nav is None:raise ValueError('Select a supported mapped dungeon before saving map positions.')
                 point=record_point(self.picture,self.tap_point,self.cfg['panel'],nav.locate(self.picture,self.cfg['panel']))
             except Exception as exc:return self.error(str(exc))
             family,index,kind=self.position_selection
@@ -702,7 +736,7 @@ class App(tk.Tk):
             if skills:
                 details.insert('end','Configuration candidates:\n'+'\n'.join(f'• {s["shape"]}, {s["cast_ms"]/1000:g}s cast — {s["id"]}' for s in skills)+'\n\nMatched by internal boss number; assignment and on-screen detection are not live-verified.\n')
             else:details.insert('end','No warning-to-boss mapping resolved from the available configuration. This does not mean the boss has no warning.\n')
-            details.insert('end','\nDefault escape: recorded Go route, about three seconds or farther back. Optional positions require a supported, verified map (currently Snakebog Normal / Hero).')
+            details.insert('end','\nDefault escape: recorded Go route, about three seconds or farther back. Optional positions require a supported, verified map (RageAbyss, Snakebog and Dim Mine Normal / Hero).')
         def filter_rows(*args):
             shown[:]=[d for d in data['dungeons'] if search.get().lower() in (d['name']+' '+d['id']).lower()]
             listing.delete(0,'end')
@@ -880,7 +914,11 @@ if __name__=='__main__':
         server_file()
         from legion.config import assets
         from legion.navigation import MapNavigator
-        MapNavigator(assets()/'navigation'/'snakebog.npz')
+        from legion.navigation import MAP_REFERENCES
+        for name in MAP_REFERENCES.values():MapNavigator(assets()/'navigation'/f'{name}.npz')
+        from legion.leader import coordinate_templates
+        from legion.preclear import landmarks
+        coordinate_templates();assert len(landmarks())==3
         from legion.combat_panel import template
         for name in ('expand','collapse','leave','boss-frame','boss-percent'): template(name).load()
         from legion.quests import template as quest_template

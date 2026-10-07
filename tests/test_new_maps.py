@@ -1,0 +1,209 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch,Mock
+import cv2
+import numpy as np
+from PIL import Image,ImageDraw
+from legion.config import assets,load,save
+from legion.navigation import MapNavigator,MapView,navigator_for_config,map_family
+from legion.leader import read_coordinates,LeaderPosition
+from legion.avoidance import warm_floor_warning,DodgePlan
+from legion.positions import PositionController,boss_positions,grid_route
+from legion.joystick import escape_gesture
+from legion.warning_scan import SceneryReferences
+from legion.preclear import MobClearance,enemy_bars,encounter_point,staging_point,landmarks
+from test_joystick import scene
+
+
+class NewMapTests(unittest.TestCase):
+    def test_three_maps_and_hero_variants_select_distinct_assets(self):
+        for family,expected in [('f1001',(7500,4000)),('f1002',None),('f1003',(12237,5788))]:
+            for key in (family,'S_'+family):
+                nav=navigator_for_config(dict(catalog_id=key,avoidance_mode='Dodge'))
+                self.assertEqual(map_family(key),family)
+                if expected:self.assertEqual(tuple(nav.world_size),expected)
+                self.assertGreater(nav.grid.sum(),1000)
+                self.assertIsNone(navigator_for_config(dict(catalog_id=key,avoidance_mode='Off')))
+
+    def test_dim_scenery_matches_independent_user_coordinate_and_rejects_wrong_map(self):
+        im=Image.open(Path(__file__).parent/'fixtures/dim-mine-clearing.png')
+        nav=MapNavigator(assets()/'navigation/dim-mine.npz');view=nav.locate(im,None)
+        self.assertIsNotNone(view)
+        position=(view.screen_to_map@np.array([390,735,1]))/60
+        self.assertLess(np.linalg.norm(position-[156.5,28.5]),1)
+        self.assertIsNone(MapNavigator(assets()/'navigation/rageabyss.npz').locate(im,None))
+        self.assertIsNone(nav.locate(Image.new('RGB',im.size),None))
+
+    def test_rage_scenery_matches_recorded_minimap(self):
+        im=Image.open(Path(__file__).parent/'fixtures/rageabyss-scenery.png')
+        nav=MapNavigator(assets()/'navigation/rageabyss.npz');view=nav.locate(im,None)
+        self.assertIsNotNone(view)
+        position=(view.screen_to_map@np.array([390,im.height*.53,1]))/60
+        self.assertLess(np.linalg.norm(position-[88.5,25.5]),1)
+
+    def test_all_observed_landmarks_have_nearby_terrain_and_dim_stops_are_reachable(self):
+        for family,rows in landmarks().items():
+            nav=navigator_for_config(dict(catalog_id=family,avoidance_mode='Preview'))
+            for point in rows:self.assertIsNotNone(staging_point(nav,point),(family,point))
+        nav=MapNavigator(assets()/'navigation/dim-mine.npz')
+        self.assertFalse(nav.grid[22,102])
+        point=staging_point(nav,[102,22]);self.assertLessEqual(np.linalg.norm(point-[6150,1350]),85)
+        self.assertIsNotNone(grid_route(nav,[9390,1710],[9030,1830]))
+        self.assertIsNone(staging_point(nav,[-100,-100]))
+
+    def test_migrations_preserve_edits_skips_and_normal_hero_positions(self):
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,MINILEGION_DATA=folder):
+            cfg=load();self.assertFalse(cfg['clear_mobs'])
+            self.assertEqual(cfg['mob_stops']['f1003']['2'],[102,22])
+            self.assertIsNone(cfg['mob_stops']['f1003']['5'])
+            cfg['catalog_id']='S_f1003';self.assertEqual(boss_positions(cfg,3)['fight'],[9390,1710])
+            cfg['mob_stops']['f1003']['0']=None;cfg['boss_positions']['f1003']['3']['enabled']=False
+            save(cfg);again=load()
+            self.assertIsNone(again['mob_stops']['f1003']['0']);self.assertIsNone(boss_positions(again,3))
+            self.assertTrue(np.array_equal(encounter_point(again,0),np.array([60,53])*60+30))
+
+    def test_warm_floor_overlay_not_normal_shadow_gold_or_grey(self):
+        normal=np.array([[[233,163,30]]],np.int16)
+        self.assertTrue(warm_floor_warning(np.array([[[229,66,26]]]),normal)[0,0])
+        for current in [[[233,163,30]],[[150,70,20]],[[250,210,40]]]:
+            self.assertFalse(warm_floor_warning(np.array([current]),normal)[0,0])
+        self.assertFalse(warm_floor_warning(np.array([[[185,110,98]]]),np.array([[[170,160,140]]]))[0,0])
+
+
+class LeaderTests(unittest.TestCase):
+    def image(self,label):
+        im=Image.new('RGB',(780,1387));im.paste(Image.open(Path(__file__).parent/f'fixtures/minimap-{label}.png'),(580,280));return im
+
+    def test_read_held_out_recorded_labels_and_no_label(self):
+        for label,expected in [('201-34',(201,34)),('28-21',(28,21)),('156-28',(156,28))]:
+            self.assertEqual(read_coordinates(self.image(label)),expected)
+        self.assertIsNone(read_coordinates(Image.new('RGB',(780,1387))))
+
+    def test_coordinate_agreement_motion_outlier_and_terrain_guards(self):
+        image=Image.new('RGB',(780,1387));ground=np.full((1387,780),255,np.uint8)
+        view=MapView(np.float64([[1,0,9000],[0,1,980]]),ground,30,0)
+        leader=LeaderPosition()
+        with patch('legion.leader.read_coordinates',return_value=(156,28)):
+            self.assertIsNone(leader.locate(image,view,0))
+            self.assertEqual(leader.locate(image,view,.1),(390,730))
+        with patch('legion.leader.read_coordinates',return_value=(157,28)):
+            self.assertEqual(leader.locate(image,view,.2),(450,730))
+        with patch('legion.leader.read_coordinates',return_value=(160,28)):
+            self.assertIsNone(leader.locate(image,view,.3))
+        with patch('legion.leader.read_coordinates',return_value=(156,28)):
+            leader=LeaderPosition();leader.locate(image,view,1)
+            ground[730,390]=0;self.assertIsNone(leader.locate(image,view,1.1))
+            ground[730,390]=255;self.assertIsNone(leader.locate(image,view,2))
+
+
+class ReferenceBankTests(unittest.TestCase):
+    def test_failed_new_reference_can_fall_back_but_never_reuse_expired_pose(self):
+        old=Mock(captured=1.,points=np.zeros((30,1,2)),failure='expired')
+        fresh=Mock(captured=1.5,points=np.zeros((40,1,2)),failure='track-lost')
+        view=object();old.align.return_value=view;fresh.align.return_value=None
+        bank=SceneryReferences(fresh,old)
+        self.assertIs(bank.align(None,1.6,None),view);fresh.align.assert_called_once()
+        old.align.return_value=None
+        self.assertIsNone(bank.align(None,4,None))
+        newer=Mock(captured=4.,points=np.zeros((20,1,2)))
+        self.assertEqual(SceneryReferences(newer,bank).references,[newer])
+
+
+class GatherTests(unittest.TestCase):
+    def setup_gather(self):
+        im=scene();danger=np.zeros((1387,780),np.uint8);danger[600:850,200:500]=255
+        ground=np.full_like(danger,255);ground[:,745:]=0
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),ground,30,0)
+        plan=DodgePlan('candidate',danger,(720,735),(720,735),leader_verified=True)
+        control=PositionController(None,object(),gather_enabled=True)
+        control.phase='escape';control.warning_at=1.;control.last_escape_input=.8;control.last_escape_direction=np.array([1.,0.])
+        return im,plan,view,control
+
+    def test_edge_hold_works_before_viewport_boundary_and_is_short(self):
+        im,p,v,c=self.setup_gather();g=c.gather(p,v,p.danger,1.1)
+        self.assertEqual(g.purpose,'gather');gesture=escape_gesture(im,g)
+        self.assertIsNotNone(gesture);self.assertEqual(gesture[-1],250)
+        self.assertGreater(gesture[2],gesture[0])
+        self.assertIsNone(c.gather(p,v,p.danger,2.4))
+
+    def test_gather_needs_verified_clear_leader_recent_input_wall_and_away_direction(self):
+        for scenario in ('unverified','no-input','no-wall','toward','danger','off'):
+            im,p,v,c=self.setup_gather()
+            if scenario=='unverified':p.leader_verified=False
+            if scenario=='no-input':c.last_escape_input=None
+            if scenario=='no-wall':v.walkable[:]=255
+            if scenario=='toward':c.last_escape_direction=np.array([-1.,0.])
+            if scenario=='danger':p.danger[735,720]=255
+            if scenario=='off':c.gather_enabled=False
+            self.assertIsNone(c.gather(p,v,p.danger,1.1),scenario)
+        im,p,v,c=self.setup_gather();g=c.gather(p,v,p.danger,1.1)
+        g.gather_direction=(-1.,0.);g.mapped_ground[:,650:670]=0
+        self.assertIsNone(escape_gesture(im,g))
+
+
+class MobClearTests(unittest.TestCase):
+    def test_runner_staging_sends_only_joystick_then_returns_for_go(self):
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=1;return self.elapsed
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=Device([scene()]);runner=Runner(device,cfg,Clock());runner.panel_policy.hidden=True
+        runner.ensure_combat_screen=lambda im:None
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',return_value=(390,750)),patch('legion.preclear.enemy_bars',return_value=0):
+            self.assertTrue(runner.clear_approach(0))
+        self.assertEqual(device.taps,[]);self.assertEqual(len(device.swipes),1)
+        self.assertEqual(device.swipes[0][-1],625)
+        self.assertFalse(runner.in_combat)
+
+    def test_runner_saved_skip_has_no_capture_or_input(self):
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg.update(catalog_id='S_f1003',mob_stops={'f1003':{'5':None}})
+        device=Device([scene()]);runner=Runner(device,cfg,FastControl())
+        self.assertFalse(runner.clear_approach(5))
+        self.assertEqual(device.index,0);self.assertFalse(device.swipes or device.taps)
+
+    def test_stop_prevents_staging_input(self):
+        from legion.engine import Runner,Stopped
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=Device([scene()]);control=FastControl();control.stop.set()
+        runner=Runner(device,cfg,control)
+        with self.assertRaises(Stopped):runner.clear_approach(0)
+        self.assertFalse(device.swipes or device.taps)
+
+    def test_travel_stop_and_wait_for_trailing_mobs(self):
+        state=MobClearance([2000,1000]);state.travel_to([1000,1000])
+        self.assertEqual(state.update([500,1000],0,3),'return')
+        self.assertEqual(state.update([990,1000],1,2),'stop')
+        state.input_stopped(1)
+        self.assertEqual(state.update([1000,1000],2,0),'settle')
+        self.assertEqual(state.update([1000,1000],7,0),'settle')
+        state.update([1000,1000],8,1)
+        self.assertEqual(state.update([1000,1000],9,0),'settle')
+        self.assertEqual(state.update([1000,1000],12.1,0),'cleared')
+
+    def test_missing_position_drift_and_boss_do_not_claim_clearance(self):
+        for kind in ('unknown','drift','boss'):
+            state=MobClearance([2000,1000]);state.travel_to([1000,1000]);state.input_stopped(1)
+            state.update([1000,1000],2,0)
+            result=state.update(None if kind=='unknown' else [1300,1000] if kind=='drift' else [1000,1000],10,0,kind=='boss')
+            self.assertNotEqual(result,'cleared')
+        state=MobClearance([1000,1000]);self.assertEqual(state.update([950,1000],0,0),'too-close')
+
+    def test_health_bar_frames_required_not_red_shapes_or_green_party_bars(self):
+        im=Image.new('RGB',(780,1387),(140,140,140));d=ImageDraw.Draw(im)
+        d.ellipse((220,500,520,800),fill=(220,20,20));self.assertEqual(enemy_bars(im,None),0)
+        d.rectangle((200,420,300,430),fill='black');d.rectangle((202,422,297,427),fill=(210,40,35))
+        self.assertEqual(enemy_bars(im,None),1)
+        d.rectangle((200,420,300,430),fill='black');d.rectangle((202,422,297,427),fill=(20,210,35))
+        self.assertEqual(enemy_bars(im,None),0)

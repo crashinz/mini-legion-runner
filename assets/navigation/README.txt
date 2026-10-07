@@ -29,3 +29,22 @@ Camera registration is recomputed on each planned movement, without process
 memory, network interception, or injected game code. A weak or missing fit is
 not reused. These are static obstacles: runtime gates, actors, warning areas,
 and party formation are not encoded in this reference.
+
+
+0.3.0rc14 adds map resources 2001 (RageAbyss) and 2003 (Dim Mine).
+Normal and Hero variants share these references. World dimensions: 7500x4000
+and 12237x5788; grids 67x126 and 97x204 with 2066 and 3842 walkable cells.
+The same public asset URL scheme and decoder are used. build_navigation.py
+rebuilds these developer assets; no network access is needed at runtime.
+Their reference SIFT threshold is .012 to retain low-contrast scenery.
+
+coordinate-digits.npz contains small normalized monochrome glyph masks from
+manually annotated minimap labels (digits, parentheses, comma). No account
+identity or screenshots are stored in it. Parsing requires every glyph to
+match, correct punctuation, initial temporal agreement, plausible subsequent
+movement, and a current registered walkable position. Labels map to the
+centres of 60x60 logic cells, as defined by the inspected ThingUtils client.
+
+boss-landmarks.json contains manually read encounter coordinates from the
+October 6 Snakebog, Dim Mine and RageAbyss recordings. They are approximate
+party positions, not exact boss spawn positions or guaranteed aggro bounds.
