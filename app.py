@@ -920,7 +920,7 @@ if __name__=='__main__':
         from legion.preclear import landmarks
         coordinate_templates();assert len(landmarks())==3
         from legion.combat_panel import template
-        for name in ('expand','collapse','leave','boss-frame','boss-percent'): template(name).load()
+        for name in ('expand','collapse','leave','boss-frame','boss-percent','friendly-pet-paw','black-leopard-name'): template(name).load()
         from legion.quests import template as quest_template
         for name in ('world','repeat','repeat-video','repeat-details','teleport','teleport-orb','teleport-prefix','complete','accept','gratz','confirm'): quest_template(name).load()
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()

@@ -1028,7 +1028,13 @@ class Runner:
                         self.emit('stage',f'Following Go toward the mob stop for boss {index+1}')
                         self.log(f'Boss {index+1}: Go handles the approach; joystick takes over near the mob stop.')
                         continue
-                phase=state.update(world,now,enemy_bars(image,panel))
+                bar_details={}
+                enemies=enemy_bars(image,panel,details=bar_details)
+                phase=state.update(world,now,enemies)
+                if phase=='settle' and world is not None and now-last_status>=5:
+                    self.log(f"Mob stop: waiting for trailing mobs; {enemies} enemy bar(s), "
+                             f"{bar_details.get('friendly_pets',0)} recognized pet bar(s) ignored.")
+                    last_status=now
                 if phase=='too-close':
                     self.log(f'Boss {index+1}: already inside the approach margin; no safe earlier stopping point was observed. Mob clearance unverified.')
                     return False

@@ -7,6 +7,7 @@ import numpy as np
 from .config import assets
 from .navigation import map_family
 from .avoidance import world_mask
+from .combat_panel import template
 
 
 @lru_cache(maxsize=1)
@@ -46,24 +47,52 @@ def near_staging(point,stop,landmark=None):
                 np.linalg.norm(point-landmark)<=np.linalg.norm(stop-landmark)+180)
 
 
-def enemy_bars(image,panel):
+def friendly_pet_bar(rgb,x,y,width):
+    """Recognize the pet badge plus its name, tied to this specific HP bar.
+
+    Followers use red HP outside PvP in HeadFollower.updateHpColor. HP numbers
+    and white names are also used by monsters, so neither is sufficient alone.
+    Requiring both cues avoids hiding a nearby enemy behind an unrelated pet.
+    """
+    h,w=rgb.shape[:2]
+    badge=rgb[max(0,y-29):min(h,y+25),max(0,x-44):min(w,x+5)]
+    center=x+width/2
+    name=rgb[max(0,y-86):max(0,y-25),max(0,round(center-110)):min(w,round(center+110))]
+    def match(area,target,threshold,white=False):
+        if not area.size:return False
+        if white:area=(area.min(axis=2)>170).astype(np.uint8)*255
+        for scale in (.9,.95,1.,1.05,1.1):
+            tw,th=round(target.width*scale),round(target.height*scale)
+            if tw>area.shape[1] or th>area.shape[0]:continue
+            pixels=np.asarray(target.resize((tw,th)))
+            if white:pixels=(pixels.min(axis=2)>170).astype(np.uint8)*255
+            if cv2.minMaxLoc(cv2.matchTemplate(area,pixels,cv2.TM_CCOEFF_NORMED))[1]>=threshold:return True
+        return False
+    return (match(badge,template('friendly-pet-paw'),.83) and
+            match(name,template('black-leopard-name'),.80,white=True))
+
+
+def enemy_bars(image,panel,details=None):
     """Count framed red HP bars, never red warning areas or character bodies.
 
-    Red pets may also count. This deliberately delays clearance rather than
-    treating an ambiguous red bar as proof that the remaining mobs are gone.
+    Recognized friendly pet bars are excluded. Unclear or unfamiliar badges
+    still count, rather than treating an ambiguous bar as defeated enemies.
     """
     rgb=np.asarray(image.convert('RGB'));r,g,b=rgb.astype(np.int16).transpose(2,0,1)
     red=((r>105)&(r>g*1.55)&(r>b*1.4)&(g<125)).astype(np.uint8)*255
     allowed=world_mask(image.size,panel);red[allowed==0]=0
     red=cv2.morphologyEx(red,cv2.MORPH_OPEN,np.ones((2,5),np.uint8))
     _,_,stats,_=cv2.connectedComponentsWithStats(red)
-    count=0;h,w=red.shape;dark=rgb.max(axis=2)<85
+    count=0;pets=0;h,w=red.shape;dark=rgb.max(axis=2)<85
     for x,y,bw,bh,area in stats[1:]:
         if not (20<=bw<=170 and 2<=bh<=10 and bw/bh>=5 and area>=bw*bh*.65):continue
         if x<2 or y<3 or x+bw+2>=w or y+bh+3>=h:continue
         top=dark[y-3:y,x:x+bw].mean(axis=1).max()
         bottom=dark[y+bh:y+bh+3,x:x+bw].mean(axis=1).max()
-        if top>.7 and bottom>.7:count+=1
+        if top>.7 and bottom>.7:
+            if friendly_pet_bar(rgb,x,y,bw):pets+=1
+            else:count+=1
+    if details is not None:details.update(enemies=count,friendly_pets=pets)
     return count
 
 

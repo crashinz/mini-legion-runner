@@ -172,6 +172,25 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_recorded_pet_cannot_hold_mob_clearance_but_nearby_enemy_still_does(self):
+        image=Image.open(Path(__file__).parent/'fixtures/marned-pet-stop.png')
+        details={}
+        self.assertEqual(enemy_bars(image,None,details),0)
+        self.assertEqual(details,{'enemies':0,'friendly_pets':1})
+        state=MobClearance([3000,1500]);state.travel_to([2850,1590]);state.input_stopped(0)
+        for t in (5,6,7):self.assertEqual(state.update([2850,1590],t,enemy_bars(image,None)),'settle')
+        self.assertEqual(state.update([2850,1590],8,enemy_bars(image,None)),'cleared')
+        enemy=image.copy();draw=ImageDraw.Draw(enemy)
+        draw.rectangle((480,720,583,732),fill='black')
+        draw.rectangle((483,723,580,728),fill=(210,25,30))
+        self.assertEqual(enemy_bars(enemy,None),1)
+
+    def test_pet_exclusion_requires_its_own_badge_and_name(self):
+        image=Image.open(Path(__file__).parent/'fixtures/marned-pet-stop.png')
+        for box in ((340,704,373,760),(350,650,485,690)):
+            unclear=image.copy();ImageDraw.Draw(unclear).rectangle(box,fill=(100,100,100))
+            self.assertEqual(enemy_bars(unclear,None),1)
+
     def test_go_handles_far_travel_then_stationary_joystick_cancels_near_stop(self):
         import time
         from legion.engine import Runner,Stopped

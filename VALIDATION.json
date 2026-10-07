@@ -3801,8 +3801,8 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc16",
-  "latest_validation": "go_first_mob_stops_0.3.0rc16",
+  "latest_version": "0.3.0rc17",
+  "latest_validation": "pet_bar_mob_clearance_0.3.0rc17",
   "ed_van_offline_partial_unreleased": {
     "date": "2026-10-06",
     "base_version": "0.3.0rc14",
@@ -4064,5 +4064,114 @@
       "legion/__init__.py": "658ae6f88f0821e64cb21badcb46f6ed0b7499209acf18ec78b8bfb177379dd3",
       "GUIDE.html": "c6fdc0c52be128255e9327e5d6d9c2db1bd450db0db4249f26f7449685078cb9"
     }
+  },
+  "pet_bar_mob_clearance_0.3.0rc17": {
+    "date": "2026-10-07",
+    "version": "0.3.0rc17",
+    "regression_tests": 318,
+    "regression_result": "PASS",
+    "problem": "Mob clearance at Marned (47,26) counted the friendly Black Leopard red HP bar as a remaining enemy.",
+    "changes": [
+      "Require the paw badge and Black Leopard name anchored to the same HP bar to exclude this known friendly pet. Unknown or occluded pets remain conservatively counted.",
+      "Log enemy and recognized pet counts during mob clearance."
+    ],
+    "game_code_evidence": "HeadFollower.updateHpColor uses red outside special PvP modes. Both monsters and followers can show white names and HP numbers, so those cues alone are insufficient.",
+    "live_read_only_checks": [
+      {
+        "enemies": 0,
+        "friendly_pets": 1,
+        "coordinates": [
+          47,
+          26
+        ]
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1,
+        "coordinates": [
+          47,
+          26
+        ]
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1,
+        "coordinates": [
+          47,
+          26
+        ]
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1,
+        "coordinates": [
+          47,
+          26
+        ]
+      }
+    ],
+    "regression_cases": [
+      "Recorded pet-only scene permits clearance after the existing settle/quiet period.",
+      "Separate nearby enemy still blocks clearance.",
+      "Missing pet badge or missing pet name does not exclude the red bar."
+    ],
+    "source_checks": [
+      {
+        "check": "--self-test",
+        "exit": 0,
+        "output": "Mini Legion Runner assets and imports OK\n"
+      },
+      {
+        "check": "--smoke-test",
+        "exit": 0,
+        "output": ""
+      }
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc17",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc17",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1196,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc17",
+      "executable_sha256": "11ff427fd04b73c4c8843f023de43580fb4e4d45283739b68f405addabf1ba6c",
+      "archive_sha256": "0a5d1bd066cfcd4b8596be4f2e0123171787c42ed018775259f45983c5bd8f2f"
+    },
+    "archive_verified_files": 1196,
+    "previous_version_live_evidence": "rc16 log confirms Go-first approach to Elli Red stop, mob clearance, resumed Go and skull-confirmed defeat; then Go-first approach and arrival at Marned stop before the pet stall.",
+    "limits": [
+      "Installed-version continuation through the Marned stop still requires a live run.",
+      "No new dungeon entry or game movement was used for these checks.",
+      "Five seconds without casts is not implemented as a clearance override.",
+      "Ed Van early warning avoidance remains unresolved."
+    ],
+    "source_sha256": {
+      "app.py": "716d207b8eeb9dcbae178a743011ced0a6854bffec3122b26e095bd37f2056e3",
+      "legion/__init__.py": "57235aff8a3a7d6e693cb599aaceefcb991d828840b0f10dea2ff45117b6243e",
+      "legion/preclear.py": "49d2464151c46c5a8447139ae5cacf207a643865c06f94fe165b5b02ae7e375a",
+      "legion/engine.py": "1c84617d7ae47101097646da46ae16b6e1daab1762fa62e271734c2000fe7b52",
+      "GUIDE.html": "0a8f211c1600c768f965599cfca502fd715d8089bf406f21516f3aecda8ac3aa",
+      "assets/combat/friendly-pet-paw.png": "55a22c06d452a4cead0e9dc3a4a3f07976733b4cfdd7b593bbcc24d798062eab",
+      "assets/combat/black-leopard-name.png": "0a6c5e294f3b39c7a1e4ea130c29ee9d4a49d054bb6331c7c36a8394a966a1d7"
+    },
+    "live_status": "Installed and reopened idle with saved Dim Mine settings: 7 bosses, 1 dungeon, avoidance and mob clearing enabled. Desktop shortcut updated."
   }
 }
