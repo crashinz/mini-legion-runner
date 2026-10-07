@@ -166,7 +166,7 @@ class CombatPanelTests(unittest.TestCase):
         runner.panel_policy.hidden=True
         runner.ensure_combat_screen=Mock()
         runner.panel_policy.update=Mock(side_effect=['expand',None])
-        def toggle(image,kind):
+        def toggle(image,kind,**kwargs):
             self.assertEqual(kind,'expand');runner.panel_policy.hidden=False;return True
         runner.toggle_boss_panel=Mock(side_effect=toggle)
         runner.visible=Mock(return_value={7:object()})
@@ -175,7 +175,53 @@ class CombatPanelTests(unittest.TestCase):
         with patch('legion.engine.boss_bar',return_value=False):runner.wait_with_avoidance(7)
         self.assertEqual(runner.visible.call_count,2)
         runner.toggle_boss_panel.assert_called_once()
-        runner.seek.assert_not_called();runner.observe_warning.assert_not_called()
+        runner.seek.assert_not_called();runner.observe_warning.assert_called_once()
+
+    def test_warning_is_evaluated_before_panel_and_prevents_toggle(self):
+        from types import SimpleNamespace
+        for state in ('checking','candidate','blocked','holding'):
+            cfg=config();cfg['avoidance_mode']='Dodge'
+            runner=Runner(Device([scene()]),cfg,FastControl())
+            runner.panel_policy.hidden=True
+            runner.ensure_combat_screen=Mock()
+            runner.panel_policy.update=Mock(return_value='expand')
+            runner.toggle_boss_panel=Mock()
+            runner.seek=Mock()
+            def observe(image):
+                runner.panel_policy.update.assert_not_called()
+                runner.control.stop.set()
+                return SimpleNamespace(state=state)
+            runner.observe_warning=observe
+            with self.assertRaises(Stopped):runner.wait_with_avoidance(0)
+            runner.toggle_boss_panel.assert_not_called()
+            runner.seek.assert_not_called()
+
+    def test_combat_toggle_does_not_block_scanning_for_a_screenshot_or_retap(self):
+        runner=Runner(Device([scene()]),config(),FastControl())
+        runner.capture_started=time.monotonic();runner.native_size=(780,1387)
+        runner.screen=Mock(side_effect=AssertionError('Blocking screenshot'))
+        with patch('legion.engine.dungeon_visible',return_value=True),patch('legion.engine.panel_control',return_value=Mock(x=340,y=760)):
+            self.assertTrue(runner.toggle_boss_panel(scene(),'expand',deferred=True))
+            self.assertFalse(runner.toggle_boss_panel(scene(),'expand',deferred=True))
+        self.assertEqual(len(runner.adb.taps),1)
+        self.assertFalse(runner.control.waits)
+        runner.screen.assert_not_called()
+
+    def test_missing_boss_row_cannot_start_scrolling_during_warning(self):
+        from types import SimpleNamespace
+        for state in ('checking','candidate','blocked','holding'):
+            runner=Runner(Device([scene()]),config(),FastControl())
+            runner.ensure_combat_screen=Mock();runner.visible=Mock(return_value={})
+            runner.panel_policy.update=Mock(return_value=None)
+            runner.seek=Mock();calls=[]
+            def observe(image):
+                calls.append(state)
+                if len(calls)==4:runner.control.stop.set()
+                return SimpleNamespace(state=state)
+            runner.observe_warning=observe
+            with self.assertRaises(Stopped):runner.wait_with_avoidance(0)
+            self.assertEqual(len(calls),4)
+            runner.seek.assert_not_called()
 
     def test_toggle_rejects_old_frames_and_respects_stop(self):
         cfg=config();runner=Runner(Device([scene()]),cfg,FastControl())

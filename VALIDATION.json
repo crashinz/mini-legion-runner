@@ -3146,5 +3146,331 @@
       "replay_reactions.py": "51041cc46617478d8588b81279f36d5347e841a67dc06c16911ee3e4cf1f99c2",
       "reaction_benchmark.py": "9a165c85e5ce3b9733377a2b8ab792f7a0a8da2716f0fbb8d6f249efdc6881d0"
     }
+  },
+  "avoidance_capture_panel_0.3.0rc13": {
+    "version": "0.3.0rc13",
+    "date": "2026-10-06",
+    "regression_tests": 287,
+    "regression_result": "PASS",
+    "changes": [
+      "Evaluate current warning before optional DG Goal toggles or missing-row searches.",
+      "Verify combat toggles on subsequent live frames without a blocking PNG capture.",
+      "Retain expiring registered warning history across panel changes; discard old-layout published samples.",
+      "Decode complete scrcpy 5 packets and use encoder timestamps for source-age checks and diagnostics.",
+      "Add viewport-aligned October 6 Vexis and Algar recording benchmark cases."
+    ],
+    "source_check": "app.py --self-test passed",
+    "regression_evidence": "Full suite includes first H264 frame delivery without a following frame, timestamp backlog, panel priority and scanner layout races.",
+    "recorded_run_review": {
+      "vexis": "First visible growing warning around 227.7-227.9s; main-character health drop by 230.8s; visible escape movement around 231.4-231.6s.",
+      "algar": "First warning around 316.8-316.9s; visible movement around 318.1-318.2s; main-character health 100 at 318.7s and 72 at 319.0s.",
+      "limitation": "Health correlation does not identify damage source or measure all five characters."
+    },
+    "new_recording_replays": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Vexis Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.328,
+              "delay_interval": [
+                0.428,
+                0.628
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 14.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 2,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.297,
+              "delay_interval": [
+                0.397,
+                0.597
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 14.0,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 3,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.25,
+              "delay_interval": [
+                0.35,
+                0.55
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 14.2,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.328,
+              "delay_interval": [
+                0.428,
+                0.528
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 13.3,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.297,
+              "delay_interval": [
+                0.397,
+                0.497
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 14.2,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.265,
+              "delay_interval": [
+                0.365,
+                0.465
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 14.6,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "original_recording_spot_checks": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Sareal",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.078,
+              "delay_interval": [
+                0.478,
+                0.511
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.36,
+              "delay_interval": [
+                0.36,
+                0.46
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 14.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.312,
+              "delay_interval": [
+                0.412,
+                0.479
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.453,
+              "delay_interval": [
+                0.52,
+                0.586
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.7,
+          "guard_failures": 8
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "read_only_capture": {
+      "decoded_frames": 319,
+      "samples": 294,
+      "clock": "android-uptime estimate",
+      "clock_uncertainty_seconds": 0.067,
+      "minimum_observed_source_age_seconds": 0.077,
+      "maximum_observed_source_age_seconds": 0.282,
+      "fallback": false,
+      "inputs_sent": 0,
+      "new_dungeon_entries": 0
+    },
+    "limitations": [
+      "Four of six new-recording trials exceeded the conservative 0.5-second first-visible-warning-to-simulated-input target.",
+      "Replays do not measure the live capture transport or Android movement response.",
+      "No new live dodge test or verified full-party clearance. The observed live command-to-visible-movement gap has not been causally isolated.",
+      "Unknown encoder clock domains use relative timestamps, which cannot measure initial transport delay.",
+      "Original Algar footage still produces control-guard failures on some frames."
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc13",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc13",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1188,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc13",
+      "executable_sha256": "df1026e3d11ff2cee1dd57b7999b355850f54cd23fdbd6bb276acf706d47d965",
+      "archive_sha256": "cea003837f715732a138ec78e234ff3f5ec5b9acb5bb78de2268c06e0fa6c84f"
+    },
+    "deployment": "Verified rc12 was finished, closed it, updated the desktop shortcut and opened rc13 idle and connected. Settings retained; no dungeon or quest run started.",
+    "source_sha256": {
+      "app.py": "c46a4d870d3c7180a4173715cc2cec60786f018d396e8af40fa74bf86ba14645",
+      "GUIDE.html": "7b3f9abb44b6e7debbe5661f5c6df7d6723fdc928aeb1f6e11cc60e92e60b94a",
+      "legion/__init__.py": "b7bfdc5f951ff355e4885ae5162f4bfd7d6189519f3bbbdb0743271129817e06",
+      "legion/capture.py": "4016565344ce4b5512bb6d256f1e8d660cfd31f9c2ef7d3377bf32305f7a8f04",
+      "legion/video_packets.py": "8e59873f0181ddf69c8589cacebe0077d2c61be14a20034eea9e24ab3970e923",
+      "legion/engine.py": "79ae39417953a4a8f9c5791de1090f7178840f59e951763a3299a8fa11ca687e",
+      "legion/warning_scan.py": "01565b353c88c03a57a8da227c7567990c05c93636226c2047b3e9d4bf6c7eaa",
+      "tests/test_capture.py": "284a281d42f78ef8b3f07db8907867e5817022e7ba57574a2b1f016d298d193a",
+      "tests/test_video_packets.py": "6dd62119bef4ac9e77fc1b9c92ae9aa411b5760af55c4c50f3af5fb15f31aac5",
+      "tests/test_combat_panel.py": "e4d8d29dd8ada0dd3c88d64159e7016e353a3df54bef372ae46f1d801e2f54b3",
+      "tests/test_warning_scan.py": "d256a2df40bbddcd7594d679555c35f248c3fc865ffb04188d5b4e9b091a4640",
+      "reaction_benchmark.py": "0cc55c2b640e59118b3ea6f4a8dc7eaf6fd639773f6774a2738774db5b2fca63",
+      "replay_reactions.py": "b4fd85a58da6e43075351e9044224f3c77d583ddfc3e0a8309febedb62e30a2c"
+    }
   }
 }

@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import numpy as np
 
 from replay_reactions import replay
 
@@ -19,6 +20,16 @@ CASES={
     'Algar':dict(file='Screen Recording 2026-10-04 215405.mp4',crop=[0,34,784,1428],start=24,end=63,
                  episodes=[dict(onset=[30.833,30.900],end=37),dict(onset=[55.867,55.933],end=62)]),
 }
+
+# Fixed viewport registration measured against the live diagnostic frame,
+# not fitted to warning locations. This recording includes a small border.
+OCT6_TRANSFORM=[[.993656758,-.000028628921,-2.95469236],[-.00000331618212,.994253850,1.00558737]]
+CASES.update({
+    'Vexis Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=224,end=234,
+                     transform=OCT6_TRANSFORM,episodes=[dict(onset=[227.7,227.9],end=234)]),
+    'Algar Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=310,end=323,
+                     transform=OCT6_TRANSFORM,episodes=[dict(onset=[316.8,316.9],end=323)]),
+})
 
 
 def evaluate(result,episodes,limit=.5):
@@ -40,14 +51,16 @@ def evaluate(result,episodes,limit=.5):
                 scanner_fps=result['scanner']['checks_per_second'],guard_failures=len(result['guard_failures']))
 
 
-def benchmark(video_dir,output,repeats=3):
+def benchmark(video_dir,output,repeats=3,cases=None):
     trials=[];output.mkdir(parents=True,exist_ok=True)
     for name,case in CASES.items():
+        if cases is not None and name not in cases:continue
         for repeat in range(1,repeats+1):
             print(f'Replay {name} {repeat}/{repeats} (offline)',flush=True)
             destination=output/f'{name.lower()}-{repeat}'
             with contextlib.redirect_stdout(io.StringIO()):
-                result=replay(video_dir/case['file'],case['crop'],case['start'],case['end'],destination,False)
+                transform=np.array(case['transform']) if 'transform' in case else None
+                result=replay(video_dir/case['file'],case['crop'],case['start'],case['end'],destination,False,transform)
             row=dict(boss=name,trial=repeat,**evaluate(result,case['episodes']))
             trials.append(row);print(json.dumps(row),flush=True)
     report=dict(passed=all(row['passed'] for row in trials),target_seconds=.5,trials=trials,
@@ -61,7 +74,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('video_dir',type=Path);parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--repeats',type=int,default=3)
+    parser.add_argument('--cases',nargs='+',choices=list(CASES),help='Run selected recordings without emulator inputs.')
     args=parser.parse_args()
     if args.repeats<1:parser.error('--repeats must be positive')
-    report=benchmark(args.video_dir,args.output,args.repeats)
+    report=benchmark(args.video_dir,args.output,args.repeats,args.cases)
     raise SystemExit(0 if report['passed'] else 1)

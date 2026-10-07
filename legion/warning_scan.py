@@ -299,6 +299,8 @@ class FastWarningScanner:
         self.capture = capture
         self.floor_executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='Floor warnings')
         self.detector = FlashEvidence(panel,anchor,self.floor_executor)
+        self.panel=panel
+        self.panel_generation=0
         self.lock = threading.Lock()
         self.stopped = threading.Event()
         self.signal = None
@@ -323,18 +325,21 @@ class FastWarningScanner:
 
     def set_reference(self,image,view,captured,panel=None,check_panel=False):
         if view is None or view.background is None:return
-        if not check_panel:panel=self.detector.panel
+        if not check_panel:panel=self.panel
         reference=SceneryReference(image,view,captured,panel)
         with self.lock:
-            if not check_panel or panel==self.detector.panel:self.reference=reference
+            if not check_panel or panel==self.panel:self.reference=reference
 
     def set_panel(self,panel):
         with self.lock:
-            self.detector=FlashEvidence(panel,self.detector.anchor,self.floor_executor)
-            self.reference=None
+            if panel==self.panel:return
+            self.panel=panel
+            self.panel_generation+=1
             self.signal=None
             self.latest_sample=None
-            self.memory=WarningMemory()
+            # The worker owns temporal state. Registered history remains in map
+            # coordinates across a HUD change; new masks exclude the new panel.
+            # Discard old published samples, not the growing-rim observations.
 
     def sample(self,after=0.,max_age=.45):
         with self.lock:sample=self.latest_sample
@@ -388,6 +393,7 @@ class FastWarningScanner:
 
     def _run(self):
         last = 0.
+        generation=-1
         try:
             while not self.stopped.is_set():
                 started = time.monotonic()
@@ -395,16 +401,25 @@ class FastWarningScanner:
                 if frame is not None:
                     native, captured = frame
                     image = normalized(native)
-                    with self.lock:detector,reference,memory=self.detector,self.reference,self.memory
+                    with self.lock:
+                        detector,reference,memory=self.detector,self.reference,self.memory
+                        current,panel=self.panel_generation,self.panel
+                    if generation!=current:
+                        detector.panel=panel
+                        detector.previous=None;detector.previous_at=None
+                        generation=current
                     mask = detector.observe(image, captured, reference)
                     health = read_health(image)
                     enemies=boss_bar(image)
                     last = captured
                     with self.lock:
-                        if detector is not self.detector:continue
+                        if current!=self.panel_generation:continue
                         self.timing(enemies,mask is not None,captured)
                         memory.observe(mask,detector.view,captured)
                         retained=memory.project(detector.view,captured,image.size) if mask is None else None
+                        if retained is not None:
+                            retained=cv2.bitwise_and(retained,world_mask(image.size,panel))
+                            if not retained.any():retained=None
                         active=mask if mask is not None else retained
                         self.latest_sample=ScanFrame(native,captured,image,active,
                             detector.view,memory.onset if active is not None else None,retained is not None,detector.raw)

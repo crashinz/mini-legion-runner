@@ -15,6 +15,45 @@ from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_panel_change_preserves_registered_evidence_but_discards_published_pixels(self):
+        scanner=object.__new__(FastWarningScanner)
+        scanner.lock=threading.Lock();scanner.panel=None;scanner.panel_generation=0
+        scanner.detector=FlashEvidence(None);scanner.reference=object()
+        scanner.memory=WarningMemory();memory=scanner.memory
+        mask=np.zeros((300,400),np.uint8);mask[100:130,100:130]=255
+        scanner.memory.observe(mask,self.ring_view(),10)
+        rings=scanner.detector.rings;reference=scanner.reference
+        scanner.latest_sample=object();scanner.signal=object()
+        scanner.set_panel(PANEL)
+        self.assertIs(scanner.memory,memory);self.assertIs(scanner.reference,reference)
+        self.assertIs(scanner.detector.rings,rings)
+        self.assertIsNone(scanner.latest_sample);self.assertIsNone(scanner.signal)
+        self.assertEqual(scanner.panel_generation,1)
+        self.assertTrue(scanner.memory.project(self.ring_view(),10.2,(400,300)).any())
+        self.assertIsNone(scanner.memory.project(self.ring_view(),11.3,(400,300)))
+
+    def test_panel_change_during_processing_cannot_publish_old_layout_sample(self):
+        entered=threading.Event();release=threading.Event()
+        image=scene()
+        class Capture:
+            delivered=False
+            def latest(self,after=0):
+                if self.delivered:return None
+                self.delivered=True;return image,time.monotonic()
+        def process(detector,*args):
+            entered.set();release.wait(2)
+            detector.view=None;detector.raw=np.zeros((1387,780),np.uint8)
+            return None
+        with patch.object(FlashEvidence,'observe',process):
+            scanner=FastWarningScanner(Capture(),None)
+            try:
+                self.assertTrue(entered.wait(2));scanner.set_panel(PANEL);release.set()
+                scanner.close()
+                self.assertEqual(scanner.frames,0)
+                self.assertIsNone(scanner.latest_sample)
+                self.assertIsNone(scanner.error)
+            finally:release.set();scanner.close()
+
     def ring_view(self,shift=0):
         return SimpleNamespace(screen_to_map=np.float64([[1,0,shift],[0,1,0]]))
 

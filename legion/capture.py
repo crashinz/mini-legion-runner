@@ -8,9 +8,11 @@ import socket
 import subprocess
 import threading
 import time
+from fractions import Fraction
 
 from .adb import DeviceError, LiveCapture
 from .config import assets
+from .video_packets import VideoPackets,FrameClock
 
 SERVER_VERSION = '5.0'
 SERVER_SHA256 = '26cbc9ad0aced6c2282455bef4fb43462605c1f8758c74b4ab1dbf818c229daa'
@@ -42,6 +44,9 @@ class FastCapture:
         self.port = None
         self.remote_pid = None
         self.log_thread = None
+        self.clock=FrameClock()
+        self.source_age=None
+        self.decoded_frames=0
         self.scid = f'{secrets.randbits(31):08x}'
         self.thread = threading.Thread(target=self._run, daemon=True, name='Direct LDPlayer video')
         self.thread.start()
@@ -78,6 +83,16 @@ class FastCapture:
         remote = f'/data/local/tmp/mini-legion-video-{SERVER_VERSION}.jar'
         self.adb.run('push', path, remote, timeout=4)
         self._check()
+        samples=[]
+        for _ in range(3):
+            started=time.monotonic()
+            try:uptime=float(self.adb.run('shell','cat','/proc/uptime',timeout=2).split()[0])
+            except (DeviceError,ValueError,IndexError):break
+            ended=time.monotonic();self._check()
+            samples.append((ended-started,started-uptime-.01))
+        if samples:
+            roundtrip,offset=min(samples)
+            self.clock=FrameClock(offset,roundtrip+.02)
         self.port = int(self.adb.run('forward', 'tcp:0', f'localabstract:scrcpy_{self.scid}', timeout=3))
         self._check()
         # These shell tokens are constants or generated hex; no user text is
@@ -85,7 +100,8 @@ class FastCapture:
         command = (f'echo MINI_LEGION_VIDEO_PID=$$; CLASSPATH={remote} exec app_process / '
                    f'com.genymobile.scrcpy.Server {SERVER_VERSION} scid={self.scid} '
                    'tunnel_forward=true audio=false control=false clipboard_autosync=false '
-                   'cleanup=false power_on=false raw_stream=true video_bit_rate=6000000 max_fps=30')
+                   'cleanup=false power_on=false send_device_meta=false send_dummy_byte=false '
+                   'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 max_fps=30')
         self.process = subprocess.Popen(
             [self.adb.executable, '-s', self.adb.serial, 'shell', command],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -125,24 +141,41 @@ class FastCapture:
         self.connection.settimeout(2)
         codec = av.CodecContext.create('h264', 'r')
         codec.thread_count = 1
+        packets=VideoPackets()
         last_conversion = 0.
         while chunk:
             self._check()
             received = time.monotonic()
             newest = None
-            for packet in codec.parse(chunk):
+            captured=None
+            for pts,config,payload in packets.feed(chunk):
+                if config:
+                    codec=av.CodecContext.create('h264','r');codec.thread_count=1
+                    codec.extradata=payload
+                    continue
+                packet=av.Packet(payload)
+                packet.pts=pts;packet.dts=pts;packet.time_base=Fraction(1,1_000_000)
                 for frame in codec.decode(packet):
-                    newest = frame
+                    stamp=self.clock.timestamp(frame.pts,received)
+                    if stamp is not None:newest,captured=frame,stamp
+                    self.decoded_frames+=1
             if newest is not None and received-last_conversion >= .03:
                 image = newest.to_image().convert('RGB')
                 if image.size != self.size:
                     raise DeviceError('Direct video resolution differs from LDPlayer; using full-size capture.')
                 with self.lock:
-                    self.frame = (image, received)
-                    self.status = 'Capture: direct low-latency LDPlayer video.'
+                    self.frame = (image, captured)
+                    self.source_age=round(time.monotonic()-captured,3)
+                    self.status = f'Capture: direct framed LDPlayer video ({self.clock.mode}).'
                 last_conversion = received
             chunk = self.connection.recv(65536)
         raise DeviceError('Direct video stream ended.')
+
+    def stats(self):
+        with self.lock:
+            return dict(clock=self.clock.mode,clock_uncertainty_seconds=self.clock.uncertainty,
+                        latest_source_age_seconds=self.source_age,decoded_frames=self.decoded_frames,
+                        fallback=self.fallback is not None)
 
     def _cleanup(self):
         with self.lock:

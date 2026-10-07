@@ -11,6 +11,41 @@ from legion.capture import FastCapture, server_file, SERVER_SHA256
 
 
 class CaptureTests(unittest.TestCase):
+    def test_complete_encoder_packet_is_published_without_waiting_for_next_frame(self):
+        import av
+        import struct
+        from fractions import Fraction
+        from legion.video_packets import CONFIG, KEY_FRAME, FrameClock
+        encoder=av.CodecContext.create('libx264','w')
+        encoder.width=32;encoder.height=48;encoder.pix_fmt='yuv420p'
+        encoder.time_base=Fraction(1,1_000_000);encoder.framerate=Fraction(30,1)
+        encoder.options={'preset':'ultrafast','tune':'zerolatency'}
+        encoder.flags|=av.codec.context.Flags.global_header;encoder.open()
+        frame=av.VideoFrame.from_image(Image.new('RGB',(32,48),'red'))
+        frame.pts=10_000_000;frame.time_base=encoder.time_base
+        encoded=encoder.encode(frame)
+        self.assertEqual(len(encoded),1)
+        config=encoder.extradata;payload=bytes(encoded[0])
+        raw=(struct.pack('>QI',CONFIG,len(config))+config+
+             struct.pack('>QI',KEY_FRAME|frame.pts,len(payload))+payload)
+        capture=object.__new__(FastCapture)
+        capture.lock=threading.Lock();capture.stopped=threading.Event()
+        capture.frame=None;capture.size=(32,48);capture.clock=FrameClock(100,.06)
+        capture.decoded_frames=0;capture.connection=Mock()
+        def receive(_):
+            # A raw H264 parser can wait for the following picture boundary.
+            # The framed reader must already have published this first picture.
+            self.assertIsNotNone(capture.frame)
+            image,captured=capture.frame
+            self.assertEqual(image.size,(32,48));self.assertEqual(captured,110)
+            self.assertGreater(image.getpixel((10,10))[0],240)
+            return b''
+        capture.connection.recv.side_effect=receive
+        with patch.object(capture,'_open',return_value=raw),patch('legion.capture.time.monotonic',return_value=110.2):
+            with self.assertRaisesRegex(DeviceError,'stream ended'):capture._stream()
+        self.assertEqual(capture.decoded_frames,1)
+        self.assertEqual(capture.source_age,.2)
+
     def test_bundled_helper_matches_pinned_official_release(self):
         self.assertEqual(hashlib.sha256(server_file().read_bytes()).hexdigest(), SERVER_SHA256)
 

@@ -11,6 +11,9 @@ import threading
 import time
 from pathlib import Path
 import av
+import cv2
+import numpy as np
+from PIL import Image
 
 from legion.config import defaults,assets
 from legion.engine import Runner,Control,Stopped,RunError
@@ -20,8 +23,9 @@ from legion.vision import normalized
 
 
 class ReplayCapture:
-    def __init__(self,path,crop,start,end):
+    def __init__(self,path,crop,start,end,transform=None):
         self.path,self.crop,self.begin,self.end=path,crop,start,end
+        self.transform=transform
         self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
         self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
         self.thread=threading.Thread(target=self.play,daemon=True)
@@ -37,7 +41,9 @@ class ReplayCapture:
                     if t>self.end:break
                     if t-last<.06:continue
                     last=t
-                    image=normalized(frame.to_image().crop(self.crop).convert('RGB'))
+                    raw=frame.to_image().crop(self.crop).convert('RGB')
+                    image=(Image.fromarray(cv2.warpAffine(np.asarray(raw),self.transform,(780,1387)))
+                           if self.transform is not None else normalized(raw))
                     if self.started is None:self.started=time.monotonic()
                     target=self.started+t-self.begin
                     if self.stopped.wait(max(0,target-time.monotonic())):break
@@ -70,10 +76,10 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True):
+def replay(path,crop,start,end,output,save_frames=True,transform=None):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     cfg.update(avoidance_mode='Dodge',catalog_id='S_f1002',screen_ratio=1387/780)
-    capture=ReplayCapture(path,crop,start,end);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
+    capture=ReplayCapture(path,crop,start,end,transform);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
     runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
     def record(image,plan,processing,sent):

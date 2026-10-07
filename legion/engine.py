@@ -133,6 +133,7 @@ class Runner:
         self.positioning_index=None
         self.go_capture=None
         self.panel_policy=PanelPolicy()
+        self.panel_toggle_sent_at=-float('inf')
         self.last_preview_at=0.
         self.guard_locators={}
 
@@ -157,13 +158,20 @@ class Runner:
         if self.map_tracker:self.map_tracker.set_panel(panel)
         if self.warning_scanner:self.warning_scanner.set_panel(panel)
 
-    def toggle_boss_panel(self,image,kind):
+    def toggle_boss_panel(self,image,kind,deferred=False):
+        if deferred and time.monotonic()-self.panel_toggle_sent_at<1.:return False
         if not dungeon_visible(image):return False
         hit=panel_control(image,self.cfg['panel'],kind)
         if hit is None:return False
         self.control.check()
         if time.monotonic()-self.capture_started>.9:return False
         self.tap(hit.x,hit.y)
+        if deferred:
+            # Combat keeps scanning instead of waiting for a PNG screenshot.
+            # ensure_combat_screen verifies the changed icon on a later frame.
+            self.panel_toggle_sent_at=time.monotonic()
+            self.log('DG Goal toggle requested; checking its control on the live feed.')
+            return True
         self.control.wait(.25)
         combat=self.in_combat
         self.in_combat=False
@@ -649,13 +657,14 @@ class Runner:
             self.last_avoidance_log=now
         if now-self.last_diagnostic_log>=10 or (plan.state=='checking' and self.warning_counts[plan.state]==1):
             if self.warning_scanner:self.log(f'Fast warning scan: {self.warning_scanner.stats()}')
+            if hasattr(self.live_capture,'stats'):self.log(f'Video freshness: {self.live_capture.stats()}')
             self.log(f'DG Goal state: {self.panel_policy.diagnostic(now)}')
             self.log(f'Avoidance check: {plan.state}; {self.avoidance.diagnostic}; processing={processing:.2f}s; frame age={time.monotonic()-self.capture_started:.2f}s.')
             self.last_diagnostic_log=now
         if self.avoidance_mode!='Dodge':
             self.record_warning(image,plan,processing,0)
             self.show_plan(image,plan)
-            return
+            return plan
         use_joystick=self.cfg.get('avoidance_input','Joystick drag')=='Joystick drag' and plan.mapped_ground is not None
         eligible=plan.state=='candidate' and plan.destination is not None
         gesture=escape_gesture(image,plan) if eligible and use_joystick else None
@@ -685,7 +694,7 @@ class Runner:
             if self.control.paused.is_set():
                 self.control.check()
                 self.avoidance.reset()
-                return
+                return plan
             self.control.check()
             if time.monotonic()-self.capture_started<=.9:
                 x1,y1,x2,y2,duration=gesture
@@ -703,7 +712,7 @@ class Runner:
                     self.control.check()
                     self.avoidance.reset()
                     self.movement=MovementVerifier()
-                    return
+                    return plan
                 self.control.check()
             points=[]
         for x,y in points:
@@ -713,7 +722,7 @@ class Runner:
                 self.control.check()
                 self.avoidance.reset()
                 self.movement=MovementVerifier()
-                return
+                return plan
             self.control.check()
             if time.monotonic()-self.capture_started>1.3: break
             if not sent:self.first_warning_input_at=time.monotonic()
@@ -729,6 +738,7 @@ class Runner:
             self.movement.started(plan,self.first_warning_input_at)
         self.record_warning(image,plan,processing,sent)
         self.show_plan(image,plan)
+        return plan
 
     def record_warning(self,image,plan,processing,sent):
         if self.diagnostics:
@@ -779,14 +789,18 @@ class Runner:
                 self.log(f'Boss {index+1}: defeated (skull confirmed).')
                 return
             boss_visible=boss_bar(image)
+            # Warning evaluation and movement own this frame before an optional
+            # skull inspection can open a panel over the floor.
+            plan=self.observe_warning(image) if not defeated else None
             action=self.panel_policy.update(boss_visible,time.monotonic(),boss=boss_visible)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
-            if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and self.fast_warning_mask is None:
-                if self.toggle_boss_panel(image,action):
+            warning_pending=getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
+            if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and not warning_pending and self.fast_warning_mask is None:
+                if self.toggle_boss_panel(image,action,deferred=True):
                     consecutive=missing=0
                     continue
             missing=missing+1 if not hidden and index not in visible else 0
-            if missing>=3:
+            if missing>=3 and not warning_pending and not recent_warning and self.fast_warning_mask is None:
                 self.avoidance.reset()
                 self.in_combat=False
                 try:
@@ -795,8 +809,6 @@ class Runner:
                     self.in_combat=True
                 self.avoidance.reset()
                 missing=0
-            elif not defeated:
-                self.observe_warning(image)
             self.control.wait(.025)
         raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
