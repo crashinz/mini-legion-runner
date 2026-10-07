@@ -872,6 +872,8 @@ if __name__=='__main__':
         import tempfile
         import av
         av.CodecContext.create('h264','r')
+        from legion.capture import server_file
+        server_file()
         from legion.config import assets
         from legion.navigation import MapNavigator
         MapNavigator(assets()/'navigation'/'snakebog.npz')

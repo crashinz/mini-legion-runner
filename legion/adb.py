@@ -72,7 +72,8 @@ class Adb:
         return decode_screencap(self.run('exec-out','screencap'))
 
     def start_capture(self, size):
-        return LiveCapture(self.executable, self.serial, size)
+        from .capture import FastCapture
+        return FastCapture(self, size)
 
     def tap(self, x, y):
         self.run("shell", "input", "tap", round(x), round(y))

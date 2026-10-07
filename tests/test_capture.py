@@ -1,0 +1,89 @@
+import hashlib
+import threading
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from PIL import Image
+
+from legion.adb import DeviceError
+from legion.capture import FastCapture, server_file, SERVER_SHA256
+
+
+class CaptureTests(unittest.TestCase):
+    def test_bundled_helper_matches_pinned_official_release(self):
+        self.assertEqual(hashlib.sha256(server_file().read_bytes()).hexdigest(), SERVER_SHA256)
+
+    def test_duplicate_stale_and_stopped_frames_cannot_be_used(self):
+        capture = object.__new__(FastCapture)
+        capture.lock = threading.Lock(); capture.stopped = threading.Event()
+        capture.frame = (Image.new('RGB', (30, 40)), 10.)
+        capture.fallback = None
+        with patch('legion.capture.time.monotonic', return_value=10.2):
+            self.assertIsNotNone(capture.latest(after=9))
+            self.assertIsNone(capture.latest(after=10))
+        with patch('legion.capture.time.monotonic', return_value=10.5):
+            self.assertIsNone(capture.latest())
+        capture.stopped.set()
+        with patch('legion.capture.time.monotonic', return_value=10.2):
+            self.assertIsNone(capture.latest())
+
+    def test_failed_direct_stream_announces_and_uses_fallback(self):
+        fallback = Mock(); fallback.error = None
+        fallback.latest.return_value = ('fresh', 20)
+        with patch.object(FastCapture, '_stream', side_effect=DeviceError('unavailable')), \
+                patch.object(FastCapture, '_cleanup'), \
+                patch('legion.capture.LiveCapture', return_value=fallback):
+            capture = FastCapture(SimpleNamespace(executable='adb', serial='local'), (900, 1600))
+            capture.thread.join(2)
+            self.assertFalse(capture.thread.is_alive())
+            self.assertIn('slower screenrecord fallback', capture.status)
+            self.assertEqual(capture.latest(19, .2), ('fresh', 20))
+            fallback.latest.assert_called_once_with(19, .2)
+            capture.close()
+            fallback.close.assert_called_once()
+            self.assertIsNone(capture.latest())
+
+    def test_stop_during_startup_cannot_launch_a_fallback_later(self):
+        entered = threading.Event(); release = threading.Event()
+        def blocked(capture):
+            entered.set(); release.wait(2); capture._check()
+        with patch.object(FastCapture, '_stream', blocked), \
+                patch.object(FastCapture, '_cleanup') as cleanup, \
+                patch('legion.capture.LiveCapture') as fallback:
+            capture = FastCapture(SimpleNamespace(), (900, 1600))
+            self.assertTrue(entered.wait(2))
+            capture.stopped.set(); release.set(); capture.close()
+            self.assertFalse(capture.thread.is_alive())
+            fallback.assert_not_called(); cleanup.assert_called_once()
+
+    def test_fallback_start_failure_remains_available_to_screenshot_caller(self):
+        with patch.object(FastCapture, '_stream', side_effect=DeviceError('no stream')), \
+                patch.object(FastCapture, '_cleanup'), \
+                patch('legion.capture.LiveCapture', side_effect=OSError('ADB unavailable')):
+            capture = FastCapture(SimpleNamespace(executable='adb', serial='local'), (900, 1600))
+            capture.thread.join(2)
+            self.assertEqual(capture.error, 'ADB unavailable')
+            self.assertIn('using screenshots', capture.status)
+            self.assertIsNone(capture.latest())
+            capture.close()
+
+    def test_cleanup_only_addresses_its_pid_session_and_forward(self):
+        capture = object.__new__(FastCapture)
+        capture.lock = threading.Lock(); capture.connection = Mock(); connection = capture.connection
+        capture.frame = ('old', 0); capture.process = Mock(); capture.process.poll.return_value = 0
+        capture.remote_pid = 1234; capture.scid = '0123abcd'; capture.port = 43210
+        capture.log_thread = None; capture.adb = Mock()
+        capture._cleanup()
+        self.assertIsNone(capture.connection); self.assertIsNone(capture.frame)
+        connection.close.assert_called_once()
+        commands = [call.args for call in capture.adb.run.call_args_list]
+        self.assertIn('/proc/1234/cmdline', commands[0][1])
+        self.assertIn("grep -qx 'scid=0123abcd'", commands[0][1])
+        self.assertIn('kill 1234', commands[0][1])
+        self.assertEqual(commands[1], ('forward', '--remove', 'tcp:43210'))
+        self.assertIsNone(capture.port)
+
+
+if __name__ == '__main__':
+    unittest.main()

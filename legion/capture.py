@@ -1,0 +1,217 @@
+"""Local, video-only Android capture with a bounded screenrecord fallback."""
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+import socket
+import subprocess
+import threading
+import time
+
+from .adb import DeviceError, LiveCapture
+from .config import assets
+
+SERVER_VERSION = '5.0'
+SERVER_SHA256 = '26cbc9ad0aced6c2282455bef4fb43462605c1f8758c74b4ab1dbf818c229daa'
+
+
+def server_file():
+    path = assets() / 'capture' / f'scrcpy-server-v{SERVER_VERSION}.jar'
+    if hashlib.sha256(path.read_bytes()).hexdigest() != SERVER_SHA256:
+        raise DeviceError('The bundled video capture helper failed its integrity check.')
+    return path
+
+
+class FastCapture:
+    """No audio, clipboard, control channel, account access, or external server.
+
+    Only the newest decoded image is published. Startup and cleanup belong to
+    the worker, so stopping during an ADB operation cannot orphan a later socket.
+    """
+    def __init__(self, adb, size):
+        self.adb, self.size = adb, size
+        self.lock = threading.Lock()
+        self.stopped = threading.Event()
+        self.frame = None
+        self.fallback = None
+        self.status = None
+        self.error = None
+        self.process = None
+        self.connection = None
+        self.port = None
+        self.remote_pid = None
+        self.log_thread = None
+        self.scid = f'{secrets.randbits(31):08x}'
+        self.thread = threading.Thread(target=self._run, daemon=True, name='Direct LDPlayer video')
+        self.thread.start()
+
+    def latest(self, after=0., max_age=.4):
+        with self.lock:
+            frame, fallback = self.frame, self.fallback
+        if self.stopped.is_set():
+            return None
+        if fallback is not None:
+            self.error = fallback.error
+            return fallback.latest(after, max_age)
+        if frame is None or frame[1] <= after or time.monotonic()-frame[1] > max_age:
+            return None
+        return frame
+
+    def _check(self):
+        if self.stopped.is_set():
+            raise InterruptedError('Capture stopped')
+
+    def _read_log(self):
+        # The PID is printed by our shell before exec, not inferred from a name.
+        try:
+            for raw in self.process.stdout:
+                line = raw.decode(errors='replace').strip()
+                match = re.fullmatch(r'MINI_LEGION_VIDEO_PID=(\d+)', line)
+                if match:
+                    self.remote_pid = int(match[1])
+        except (OSError, ValueError):
+            pass
+
+    def _open(self):
+        path = server_file()
+        remote = f'/data/local/tmp/mini-legion-video-{SERVER_VERSION}.jar'
+        self.adb.run('push', path, remote, timeout=4)
+        self._check()
+        self.port = int(self.adb.run('forward', 'tcp:0', f'localabstract:scrcpy_{self.scid}', timeout=3))
+        self._check()
+        # These shell tokens are constants or generated hex; no user text is
+        # interpolated. ADB path and device serial remain separate argv entries.
+        command = (f'echo MINI_LEGION_VIDEO_PID=$$; CLASSPATH={remote} exec app_process / '
+                   f'com.genymobile.scrcpy.Server {SERVER_VERSION} scid={self.scid} '
+                   'tunnel_forward=true audio=false control=false clipboard_autosync=false '
+                   'cleanup=false power_on=false raw_stream=true video_bit_rate=6000000 max_fps=30')
+        self.process = subprocess.Popen(
+            [self.adb.executable, '-s', self.adb.serial, 'shell', command],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.log_thread = threading.Thread(target=self._read_log, daemon=True, name='Video helper status')
+        self.log_thread.start()
+        deadline = time.monotonic()+5
+        while time.monotonic() < deadline:
+            self._check()
+            try:
+                connection = socket.create_connection(('127.0.0.1', self.port), timeout=3)
+            except ConnectionRefusedError:
+                if self.process.poll() is not None:
+                    break
+                self.stopped.wait(.05)
+                continue
+            with self.lock:
+                self.connection = connection
+            # An ADB forward may connect before the remote listener is ready.
+            # Once bytes arrive, retain this socket; encoder startup can take
+            # longer than a short poll interval.
+            chunk = connection.recv(65536)
+            if chunk:
+                return chunk
+            connection.close()
+            with self.lock:
+                self.connection = None
+            if self.process.poll() is not None:
+                break
+            self.stopped.wait(.05)
+        raise DeviceError('Direct video helper did not produce a stream.')
+
+    def _stream(self):
+        import av
+        chunk = self._open()
+        self._check()
+        self.connection.settimeout(2)
+        codec = av.CodecContext.create('h264', 'r')
+        codec.thread_count = 1
+        last_conversion = 0.
+        while chunk:
+            self._check()
+            received = time.monotonic()
+            newest = None
+            for packet in codec.parse(chunk):
+                for frame in codec.decode(packet):
+                    newest = frame
+            if newest is not None and received-last_conversion >= .03:
+                image = newest.to_image().convert('RGB')
+                if image.size != self.size:
+                    raise DeviceError('Direct video resolution differs from LDPlayer; using full-size capture.')
+                with self.lock:
+                    self.frame = (image, received)
+                    self.status = 'Capture: direct low-latency LDPlayer video.'
+                last_conversion = received
+            chunk = self.connection.recv(65536)
+        raise DeviceError('Direct video stream ended.')
+
+    def _cleanup(self):
+        with self.lock:
+            connection = self.connection
+            self.connection = None
+            self.frame = None
+        if connection is not None:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            connection.close()
+        if self.process is not None:
+            # Closing the video socket normally ends the remote server. On
+            # interrupted startup, kill only our recorded PID after checking its
+            # exact random session argument (never all app_process processes).
+            if self.remote_pid is not None:
+                pid = int(self.remote_pid)
+                try:
+                    self.adb.run('shell',
+                        f"if tr '\\0' '\\n' < /proc/{pid}/cmdline 2>/dev/null | grep -qx 'scid={self.scid}'; then kill {pid}; fi",
+                        timeout=2)
+                except DeviceError:
+                    pass
+            if self.process.poll() is None:
+                self.process.terminate()
+            try:
+                self.process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+                self.process.wait(timeout=2)
+            if self.log_thread is not None:
+                self.log_thread.join(timeout=1)
+            self.process.stdout.close()
+        if self.port is not None:
+            try:
+                self.adb.run('forward', '--remove', f'tcp:{self.port}', timeout=2)
+            except DeviceError:
+                pass
+            self.port = None
+
+    def _run(self):
+        failure = None
+        try:
+            self._stream()
+        except Exception as exc:
+            failure = str(exc)
+        finally:
+            self._cleanup()
+        with self.lock:
+            if self.stopped.is_set():
+                return
+            self.status = f'Capture: direct feed unavailable ({failure}); using slower screenrecord fallback.'
+            try:
+                self.fallback = LiveCapture(self.adb.executable, self.adb.serial, self.size)
+            except Exception as exc:
+                self.error = str(exc)
+                self.status = f'Capture: video unavailable ({exc}); using screenshots.'
+
+    def close(self):
+        self.stopped.set()
+        with self.lock:
+            connection, fallback = self.connection, self.fallback
+            self.frame = None
+        if connection is not None:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        if fallback is not None:
+            fallback.close()
+        self.thread.join(timeout=5)

@@ -2726,5 +2726,91 @@
       "legion/quests.py": "87a97452fb9cbcf21806ff30485f69bfebcfde271a724153488087114b731744",
       "legion/__init__.py": "bc694578b8572aff7ca54909a8fed05f0f8eb59da4c813e94d41fd133ddfbb68"
     }
+  },
+  "capture_and_retreat_0.3.0rc11": {
+    "fixed": [
+      "Direct local video-only capture replaces buffered screenrecord, with fallback and pinned helper integrity verification.",
+      "Automatic map-space retreat preference no longer expires two seconds into one warning.",
+      "A still-visible, walkable, clear destination is reused instead of a new shorter ray on every frame.",
+      "Current hazard, terrain, route and projected party clearance can override the preferred destination.",
+      "Diagnostics record the map destination and target changes."
+    ],
+    "regressions": [
+      "Non-grid destination reuse",
+      "Occluded destination rejection",
+      "Blocked route rejection",
+      "Growing hazard invalidates old destination",
+      "Preference persists past two seconds and follows camera transform",
+      "Preference clears after warning episode",
+      "Pinned capture asset hash",
+      "Stale and duplicate capture rejection",
+      "Fallback startup and shutdown",
+      "Stop during startup",
+      "Exact session cleanup",
+      "Both video backends unavailable leaves screenshot fallback usable"
+    ],
+    "user_report_latest_snakebog": {
+      "Sareal": "Leader avoided; tank hit",
+      "Liora": "All avoided",
+      "Thalion": "Avoided; later movement travelled farther in another direction, acceptable if useful",
+      "Eldrin": "Avoided",
+      "Vorgath": "Avoided",
+      "Vexis": "Cast not observed",
+      "Korsen": "Possible follower damage, uncertain",
+      "Algar": "Late movement; all hit"
+    },
+    "diagnostic_observations": {
+      "Thalion": "Target changed at 2.53 seconds after confirmation, then follower-gathering continued toward that new target. Two-second preference expiry was present in rc10.",
+      "Algar": "First input about 0.28 seconds after confirmed warning; leader health fell from 92 to 75 near the event. This does not isolate warning damage from other combat damage.",
+      "Vexis": "No confirmed warning in this encounter.",
+      "Korsen": "A warning and movement input were logged; follower damage is not measured.",
+      "Sareal": "First input frame age was 0.422 seconds after video delivery timestamp, in addition to measured old-feed latency. Static collision grid matches client decoding exactly; both initial target cells are ROAD. Tank outcome is user-reported; no follower damage measurement.",
+      "Go-route": "All eight encounters reported too short or unclear approach tracking and used automatic escape planning. Faster capture may help but does not establish route-learning reliability."
+    },
+    "offline_replay": {
+      "clip": "Supplied Oct 5 clean run, Algar 313-325 seconds",
+      "input": "Simulated only; no game input",
+      "baseline_first_input_clip_seconds": 6.187,
+      "candidate_first_input_clip_seconds": 6.3,
+      "limit": "Scheduling varies; no evidence of earlier detection or improved damage avoidance. Both replays encountered transient dungeon-name visibility guards. A thin-rim detector experiment did not improve onset and was not retained."
+    },
+    "unresolved": [
+      "Reliable early Algar recognition and full-party escape",
+      "Sareal tank clearance",
+      "Korsen follower outcome"
+    ],
+    "deployment": "Installed rc11, updated desktop shortcut, stopped rc10 cleanly and opened rc11 idle. No dungeon started. Existing settings and quest history retained.",
+    "source_sha256": {
+      "app.py": "a75992b929cc55c42bc93912f9a84fbffd48210679e4698c5871719c541a029e",
+      "legion/__init__.py": "58e1691801ca37abd09680e264d71cae0b30a55d4c3a188863afc1c35d208009",
+      "legion/adb.py": "5dde0e04bb08c5f91585085bd448c472f4b07e6c74ad8cf952b1c33a7026ecc3",
+      "legion/capture.py": "8e35de9a4938a51e8f3f634744465dba2aedc51e7ee56bd1e3f941f463a301e2",
+      "legion/avoidance.py": "075d26c3aded3fbd1a8d98ea547e25694306ff5f7802d967b355e0265eec92f0",
+      "legion/engine.py": "e6e206939614d75ffc4c30de2b8b8cad4d9be55c019778e517da22b06329f928",
+      "tests/test_capture.py": "f7109216712d162ef233f7e5f1c40f35590fdf934eb147d33facb86a4503cc83",
+      "tests/test_avoidance.py": "01a487202ee109a2130c45f25bd3ec18d8ae6a2faad2333851e3523890601932"
+    },
+    "live_open_ground": {
+      "authorization": "User allowed pausing quest loop and ordinary-ground movement tests; no dungeon entry",
+      "old_video_double_tap_first_motion_seconds": 0.64,
+      "old_video_400ms_joystick_first_motion_seconds": 0.625,
+      "direct_video_400ms_joystick_first_motion_seconds": 0.218,
+      "production_direct_video_double_tap_first_motion_seconds": 0.187,
+      "measurement": "First delivered frame with more than 5 pixels camera displacement after command start; distinct short trials, not repeated statistical latency bounds",
+      "inputs": "Short ground double taps and joystick drags, including return movements",
+      "restored_location": "Badlands N (70,71), screenshot verified",
+      "helper_cleanup": "Worker ended, its ADB forward removed, no scrcpy server process left",
+      "limit": "Ordinary ground only; no combat, boss warning, held-click gathering or full-party evasion verification"
+    },
+    "automated_tests": 264,
+    "test_seconds": 77.7,
+    "packaging": {
+      "source_self_test": "PASS",
+      "packaged_asset_and_ui_checks": "PASS",
+      "installed_asset_and_ui_checks": "PASS",
+      "files_hash_verified": 1188,
+      "executable_sha256": "ca6c6c6c4ac8942ce90bd274437db91ac0b092a07a5e29eb538aff59225cf0f4",
+      "archive_sha256": "cfd2a12ba16c65ebc1032fb5894d43944c9c8089870b6eaa21388476dc29161a"
+    }
   }
 }

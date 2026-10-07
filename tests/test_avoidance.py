@@ -70,6 +70,47 @@ class WarningTests(unittest.TestCase):
             clickable_ground=np.zeros_like(allowed),preferred=(390,440))
         self.assertIsNone(target)
 
+    def test_existing_escape_target_is_kept_instead_of_a_shorter_return_click(self):
+        image=scene('circle');allowed=world_mask(image.size,None)
+        danger=warning_regions(image,allowed);walkable=np.full_like(allowed,255)
+        preferred=(437,420)  # Deliberately not on the sampled ray grid.
+        target,clear=choose_destination(image,allowed,danger,(390,735),mapped_ground=walkable,
+            clickable_ground=allowed,preferred=preferred)
+        self.assertEqual(target,preferred);self.assertTrue(clear)
+        # Covering the point or blocking its route invalidates that preference.
+        for block_route in (False,True):
+            ground=walkable.copy();clickable=allowed.copy()
+            if block_route:ground[540:560,410:430]=0
+            else:clickable[420,437]=0
+            target,_=choose_destination(image,allowed,danger,(390,735),mapped_ground=ground,
+                clickable_ground=clickable,preferred=preferred)
+            self.assertNotEqual(target,preferred)
+
+    def test_growing_danger_can_replace_an_unsafe_preferred_destination(self):
+        image=scene();allowed=world_mask(image.size,None);danger=np.zeros_like(allowed)
+        danger[400:450,420:460]=255
+        target,_=choose_destination(image,allowed,danger,(390,735),mapped_ground=np.full_like(allowed,255),
+            clickable_ground=allowed,preferred=(437,420))
+        self.assertIsNotNone(target);self.assertNotEqual(target,(437,420))
+
+    def test_retreat_preference_survives_two_seconds_and_reprojects_with_camera(self):
+        from legion.navigation import MapView
+        image=scene();allowed=world_mask(image.size,None);raw=np.zeros_like(allowed)
+        raw[690:770,350:430]=255
+        observer=AvoidanceObserver(None)
+        ground=np.full_like(allowed,255)
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),ground,30,0,np.asarray(image))
+        with patch('legion.avoidance.choose_destination',return_value=((437,420),True)):
+            observer.update(image,10,fast_warning=raw,map_view=view,raw_warning=raw,map_managed=True)
+        # A camera shift changes the screen click, but not the map destination.
+        view.screen_to_map[0,2]=20
+        with patch('legion.avoidance.choose_destination',return_value=((417,420),True)) as planner:
+            observer.update(image,12.6,fast_warning=raw,map_view=view,raw_warning=raw,map_managed=True)
+            np.testing.assert_allclose(planner.call_args.args[8],(417,420))
+        np.testing.assert_allclose(observer.escape_world,(437,420))
+        observer.update(image,14,raw_warning=np.zeros_like(raw),map_view=view,map_managed=True)
+        self.assertIsNone(observer.escape_world)
+
     def test_occluded_live_warning_is_kept_but_sparse_attack_slash_is_not(self):
         partial=np.asarray(fixture('algar-partial-mask').convert('L'))
         slash=np.asarray(fixture('algar-slash-mask').convert('L'))

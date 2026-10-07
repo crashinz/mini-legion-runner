@@ -395,6 +395,13 @@ def mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes
         cosine=((points-anchor)@direction)/(distances*np.linalg.norm(direction))
         penalty=200*(1-np.clip(cosine,-1,1))
     complete=formation>=0
+    # Keep a verified destination in map space through the entire dodge. Picking
+    # another "shortest" ray on each frame can shorten or reverse the retreat
+    # while the tank is still following. This never bypasses clearance checks.
+    if preferred is not None:
+        same=np.linalg.norm(points-np.asarray(preferred),axis=1)<1
+        if (complete&same).any():
+            return tuple(int(v) for v in points[np.flatnonzero(complete&same)[0]]),True
     if complete.any():
         scores=np.where(complete,distances-np.minimum(formation,100)*.12+penalty,np.inf)
         return tuple(int(v) for v in points[np.argmin(scores)]),True
@@ -420,6 +427,13 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
     if clickable_ground is not None: safe&=clickable_ground>0
     if mapped_ground is not None:
         routes=routes if routes is not None else prepare_escape_routes(mapped_ground,anchor,image.size)
+        if preferred is not None:
+            x,y=np.rint(preferred).astype(int)
+            distance=math.dist(anchor,(x,y))
+            if 0<=x<image.width and 0<=y<image.height and distance<=450:
+                line=np.rint(np.linspace(anchor,(x,y),max(2,math.ceil(distance)+1))).astype(int)
+                if mapped_ground[line[:,1],line[:,0]].all():
+                    routes=(np.vstack((routes[0],(x,y))),np.append(routes[1],distance))
         return mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes)
     ax,ay=anchor
     best=None; progress=None
@@ -485,7 +499,6 @@ class AvoidanceObserver:
         self.diagnostic={}
         self.current_view=None
         self.escape_world=None
-        self.escape_at=0.
         self.route_geometry=None
 
     def update(self,image,now,fast_warning=None,map_view=None,evidence=None,captured=None,raw_warning=None,map_managed=False):
@@ -547,14 +560,15 @@ class AvoidanceObserver:
                        if view is not None and view.background is not None
                        else plausible_ground(image,allowed))
             preferred=None
-            if view is not None and self.escape_world is not None and now-self.escape_at<2:
+            if view is not None and self.escape_world is not None:
                 inverse=cv2.invertAffineTransform(view.screen_to_map)
                 preferred=tuple(inverse@np.append(self.escape_world,1))
             routes=prepare_escape_routes(view.walkable,anchor,image.size) if view is not None else None
             target,whole_party_clear=choose_destination(image,allowed,expanded,anchor,party,self.party_radius,ground,clickable,preferred,routes)
-            if target is not None and view is not None and preferred is None:
+            if target is not None and view is not None:
                 self.escape_world=view.screen_to_map@np.array([*target,1])
-                self.escape_at=now
+            self.diagnostic['escape_world']=self.escape_world.tolist() if self.escape_world is not None else None
+            self.diagnostic['escape_target_changed']=bool(preferred is not None and target is not None and math.dist(preferred,target)>12)
             return DodgePlan('candidate' if target else 'blocked',expanded,anchor,target,
                              ('Projected party clearance; verifying after movement.' if whole_party_clear
                               else 'Moving farther out; followers still need rechecking.') if target

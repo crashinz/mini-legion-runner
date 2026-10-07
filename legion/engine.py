@@ -107,6 +107,7 @@ class Runner:
         self.last_avoidance_log=0.
         self.last_stale_warning_log=0.
         self.live_capture=None
+        self.capture_status=None
         self.warning_scanner=None
         self.map_tracker=None
         self.fast_warning_mask=None
@@ -205,6 +206,10 @@ class Runner:
 
     def screen(self):
         self.control.check()
+        status=getattr(self.live_capture,'status',None)
+        if isinstance(status,str) and status!=self.capture_status:
+            self.log(status)
+            self.capture_status=status
         self.capture_started=time.monotonic()
         capture=self.adb.screenshot
         if self.in_combat and self.avoidance_mode!='Off':
