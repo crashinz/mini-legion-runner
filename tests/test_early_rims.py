@@ -43,6 +43,20 @@ class EarlyRimTests(unittest.TestCase):
         self.assertFalse(self.observe(detector,10.067,60).any())
         self.assertTrue(self.observe(detector,10.133,75).any())
 
+    def test_fading_rim_requires_three_expanding_observations_with_strong_history(self):
+        for radii,supports,centres,expected in [
+                ((68,74,84),(83,70,40),(200,200,200),True),
+                ((68,74,84),(79,70,40),(200,200,200),False),
+                ((68,74,84),(83,60,40),(200,200,200),False),
+                ((84,84,84),(83,70,40),(200,200,200),False),
+                ((68,74,84),(83,70,40),(200,200,210),False),
+                ((54,60,70),(83,70,40),(200,200,200),False)]:
+            detector=GrowingRings();hits=[]
+            for i,(r,s,x) in enumerate(zip(radii,supports,centres)):
+                hits.append(bool(self.observe(detector,10+i*.067,r,s,x).any()))
+            self.assertFalse(hits[0]);self.assertFalse(hits[1])
+            self.assertEqual(hits[-1],expected,(radii,supports,centres))
+
     def test_short_anchor_arc_needs_growth_strengthening_and_exact_centre(self):
         for x,radius,support,expected in [(200,110,75,True),(208,110,75,False),
                                          (200,95,75,False),(200,110,55,False)]:

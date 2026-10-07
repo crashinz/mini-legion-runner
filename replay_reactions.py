@@ -23,9 +23,11 @@ from legion.vision import normalized
 
 
 class ReplayCapture:
-    def __init__(self,path,crop,start,end,transform=None):
+    def __init__(self,path,crop,start,end,transform=None,max_fps=15):
         self.path,self.crop,self.begin,self.end=path,crop,start,end
         self.transform=transform
+        if not 1<=max_fps<=60:raise ValueError('Replay frame rate must be 1 to 60.')
+        self.frame_interval=.95/max_fps
         self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
         self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
         self.thread=threading.Thread(target=self.play,daemon=True)
@@ -39,7 +41,7 @@ class ReplayCapture:
                     t=float(frame.time)
                     if t<self.begin:continue
                     if t>self.end:break
-                    if t-last<.06:continue
+                    if t-last<self.frame_interval:continue
                     last=t
                     raw=frame.to_image().crop(self.crop).convert('RGB')
                     image=(Image.fromarray(cv2.warpAffine(np.asarray(raw),self.transform,(780,1387)))
@@ -76,10 +78,10 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002'):
+def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=15):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     cfg.update(avoidance_mode='Dodge',catalog_id=catalog_id,screen_ratio=1387/780)
-    capture=ReplayCapture(path,crop,start,end,transform);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
+    capture=ReplayCapture(path,crop,start,end,transform,max_fps);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
     runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
     runner.positioning.gather_enabled=True
@@ -113,7 +115,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
     for i,(row,image) in enumerate(zip(checks,frames)):
         if image is not None:
             row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
-    result=dict(source=path.name,clip_start=start,clip_end=end,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
+    result=dict(source=path.name,clip_start=start,clip_end=end,feed_max_fps=max_fps,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
         scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
         limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
     (output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8')
@@ -126,4 +128,5 @@ if __name__=='__main__':
     p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--no-frames',action='store_true',help='Keep timing records only; never changes replay processing.')
     p.add_argument('--catalog-id',default='S_f1002')
-    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames,catalog_id=args.catalog_id)
+    p.add_argument('--max-fps',type=int,default=15,help='Feed rate cap; 30 matches the live scrcpy setting.')
+    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames,catalog_id=args.catalog_id,max_fps=args.max_fps)

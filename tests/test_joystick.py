@@ -24,9 +24,13 @@ def plan(target=(500,500)):
 
 
 class JoystickTests(unittest.TestCase):
-    def test_travel_holds_are_distance_bounded_and_do_not_change_dodge_duration(self):
+    def test_escape_and_travel_holds_are_distance_bounded(self):
         far=plan((390,340));far.screen_to_map=np.float64([[1,0,0],[0,1,0]])
-        self.assertEqual(escape_gesture(scene(),far)[-1],300)
+        self.assertEqual(escape_gesture(scene(),far)[-1],450)
+        near=plan((390,635));near.screen_to_map=far.screen_to_map
+        self.assertLess(escape_gesture(scene(),near)[-1],150)
+        near.screen_to_map=np.float64([[float('nan'),0,0],[0,1,0]])
+        self.assertIsNone(escape_gesture(scene(),near))
         far.purpose='preclear'
         self.assertEqual(escape_gesture(scene(),far)[-1],650)
         near=plan((390,635));near.screen_to_map=far.screen_to_map;near.purpose='preclear'

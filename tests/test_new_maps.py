@@ -128,8 +128,9 @@ class LeaderTests(unittest.TestCase):
 
 class ReferenceBankTests(unittest.TestCase):
     def test_failed_new_reference_can_fall_back_but_never_reuse_expired_pose(self):
-        old=Mock(captured=1.,points=np.zeros((30,1,2)),failure='expired')
-        fresh=Mock(captured=1.5,points=np.zeros((40,1,2)),failure='track-lost')
+        old=Mock(captured=1.,origin_at=1.,points=np.zeros((30,1,2)),failure='expired')
+        fresh=Mock(captured=1.5,origin_at=1.5,points=np.zeros((40,1,2)),failure='track-lost')
+        old.following.return_value.usable.return_value=False
         view=object();old.align.return_value=view;fresh.align.return_value=None
         bank=SceneryReferences(fresh,old)
         self.assertIs(bank.align(None,1.6,None),view);fresh.align.assert_called_once()

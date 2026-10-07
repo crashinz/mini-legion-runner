@@ -4417,5 +4417,370 @@
       "legion\\joystick.py": "ea9a2657dc9b1180f46b24417cdf6ae26601e0d6f4225d938e565fcd14f2a145",
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
+  },
+  "ed_van_unreleased_improvements_2026_10_07": {
+    "date": "2026-10-07",
+    "status": "Unreleased; not ready for another limited dungeon test",
+    "installed_version_unchanged": "0.3.0rc18",
+    "regression_tests": 326,
+    "regression_result": "PASS",
+    "changes": [
+      "Retain thin dark warm warning rims on mapped yellow floor; require temporal expansion.",
+      "Confirm a fading rim only after three monotonic radii with two earlier strong arcs at a stable world-space center.",
+      "Use identical resize geometry and area sampling for reference/current scenery; propagate verified current features.",
+      "Rebase short scenery tracks with an unchanged two-second absolute origin lifetime and accumulated affine drift guard.",
+      "Bound mapped joystick escape duration by distance, up to 450ms, shortening near the target.",
+      "Add the October 7 Ed Van recording to the reproducible readiness benchmark and expose replay source feed rate."
+    ],
+    "final_benchmark": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": null,
+              "delay_interval": null,
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.6,
+                46.7
+              ],
+              "first_input": 47.125,
+              "delay_interval": [
+                0.425,
+                0.525
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.9,
+          "guard_failures": 41
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.437,
+              "delay_interval": [
+                0.537,
+                0.737
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 10.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.344,
+              "delay_interval": [
+                0.444,
+                0.544
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 11.3,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "final_replays": [
+      {
+        "source": "Screen Recording 2026-10-07 003106.mp4",
+        "clip_start": 0,
+        "clip_end": 69,
+        "feed_max_fps": 30,
+        "inputs": [
+          {
+            "seconds": 47.125,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 334.0,
+            "y2": 1010.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 47.718000000109896,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 408.0,
+            "y2": 899.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 50.061999999918044,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 451.0,
+            "y2": 933.0,
+            "duration": 414,
+            "kind": "joystick"
+          }
+        ],
+        "scanner": {
+          "frames": 887,
+          "confirmed_frames": 9,
+          "confirmation_sources": {
+            "ring": 7,
+            "floor": 2
+          },
+          "map_frames": 514,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 353,
+            "expired-reference": 16
+          },
+          "health_readable_frames": 887,
+          "checks_per_second": 12.9,
+          "error": null
+        },
+        "map_tracker": {
+          "attempts": 133,
+          "matches": 121,
+          "error": null
+        },
+        "limits": "Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof."
+      },
+      {
+        "source": "Screen Recording 2026-10-06 203243.mp4",
+        "clip_start": 224,
+        "clip_end": 234,
+        "feed_max_fps": 15,
+        "inputs": [
+          {
+            "seconds": 4.437000000150874,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 322.0,
+            "y2": 985.0,
+            "duration": 390,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 5.0,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 322.0,
+            "y2": 985.0,
+            "duration": 390,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 6.516000000061467,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 329.0,
+            "y2": 932.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 7.109000000171363,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 329.0,
+            "y2": 932.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 7.719000000040978,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 329.0,
+            "y2": 932.0,
+            "duration": 444,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 8.984000000171363,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 383.0,
+            "y2": 1037.0,
+            "duration": 121,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 9.437000000150874,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 448.0,
+            "y2": 1006.0,
+            "duration": 300,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 9.984000000171363,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 448.0,
+            "y2": 1006.0,
+            "duration": 300,
+            "kind": "joystick"
+          }
+        ],
+        "scanner": {
+          "frames": 110,
+          "confirmed_frames": 16,
+          "confirmation_sources": {
+            "ring": 7,
+            "floor": 9,
+            "fragment": 4
+          },
+          "map_frames": 65,
+          "map_rejections": {
+            "no-reference": 11,
+            "scenery-track-lost": 34
+          },
+          "health_readable_frames": 110,
+          "checks_per_second": 10.9,
+          "error": null
+        },
+        "map_tracker": {
+          "attempts": 19,
+          "matches": 19,
+          "error": null
+        },
+        "limits": "Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof."
+      },
+      {
+        "source": "Screen Recording 2026-10-06 203243.mp4",
+        "clip_start": 310,
+        "clip_end": 323,
+        "feed_max_fps": 15,
+        "inputs": [
+          {
+            "seconds": 7.3439999998081475,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 347.0,
+            "y2": 912.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 7.937999999849126,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 347.0,
+            "y2": 912.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 9.390999999828637,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 331.0,
+            "y2": 929.0,
+            "duration": 450,
+            "kind": "joystick"
+          },
+          {
+            "seconds": 9.937999999849126,
+            "x1": 390.0,
+            "y1": 967.0,
+            "x2": 331.0,
+            "y2": 929.0,
+            "duration": 450,
+            "kind": "joystick"
+          }
+        ],
+        "scanner": {
+          "frames": 148,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 5
+          },
+          "map_frames": 129,
+          "map_rejections": {
+            "no-reference": 11,
+            "scenery-track-lost": 8
+          },
+          "health_readable_frames": 148,
+          "checks_per_second": 11.3,
+          "error": null
+        },
+        "map_tracker": {
+          "attempts": 26,
+          "matches": 26,
+          "error": null
+        },
+        "limits": "Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof."
+      }
+    ],
+    "findings": [
+      "First Ed Van warning still missed in the final real-time replay.",
+      "Later Ed Van simulated input at 47.125s precedes the clearly solid phase around 47.9s by about 0.8s; it misses the conservative 0.5s first-visible reaction gate.",
+      "No unexpected simulated inputs or worker errors in the three final benchmark cases.",
+      "Initial dungeon-name guard failures in Ed Van precede the inspected warning windows.",
+      "A separate timing diagnostic found absolute map attempts around 18.6-20.0s failing after approximately 0.7s each, with a later match published roughly 0.27s after capture."
+    ],
+    "excluded_experiments": [
+      "Longer original-reference lifetime with coordinate corroboration",
+      "Reduced feature counts with tighter geometry",
+      "Full-resolution optical flow",
+      "More frequent map retries",
+      "Retrospective warning-frame buffers",
+      "Tighter regional SIFT recovery with fewer matches"
+    ],
+    "limits": [
+      "No ADB inputs, dungeon entry, app restart, package build, or release during this work.",
+      "Recorded manual joystick displacement can block simulated dispatch; recorded motion cannot be attributed to simulated commands.",
+      "These tests do not establish successful avoidance or full-party clearance. Main-character health does not verify the other four characters.",
+      "Earlier baseline Ed Van replay used a 15fps source feed; the final Ed Van case uses 30fps, matching live capture configuration. Timing comparisons are not controlled movement experiments."
+    ],
+    "next_work": [
+      "Resolve map-registration loss on the Ed Van deck before the first flash.",
+      "Require repeated first-warning detection and early dispatch in the supplied footage before recommending another limited entry.",
+      "Measure follower clearance after early detection; passing recognition alone is insufficient."
+    ],
+    "source_sha256": {
+      "legion/avoidance.py": "84bcb3ac78bd461553b73be9440362146e5fbf0abf3a3b9eab664f035cb52dea",
+      "legion/warning_scan.py": "63d25b561793e91ec39dedae9b393e09522b63d5f5299d82b2c2f3c1d44b105c",
+      "legion/joystick.py": "d29377e61ae80d08d994cc313325592322ac4a8ee9124be717acfe5b320c0d59",
+      "replay_reactions.py": "e9ab7bf64e9dc3783efc013118ed3b3228b3ec556ceaab8e8d3b4826cb39b6fa",
+      "reaction_benchmark.py": "5f57f93bb877418fe612cf7828ab7e0f453c838aa80dffe10630df336c5d0e23"
+    }
   }
 }

@@ -54,6 +54,57 @@ class FastScanTests(unittest.TestCase):
         self.assertIsNone(references.align(None,2.5,None))
         self.assertEqual(references.failure,'scenery-track-lost')
 
+    def test_rolling_camera_tracks_motion_but_keeps_absolute_expiry(self):
+        image,reference=self.reference_scene()
+        references=SceneryReferences(reference)
+        for t in (.1,.2,.4,.6,.8,1.,1.2,1.4,1.6,1.8,2.):
+            moved=Image.fromarray(cv2.warpAffine(np.asarray(image),
+                np.float32([[1,0,t*25],[0,1,t*12]]),image.size))
+            view=references.align(moved,t,PANEL)
+            self.assertIsNotNone(view)
+            np.testing.assert_allclose(view.screen_to_map,
+                [[1,0,-t*25],[0,1,-t*12]],atol=.8)
+            self.assertGreaterEqual(len(view.scenery_points),12)
+            self.assertEqual(references.rolling.origin_at,0)
+        self.assertIsNone(references.align(moved,2.01,PANEL))
+        self.assertIsNone(references.align(Image.new('RGB',image.size,'black'),1.9,PANEL))
+
+    def test_rolling_track_rejects_accumulated_zoom_drift(self):
+        image,reference=self.reference_scene();references=SceneryReferences(reference)
+        self.assertIsNotNone(references.align(image,.1,PANEL))
+        rolling=references.rolling
+        drift=MapView(np.float64([[1.02,0,0],[0,1.02,0]]),
+                      reference.walkable,30,0,reference.background)
+        references.references=[]
+        with patch.object(rolling,'align',return_value=drift):
+            self.assertIsNone(references.align(image,.2,PANEL))
+            self.assertEqual(references.failure,'rolling-camera-drift')
+
+    def test_odd_height_resizing_does_not_invent_camera_motion(self):
+        image,reference=self.reference_scene()
+        view=reference.align(image,.1,PANEL)
+        np.testing.assert_allclose(view.screen_to_map,[[1,0,0],[0,1,0]],atol=.05)
+
+    def test_thin_dark_ship_rim_needs_expansion_and_rejects_gold(self):
+        from legion.avoidance import warning_rings
+        background=np.full((694,390,3),(233,161,31),np.uint8)
+        allowed=np.full((694,390),255,np.uint8);glow=np.zeros_like(allowed,dtype=bool)
+        full=np.full((1388,780),255,np.uint8)
+        cases=[((165,69,8),(80,98,116),True),
+               ((165,69,8),(116,116,116),False),
+               ((178,142,33),(80,98,116),False),
+               ((220,194,70),(80,98,116),False)]
+        for colour,radii,expected in cases:
+            tracker=GrowingRings();hits=[]
+            for i,radius in enumerate(radii):
+                image=Image.fromarray(background.copy());r=radius/2
+                ImageDraw.Draw(image).arc((195-r,350-r,195+r,350+r),0,270,fill=colour,width=2)
+                rings=warning_rings(np.asarray(image),background,allowed,allowed,glow,.5)
+                rings=[(x*2,y*2,r*2,support,run) for x,y,r,support,run in rings]
+                hits.append(bool(tracker.observe(rings,self.ring_view(),i*.1,(780,1388),full).any()))
+            self.assertFalse(hits[0])
+            self.assertEqual(any(hits),expected,(colour,radii))
+
     def test_panel_change_preserves_registered_evidence_but_discards_published_pixels(self):
         scanner=object.__new__(FastWarningScanner)
         scanner.lock=threading.Lock();scanner.panel=None;scanner.panel_generation=0
@@ -81,7 +132,7 @@ class FastScanTests(unittest.TestCase):
                 self.delivered=True;return image,time.monotonic()
         def process(detector,*args):
             entered.set();release.wait(2)
-            detector.view=None;detector.raw=np.zeros((1387,780),np.uint8)
+            detector.view=None;detector.map_aligned=False;detector.raw=np.zeros((1387,780),np.uint8)
             return None
         with patch.object(FlashEvidence,'observe',process):
             scanner=FastWarningScanner(Capture(),None)

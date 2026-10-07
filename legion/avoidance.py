@@ -208,15 +208,23 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=()):
     # gray scenery; the dome's brown edge has little red-green separation.
     tint=(r-g>20)&(r-br*ratio>12)&(np.abs(gr-bl)<.16)&(ratio>.25)&(ratio<.97)&(r>80)&((r-g)-(br-bg)>10)
     warm=warm_floor_warning(current,normal)
+    # On the bright ship deck the first thin warning rim darkens red as well
+    # as green/blue. It is still substantially redder than the mapped floor.
+    # This only proposes an arc; clear outer floor and observed expansion must
+    # independently confirm it. Do not broaden the filled-area colour test.
+    warm|=((br>130)&(bg>85)&(br-bg>20)&(r>br*.55)&(r<br*.95)&
+           (g<bg*.8)&(r/np.maximum(br,1)-g/np.maximum(bg,1)>.18)&
+           (b<bb*.9+8)&(r-g>25))
     tint|=warm
     mask=(tint&(walkable>0)&(allowed>0)&~glow).astype(np.uint8)*255
     # The first expanding rim can be only one analysis pixel thick. Opening
     # erases that evidence before it reaches the temporal geometry check.
     vote=mask.copy()
     vote[((np.abs(gr-bl)>=.08)|(ratio<=.35))&~warm]=0
-    vote=cv2.morphologyEx(cv2.morphologyEx(vote,cv2.MORPH_OPEN,np.ones((3,3),np.uint8)),
-                         cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
-    circles=cv2.HoughCircles(vote,cv2.HOUGH_GRADIENT,1.5,70*scale,param1=100,param2=22*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
+    vote=cv2.morphologyEx(vote,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
+    # Keep neighbouring centre proposals: a short occluded arc otherwise lets
+    # one inaccurate small circle suppress the actual expanding warning.
+    circles=cv2.HoughCircles(vote,cv2.HOUGH_GRADIENT,1.5,20*scale,param1=100,param2=14*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
     candidates=list(circles[0][:48]) if circles is not None else []
     # Occlusion can break the Hough vote even while the known arc remains visible.
     # A tracked centre only proposes a search; fresh floor/arc evidence is required.

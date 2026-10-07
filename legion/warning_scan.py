@@ -43,7 +43,8 @@ class SceneryReference:
         self.walkable=view.walkable
         self.screen_to_map=getattr(view,'screen_to_map',np.float64([[1,0,0],[0,1,0]]))
         self.size=image.size
-        self.gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),None,fx=.5,fy=.5)
+        small_size=(round(image.width*.5),round(image.height*.5))
+        self.gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),small_size,interpolation=cv2.INTER_AREA)
         agreement=colour_distance(np.asarray(image),view.background)<25
         mask=registration_mask(image.size,panel)
         mask[~agreement]=0
@@ -56,25 +57,37 @@ class SceneryReference:
         matched=getattr(view,'scenery_points',None)
         if matched is not None:
             points=[] if self.points is None else list(self.points.reshape(-1,2))
-            for point in np.asarray(matched).reshape(-1,2)*.5:
+            for point in np.asarray(matched).reshape(-1,2)*np.array(small_size)/np.array(image.size):
                 if not points or np.linalg.norm(np.asarray(points)-point,axis=1).min()>=4:
                     points.append(point)
             if points:self.points=np.float32(points[:350]).reshape(-1,1,2)
 
-    def usable(self):
-        if self.points is None or len(self.points)<18:return False
+    def usable(self,minimum=18):
+        if self.points is None or len(self.points)<minimum:return False
         spread=np.ptp(self.points.reshape(-1,2),axis=0)*2
         return bool(spread[0]>=130 and spread[1]>=150)
 
+    def following(self,view,captured):
+        """Advance verified survivors without searching for new features again."""
+        new=object.__new__(SceneryReference)
+        new.captured=captured;new.background=view.background;new.walkable=view.walkable
+        new.screen_to_map=view.screen_to_map;new.size=self.size
+        new.gray=self.aligned_gray
+        scale=np.array([new.gray.shape[1],new.gray.shape[0]])/np.array(new.size)
+        new.points=np.float32(view.scenery_points*scale).reshape(-1,1,2)
+        return new
+
     def align(self,image,captured,panel):
         self.failure=None
-        if not 0<=captured-self.captured<=2.0:
+        age=captured-self.captured
+        if not 0<=age<=2.0:
             self.failure='expired-reference';return None
         if self.points is None:
             self.failure='no-scenery-features';return None
         if image.size!=self.size:return None
-        gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),(self.gray.shape[1],self.gray.shape[0]))
+        gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),(self.gray.shape[1],self.gray.shape[0]),interpolation=cv2.INTER_AREA)
         if gray.shape!=self.gray.shape:return None
+        self.aligned_gray=gray
         source=self.points.reshape(-1,2)
         points,status,error=cv2.calcOpticalFlowPyrLK(self.gray,gray,source,None,winSize=(21,21),maxLevel=3)
         if points is None:return None
@@ -93,7 +106,7 @@ class SceneryReference:
         usual_support=good.sum()>=18 and good.sum()>=len(source)*.6
         # Occlusion is not disagreement: on the ship deck the surviving points
         # can agree precisely even after most original points are covered.
-        short_track=0<=captured-self.captured<=.35
+        short_track=0<=age<=.35
         if not usual_support and (not short_track or good.sum()<12):
             self.failure='scenery-track-lost';return None
         matrix,inliers=cv2.estimateAffinePartial2D(points[good],source[good],method=cv2.RANSAC,ransacReprojThreshold=2)
@@ -101,12 +114,21 @@ class SceneryReference:
                  valid_local_translation(points[good],source[good],matrix,inliers))
         if quality is None:
             self.failure='camera-fit-rejected';return None
+        # A translating camera does not change zoom. Prefer a robust translation
+        # when the surviving scenery agrees: tiny affine-fit scale errors would
+        # otherwise accumulate every time a fresh frame becomes the next seed.
+        selected=inliers.ravel().astype(bool)
+        delta=source[good][selected]-points[good][selected]
+        offset=np.median(delta,axis=0)
+        residual=np.linalg.norm(delta-offset,axis=1)
+        if np.median(residual)<=.75 and np.percentile(residual,95)<=1.5:
+            matrix=np.float64([[1,0,offset[0]],[0,1,offset[1]]])
         flags=cv2.WARP_INVERSE_MAP
         world=self.screen_to_map@np.vstack((matrix,[0,0,1]))
         return MapView(world,
                 cv2.warpAffine(self.walkable,matrix,image.size,flags=flags|cv2.INTER_NEAREST),
                 *quality,cv2.warpAffine(self.background,matrix,image.size,flags=flags|cv2.INTER_LINEAR),
-                method='scanner-tracked')
+                method='scanner-tracked',scenery_points=points[good][inliers.ravel().astype(bool)])
 
 
 class SceneryReferences:
@@ -118,14 +140,34 @@ class SceneryReferences:
     def __init__(self,reference,previous=None):
         old=previous.references if isinstance(previous,SceneryReferences) else ([previous] if previous is not None else [])
         self.references=([r for r in old if 0<=reference.captured-r.captured<=2]+[reference])[-5:]
+        self.rolling=previous.rolling if isinstance(previous,SceneryReferences) else None
         self.failure=None
 
     def align(self,image,captured,panel):
         self.failure='expired-reference'
-        # Strongest recent seed first; party effects often leave a weak new one.
-        for reference in sorted(self.references,key=lambda r:len(r.points),reverse=True):
+        # A short fresh step survives camera movement better than repeatedly
+        # tracking from a half-second-old picture. The absolute origin still
+        # expires after two seconds; rebasing never extends that lifetime.
+        candidates=sorted(self.references,key=lambda r:len(r.points),reverse=True)
+        if self.rolling is not None:candidates.insert(0,self.rolling)
+        for reference in candidates:
+            origin=getattr(reference,'origin_at',reference.captured)
+            if not 0<=captured-origin<=2:continue
             result=reference.align(image,captured,panel)
-            if result is not None:self.failure=None;return result
+            if result is not None:
+                if reference is self.rolling:
+                    relative=result.screen_to_map[:,:2]@np.linalg.inv(reference.origin_matrix[:,:2])
+                    scale=float(np.linalg.norm(relative[:,0]))
+                    angle=float(np.degrees(np.arctan2(relative[1,0],relative[0,0])))
+                    if not .985<=scale<=1.015 or abs(angle)>.3:
+                        self.failure='rolling-camera-drift';continue
+                self.failure=None
+                if reference.captured<captured<=origin+2:
+                    new=reference.following(result,captured)
+                    new.origin_at=origin
+                    new.origin_matrix=getattr(reference,'origin_matrix',reference.screen_to_map).copy()
+                    if new.usable(12):self.rolling=new
+                return result
             if reference.failure!='expired-reference':self.failure=reference.failure
         return None
 
@@ -187,6 +229,21 @@ class GrowingRings:
                         confirmed=True
                     if shift<=8 and min(support,old_support)>=70:
                         matches.append((at,old_radius/scale))
+            # A fading rim can lose arc support while continuing to expand.
+            # Require two earlier strong arcs and three monotonic radii at one
+            # world-space centre, rather than weakening the two-frame check.
+            if radius/scale>=80 and support>=40:
+                for at,items in self.history:
+                    span=captured-at
+                    if not .12<=span<=.3:continue
+                    for old,old_radius,old_support,_ in items:
+                        growth=(radius-old_radius)/scale
+                        if old_support<80 or np.linalg.norm(centre-old)/scale>4 or not 12<=growth<=200*span:continue
+                        for mt,middle_items in self.history:
+                            if not at+.04<=mt<=captured-.04:continue
+                            if any(ms>=70 and np.linalg.norm(mc-centre)/scale<=4 and
+                                   old_radius+3*scale<=mr<=radius-3*scale
+                                   for mc,mr,ms,_ in middle_items):confirmed=True
             # Small effects need an actual three-frame expansion, never just a
             # new red patch or two reads of an unchanging target ring.
             for at,old_radius in matches:
