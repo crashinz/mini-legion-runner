@@ -15,6 +15,26 @@ from .health import CharacterHealth, read_health
 from .combat_panel import boss_bar
 
 
+def valid_local_translation(source, target, matrix, inliers):
+    """Recover a short scenery track after actors cover some original points.
+
+    This is only for an already registered reference, never absolute map
+    discovery. Fewer survivors require a much tighter, nearly translating fit.
+    """
+    if matrix is None or inliers is None or not np.isfinite(matrix).all():return None
+    selected=inliers.ravel().astype(bool)
+    count=int(selected.sum())
+    if count<12 or count<len(source)*.85:return None
+    scale=float(np.linalg.norm(matrix[:,0]))
+    angle=float(np.degrees(np.arctan2(matrix[1,0],matrix[0,0])))
+    if not .995<=scale<=1.005 or abs(angle)>.15:return None
+    points=source[selected]
+    if (np.ptp(points,axis=0)<[130,150]).any():return None
+    errors=np.linalg.norm(points@matrix[:,:2].T+matrix[:,2]-target[selected],axis=1)
+    if not np.isfinite(errors).all() or np.median(errors)>.75 or np.percentile(errors,95)>1.5:return None
+    return count,float(np.median(errors))
+
+
 class SceneryReference:
     """Track fresh map-matching floor/wall pixels without running SIFT again."""
     def __init__(self, image, view, captured, panel):
@@ -70,10 +90,15 @@ class SceneryReference:
         good&=inside
         allowed=registration_mask(image.size,panel)
         good[inside]&=allowed[xy[inside,1],xy[inside,0]]>0
-        if good.sum()<18 or good.sum()<len(source)*.6:
+        usual_support=good.sum()>=18 and good.sum()>=len(source)*.6
+        # Occlusion is not disagreement: on the ship deck the surviving points
+        # can agree precisely even after most original points are covered.
+        short_track=0<=captured-self.captured<=.35
+        if not usual_support and (not short_track or good.sum()<12):
             self.failure='scenery-track-lost';return None
         matrix,inliers=cv2.estimateAffinePartial2D(points[good],source[good],method=cv2.RANSAC,ransacReprojThreshold=2)
-        quality=valid_transform(points[good],source[good],matrix,inliers)
+        quality=(valid_transform(points[good],source[good],matrix,inliers) if usual_support else
+                 valid_local_translation(points[good],source[good],matrix,inliers))
         if quality is None:
             self.failure='camera-fit-rejected';return None
         flags=cv2.WARP_INVERSE_MAP
@@ -101,7 +126,7 @@ class SceneryReferences:
         for reference in sorted(self.references,key=lambda r:len(r.points),reverse=True):
             result=reference.align(image,captured,panel)
             if result is not None:self.failure=None;return result
-            self.failure=reference.failure
+            if reference.failure!='expired-reference':self.failure=reference.failure
         return None
 
 

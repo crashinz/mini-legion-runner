@@ -94,7 +94,10 @@ def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None):
         if not clickable[y,x] or edge[y,x]<12 or danger[y,x]:continue
         distance=math.dist((ax,ay),(x,y))
         if distance>450:continue
-        line=np.linspace((ax,ay),(x,y),max(2,math.ceil(distance/4))).round().astype(int)
+        # Match the joystick's per-pixel segment check. Four-pixel sampling
+        # could skip a wall corner, select an unusable waypoint repeatedly and
+        # prevent consideration of a nearer valid point on the same route.
+        line=np.linspace((ax,ay),(x,y),max(2,math.ceil(distance)+1)).round().astype(int)
         if not np.all(view.walkable[line[:,1],line[:,0]]):continue
         return (x,y),clickable
     return None

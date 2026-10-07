@@ -39,6 +39,12 @@ def read_coordinates(image):
     if not parts:return None
     labels,ratios,masks=coordinate_templates();text=''
     for part,ratio in parts:
+        # Segmentation already requires exactly one small baseline comma.
+        # Its two-to-five pixels of height change aspect ratio dramatically
+        # with scaling; applying the digit template ratio gate rejects valid
+        # labels such as (18,52) at the live LDPlayer resolution.
+        if part.shape[0]<=5 and part.shape[1]<=4:
+            text+=',';continue
         sample=cv2.resize(part,(12,16),interpolation=cv2.INTER_AREA).astype(np.float32)/255
         scores=2*np.minimum(masks,sample).sum(axis=(1,2))/(masks.sum(axis=(1,2))+sample.sum())
         scores[np.abs(ratios-ratio)>.25]=0

@@ -8,13 +8,52 @@ from PIL import Image, ImageDraw
 import cv2
 from types import SimpleNamespace
 
-from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference, WarningMemory, ScanFrame, MapTracker, GrowingRings
+from legion.warning_scan import FlashEvidence, FastWarningScanner, SceneryReference, SceneryReferences, WarningMemory, ScanFrame, MapTracker, GrowingRings, valid_local_translation
 from legion.avoidance import AvoidanceObserver
 from legion.navigation import MapView
 from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_occluded_local_track_requires_precise_distributed_translation(self):
+        points=np.float64([(x,y) for y in (300,500,700) for x in (100,250,400,550)])
+        matrix=np.float64([[1,0,20],[0,1,-10]])
+        target=points+np.array([20,-10]);selected=np.ones((12,1),np.uint8)
+        self.assertIsNotNone(valid_local_translation(points,target,matrix,selected))
+        self.assertIsNone(valid_local_translation(points[:11],target[:11],matrix,selected[:11]))
+        clustered=points*.1
+        self.assertIsNone(valid_local_translation(clustered,clustered+[20,-10],matrix,selected))
+        for altered in (np.float64([[1.02,0,20],[0,1.02,-10]]),
+                        np.float64([[1,-.01,20],[.01,1,-10]]),
+                        np.full((2,3),np.nan)):
+            self.assertIsNone(valid_local_translation(points,target,altered,selected))
+        noisy=target.copy();noisy[-1]+=[4,0]
+        self.assertIsNone(valid_local_translation(points,noisy,matrix,selected))
+        selected[-2:]=0
+        self.assertIsNone(valid_local_translation(points,target,matrix,selected))
+
+    def test_occlusion_recovery_uses_only_a_short_fresh_registered_reference(self):
+        image,reference=self.reference_scene()
+        points=np.float32([(x,y) for y in (150,225,275) for x in (75,130,190,245)])
+        reference.points=np.concatenate((points,points+5,points+10)).reshape(-1,1,2)
+        all_points=reference.points.reshape(-1,2)
+        moved=all_points+[5,3]
+        status=np.zeros((36,1),np.uint8);status[:12]=1
+        flow=[(moved,status,np.zeros((36,1),np.float32)),(all_points,status,None)]
+        with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',side_effect=flow):
+            view=reference.align(image,.2,PANEL)
+            self.assertIsNotNone(view)
+            np.testing.assert_allclose(view.screen_to_map,[[1,0,-10],[0,1,-6]],atol=.05)
+        with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',side_effect=flow):
+            self.assertIsNone(reference.align(image,.36,PANEL))
+
+    def test_expired_seed_cannot_hide_a_fresh_tracking_failure_in_diagnostics(self):
+        old=SimpleNamespace(captured=0,points=np.zeros((30,2)),failure='expired-reference',align=lambda *args:None)
+        fresh=SimpleNamespace(captured=1,points=np.zeros((40,2)),failure='scenery-track-lost',align=lambda *args:None)
+        references=SceneryReferences(fresh,old)
+        self.assertIsNone(references.align(None,2.5,None))
+        self.assertEqual(references.failure,'scenery-track-lost')
+
     def test_panel_change_preserves_registered_evidence_but_discards_published_pixels(self):
         scanner=object.__new__(FastWarningScanner)
         scanner.lock=threading.Lock();scanner.panel=None;scanner.panel_generation=0

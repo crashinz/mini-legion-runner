@@ -12,7 +12,7 @@ from legion.config import assets,load,save
 from legion.navigation import MapNavigator,MapView,navigator_for_config,map_family
 from legion.leader import read_coordinates,LeaderPosition
 from legion.avoidance import warm_floor_warning,DodgePlan
-from legion.positions import PositionController,boss_positions,grid_route
+from legion.positions import PositionController,boss_positions,grid_route,waypoint
 from legion.joystick import escape_gesture
 from legion.warning_scan import SceneryReferences
 from legion.preclear import MobClearance,enemy_bars,encounter_point,staging_point,landmarks
@@ -79,9 +79,25 @@ class LeaderTests(unittest.TestCase):
         im=Image.new('RGB',(780,1387));im.paste(Image.open(Path(__file__).parent/f'fixtures/minimap-{label}.png'),(580,280));return im
 
     def test_read_held_out_recorded_labels_and_no_label(self):
-        for label,expected in [('201-34',(201,34)),('28-21',(28,21)),('156-28',(156,28))]:
+        for label,expected in [('201-34',(201,34)),('28-21',(28,21)),('156-28',(156,28)),('18-52',(18,52))]:
             self.assertEqual(read_coordinates(self.image(label)),expected)
         self.assertIsNone(read_coordinates(Image.new('RGB',(780,1387))))
+
+    def test_coordinate_label_requires_exactly_one_small_baseline_comma(self):
+        image=self.image('18-52')
+        from legion.leader import coordinate_parts
+        parts=coordinate_parts(image)
+        # Exercise the square comma that differs from the recorded templates.
+        self.assertEqual(parts[3][1],1.)
+        self.assertEqual(read_coordinates(image),(18,52))
+        # Removing its pixels must not invent a separator between the digits.
+        rgb=np.asarray(image).copy()
+        crop=rgb[280:313,580:725]
+        white=((crop.min(axis=2)>170)&(crop.max(axis=2)-crop.min(axis=2)<60)).astype(np.uint8)
+        _,labels,stats,_=cv2.connectedComponentsWithStats(white)
+        for i,(x,y,w,h,area) in enumerate(stats[1:],1):
+            if w<=4 and h<=5:crop[labels==i]=0
+        self.assertIsNone(read_coordinates(Image.fromarray(rgb)))
 
     def test_coordinate_agreement_motion_outlier_and_terrain_guards(self):
         image=Image.new('RGB',(780,1387));ground=np.full((1387,780),255,np.uint8)
@@ -146,6 +162,38 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_recorded_dim_entry_can_plan_a_joystick_step_without_clipping_corner(self):
+        im=Image.open(Path(__file__).parent/'fixtures/dim-mine-entry.png')
+        self.assertEqual(read_coordinates(im),(18,52))
+        nav=MapNavigator(assets()/'navigation/dim-mine.npz');view=nav.locate(im,None)
+        self.assertIsNotNone(view)
+        leader=LeaderPosition();leader.locate(im,view,0);anchor=leader.locate(im,view,.1)
+        self.assertIsNotNone(anchor)
+        danger=np.zeros((im.height,im.width),np.uint8)
+        plan=DodgePlan('candidate',danger,anchor,mapped_ground=view.walkable,screen_to_map=view.screen_to_map,purpose='preclear')
+        result=waypoint(im,plan,view,nav,staging_point(nav,[52,59]),None,danger)
+        self.assertIsNotNone(result)
+        plan.destination,plan.clickable_ground=result
+        # rc14 selected (302,900): its line cut two blocked pixels and the
+        # gesture was rejected indefinitely instead of using a nearer point.
+        self.assertIsNotNone(escape_gesture(im,plan))
+
+    def test_missing_coordinates_report_wait_and_do_not_move_or_claim_clearance(self):
+        from legion.engine import Runner,Stopped
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[52,59]}})
+        device=Device([scene()]);logs=[]
+        runner=Runner(device,cfg,FastControl(),lambda kind,value:logs.append(value) if kind=='log' else None)
+        runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
+        runner.screen=Mock(side_effect=[scene(),Stopped()])
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.ones((1387,780),np.uint8),30,0)
+        nav=Mock();nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',return_value=None):
+            with self.assertRaises(Stopped):runner.clear_approach(0)
+        self.assertTrue(any('minimap coordinate' in row and 'retrying automatically' in row for row in logs))
+        self.assertFalse(device.swipes or device.taps)
+
     def test_runner_staging_sends_only_joystick_then_returns_for_go(self):
         from legion.engine import Runner
         from test_runner import config,Device,FastControl

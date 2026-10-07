@@ -47,9 +47,19 @@ def boss_bar(image):
         r,g,b=np.asarray(pixels,dtype=np.int16).transpose(2,0,1)
         return ((r>110)&(g>80)&(r-g<100)&(g-b>45)).astype(np.uint8)*255
     frame=crest_mask(template('boss-frame'))
-    scores=cv2.matchTemplate(crest_mask(rgb[top:round(h*.115),20:120]),frame,cv2.TM_CCOEFF_NORMED)
+    search=rgb[top:round(h*.115),20:120]
+    scores=cv2.matchTemplate(crest_mask(search),frame,cv2.TM_CCOEFF_NORMED)
     _,score,_,(_,y)=cv2.minMaxLoc(scores)
-    if score<.82:return False
+    if score<.82:
+        # Yellow ship planks also pass the gold colour mask and obscure the
+        # crest's silhouette. Its dark engraved edges still distinguish it.
+        def edges(pixels):
+            gray=cv2.cvtColor(np.asarray(pixels),cv2.COLOR_RGB2GRAY)
+            return cv2.dilate(cv2.Canny(gray,50,100),np.ones((3,3),np.uint8))
+        outlines=cv2.matchTemplate(edges(search),edges(template('boss-frame')),cv2.TM_CCOEFF_NORMED)
+        outlines[scores<.55]=-1
+        _,score,_,(_,y)=cv2.minMaxLoc(outlines)
+        if score<.74:return False
     # Align to the fixed dragon crest; names, portraits and HP digits vary.
     crest_y=top+y
     area=rgb[crest_y+45:crest_y+75,265:325]

@@ -122,6 +122,17 @@ class CombatPanelTests(unittest.TestCase):
                 self.assertTrue(boss_bar(image.convert('RGBA')))
                 self.assertTrue(boss_bar(image.resize((1560,2754))))
 
+    def test_ed_van_crest_on_gold_deck_and_actual_hud_disappearance(self):
+        cases=Image.open(Path(__file__).parent/'fixtures'/'ed-van-hud-cases.png')
+        for i,expected in enumerate((True,False,False,False)):
+            image=Image.new('RGB',(780,1385),(100,100,100))
+            image.paste(cases.crop((0,i*120,780,(i+1)*120)),(0,90))
+            with self.subTest(frame=i):self.assertEqual(boss_bar(image),expected)
+        # Engraved crest alone must not promote scenery to a boss health bar.
+        image.paste(cases.crop((0,0,780,120)),(0,90))
+        ImageDraw.Draw(image).rectangle((265,159,325,189),fill=(100,100,100))
+        self.assertFalse(boss_bar(image))
+
     def test_dodge_grace_renews_after_every_sent_input(self):
         policy=PanelPolicy();policy.update(True,0,boss=True);policy.changed(True,0)
         policy.dodge_input(1)

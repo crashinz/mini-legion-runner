@@ -950,6 +950,7 @@ class Runner:
             return False
         state=MobClearance(point if point is not None else [0,0],max(6,min(25,self.cfg.get('clear_mobs_distance',12)))*60)
         leader=LeaderPosition();started=self.control.active_time();last_notice=-float('inf')
+        last_status=-float('inf');last_reason=None;last_travel_log=-float('inf')
         self.emit('stage',f'Approaching mob-clearing stop for boss {index+1}')
         self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
@@ -971,6 +972,8 @@ class Runner:
                 view=nav.locate(image,panel)
                 anchor=leader.locate(image,view,self.capture_started) if view is not None else None
                 world=view.screen_to_map@np.array([*anchor,1.]) if anchor is not None else None
+                reason=('waiting for visible scenery to match the dungeon map' if view is None else
+                        'waiting for two readable, consistent minimap coordinate readings' if anchor is None else None)
                 if world is not None and not planned:
                     if checkpoint is not None:
                         target=staging_point(nav,checkpoint)
@@ -1010,6 +1013,9 @@ class Runner:
                         # A stationary hold crosses the client's 500ms joystick
                         # activation threshold and cancels Go without a ground tap.
                         if center is not None:gesture=(*center,*center,625)
+                    if gesture is None:
+                        reason=('waiting for a visible walkable waypoint toward the mob stop' if not result and phase!='stop' else
+                                'waiting for the visible joystick and a straight walkable route')
                     if gesture and now-state.last_input>=.45:
                         if self.control.paused.is_set():self.control.check();leader=LeaderPosition();continue
                         self.control.check()
@@ -1017,10 +1023,19 @@ class Runner:
                             x1,y1,x2,y2,ms=gesture;factor=self.native_size[0]/780
                             self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
                             self.control.check();state.last_input=self.control.active_time()
+                            if phase=='return' and state.last_input-last_travel_log>=5:
+                                cell=((world-30)/nav.cell_size).round(1).tolist()
+                                self.log(f'Mob stop: steering from minimap {cell} toward the saved stop.')
+                                last_travel_log=state.last_input
                             if phase=='stop':
                                 state.input_stopped(self.control.active_time())
                                 self.emit('stage',f'Clearing trailing mobs before boss {index+1}')
                                 self.log(f'Boss {index+1}: reached the mob stop; waiting for trailing mobs. Auto controls unchanged.')
+                        else:reason='waiting for a fresh movement frame after map analysis'
+                if reason and (reason!=last_reason or now-last_status>=5):
+                    self.log(f'Mob stop: {reason}; retrying automatically.')
+                    last_reason=reason;last_status=now
+                elif reason is None:last_reason=None
                 if now-started>120 and now-last_notice>30:
                     self.log('Still checking mobs/position; not treating a timeout as defeated enemies. F9 stops the run.')
                     last_notice=now

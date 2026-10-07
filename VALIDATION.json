@@ -3801,6 +3801,197 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc14",
-  "latest_validation": "mapped_dungeons_mob_stops_0.3.0rc14"
+  "latest_version": "0.3.0rc15",
+  "latest_validation": "mob_stop_stall_fix_0.3.0rc15",
+  "ed_van_offline_partial_unreleased": {
+    "date": "2026-10-06",
+    "base_version": "0.3.0rc14",
+    "status": "Partial source fixes tested; early Ed Van escape unresolved. No new package installed and no live game inputs sent.",
+    "changes": [
+      "Boss HUD: use engraved crest edges together with gold colour support when yellow deck background obscures the colour silhouette. Percentage glyph and both health-bar borders remain required.",
+      "Local scenery tracking: a registered reference no older than 0.35 seconds may recover using at least 12 distributed points, at least 85 percent inlier agreement, scale within 0.5 percent, rotation within 0.15 degrees, median error at most 0.75 px and 95th percentile error at most 1.5 px. Absolute map matching is unchanged.",
+      "An expired scenery seed no longer overwrites the diagnostic reason from a fresh failed track."
+    ],
+    "regression_tests": 308,
+    "regression_result": "PASS",
+    "recorded_hud_cases": "Ed Van on yellow deck recognized; three actual absent-HUD frames rejected.",
+    "recorded_track_comparison": [
+      {
+        "t": 464.6,
+        "next": 464.76666666666665,
+        "seed_points": 29,
+        "before": false,
+        "after": false,
+        "inliers": null,
+        "error": null
+      },
+      {
+        "t": 464.6,
+        "next": 464.8,
+        "seed_points": 34,
+        "before": false,
+        "after": true,
+        "inliers": 12,
+        "error": 0.2091393938306968
+      },
+      {
+        "t": 464.8,
+        "next": 465.0,
+        "seed_points": 25,
+        "before": false,
+        "after": false,
+        "inliers": null,
+        "error": null
+      },
+      {
+        "t": 465,
+        "error": "no absolute match"
+      }
+    ],
+    "replays": [
+      {
+        "source": "Screen Recording 2026-10-06 205159.mp4",
+        "clip": [
+          460,
+          467
+        ],
+        "scanner": {
+          "frames": 102,
+          "confirmed_frames": 3,
+          "confirmation_sources": {
+            "floor": 3
+          },
+          "map_frames": 49,
+          "map_rejections": {
+            "no-reference": 19,
+            "scenery-track-lost": 34
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 14.4,
+          "error": null
+        },
+        "map_tracker": {
+          "attempts": 14,
+          "matches": 12,
+          "error": null
+        },
+        "simulated_inputs": 0,
+        "candidate_seconds": [],
+        "guard_failures": []
+      },
+      {
+        "source": "Screen Recording 2026-10-06 204307.mp4",
+        "clip": [
+          464,
+          472
+        ],
+        "scanner": {
+          "frames": 120,
+          "confirmed_frames": 2,
+          "confirmation_sources": {
+            "ring": 2
+          },
+          "map_frames": 60,
+          "map_rejections": {
+            "no-reference": 11,
+            "scenery-track-lost": 49
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 14.9,
+          "error": null
+        },
+        "map_tracker": {
+          "attempts": 15,
+          "matches": 12,
+          "error": null
+        },
+        "simulated_inputs": 0,
+        "candidate_seconds": [
+          468.6,
+          468.667
+        ],
+        "guard_failures": []
+      }
+    ],
+    "limits": [
+      "No verified early dodge in either full recorded replay; this is not a complete Ed Van fix.",
+      "Early warning in 205159 is heavily covered by party effects. Broader orange/red detection falsely recognized a gold party healing effect around 460.9 seconds and was rejected.",
+      "The 204307 clip includes manual steering: its displaced joystick blocks automatic gesture validation. Zero replay inputs alone do not establish an equivalent failure during unattended play.",
+      "Offline local tracking recovery does not establish reliable continuous mapping during the warning.",
+      "Monster orange cast bars are not available in the inspected client path; party cast text and bars are not an early Ed Van cue.",
+      "Game circle assets use translucent orange expanding rims and a later red fill. Texture-based, thinner-ring, ORB rematching, rolling flow, dense points and oracle-centre experiments did not establish a safe early detector.",
+      "The 25-second skill cooldown has not been verified as the first-cast delay; no speculative timer movement was added.",
+      "Full-party clearance still requires live evidence. Record the next already-planned dungeon, including Ed Van approach and warning; no extra entry requested solely for this investigation."
+    ],
+    "source_sha256": {
+      "legion\\combat_panel.py": "09b693df947804e23cf8088876575110ea0d81f160af1561835806d674c88bad",
+      "legion\\warning_scan.py": "75c2ca9a97b543dc723f8b9faf2cb55baf6ab6033826f7fdcb89b3ad147bd1b2",
+      "tests\\test_combat_panel.py": "a6b46fb4c94c73fcb2bf98fd5fc7378d95d8ac071d44bf69357aca323af1bcc2",
+      "tests\\test_warning_scan.py": "ec73980bedc24af660ef4a85b257088252ccf6f53f75887c489759b9229eb5da",
+      "tests\\fixtures\\ed-van-hud-cases.png": "146404054dda18b3317ccc1fef359d4d55c7c383689697443f20c8924765c5ed"
+    }
+  },
+  "mob_stop_stall_fix_0.3.0rc15": {
+    "date": "2026-10-06",
+    "version": "0.3.0rc15",
+    "regression_tests": 311,
+    "regression_result": "PASS",
+    "problem": "Dim Mine mob-stop travel stalled at (18,52) before Elli Red. The minimap comma ratio was rejected; after fixing that, the waypoint clipped two wall pixels and was repeatedly rejected at gesture dispatch.",
+    "changes": [
+      "Recognize the exactly-one segmented baseline comma independently of glyph template ratio; retain digit confidence and label grammar checks.",
+      "Use identical per-pixel straight-line wall checks in waypoint selection and joystick dispatch, allowing nearer valid waypoints.",
+      "Explain missing coordinate, map, route, joystick or frame evidence during automatic retries; report travel progress.",
+      "Include separately validated partial Ed Van HUD and local tracking fixes without claiming early avoidance is solved."
+    ],
+    "live_check": "Read-only capture only; corrected reader saw (18,52), registered the map, located the leader, selected a different clear waypoint and produced an eligible 300ms joystick gesture. No gesture was sent.",
+    "read_only_samples": 6,
+    "eligible_gestures": 5,
+    "source_checks": [
+      "self-test PASS",
+      "UI smoke PASS"
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc15",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc15",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1194,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc15",
+      "executable_sha256": "2184eb8d957600460def488de9da84cc2c0e79e6724eb1dbf24e84f035fa5ee9",
+      "archive_sha256": "4e1ff6c7f79ae24ccb06ac25d3163a04fed1df300d8abe2df18cd8fa51e66c5c"
+    },
+    "archive_verified_files": 1194,
+    "limits": [
+      "Live travel after installing this fix remains unverified.",
+      "Ed Van early warning and full-party damage avoidance remain unresolved.",
+      "No new dungeon entry or game movement input was used during checks."
+    ],
+    "source_sha256": {
+      "legion/leader.py": "3f7a32293b6cad926e61460d082438c01a4df332fad98a09af03ed3344c762f1",
+      "legion/positions.py": "a578ea76497e2e575faf91977e8cbd1fdd522065eeb7895534a048a9d7984fc2",
+      "legion/engine.py": "b771a397fd5eea0a5a17f4ec3e53783982d3c2bfedee21cc461b799b15ff485e",
+      "legion/warning_scan.py": "75c2ca9a97b543dc723f8b9faf2cb55baf6ab6033826f7fdcb89b3ad147bd1b2",
+      "legion/combat_panel.py": "09b693df947804e23cf8088876575110ea0d81f160af1561835806d674c88bad",
+      "legion/__init__.py": "3c8acaaa9c47e5c629473b3d72e7456fc54eeaaa52c7120183dbfa1aae4c42f8",
+      "GUIDE.html": "0e061dd141c596456dfaf74342099b8d83d93a221c517740ca9d7a823b92e9fa"
+    }
+  }
 }
