@@ -22,7 +22,7 @@ CASES={
 
 
 def evaluate(result,episodes,limit=.5):
-    taps=sorted(result['clip_start']+tap['seconds'] for tap in result['taps'])
+    taps=sorted(result['clip_start']+tap['seconds'] for tap in result.get('inputs',result.get('taps',[])))
     beyond_video=[t for t in taps if t>result.get('clip_end',float('inf'))]
     taps=[t for t in taps if t<=result.get('clip_end',float('inf'))]
     unexpected=[t for t in taps if not any(row['onset'][0]<=t<=row['end'] for row in episodes)]

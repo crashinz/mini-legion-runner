@@ -55,13 +55,19 @@ class ReplayCapture:
 
 
 class RecordedDevice:
-    def __init__(self,capture):self.capture=capture;self.taps=[]
+    def __init__(self,capture):self.capture=capture;self.taps=[];self.swipes=[];self.inputs=[]
     def screenshot(self):
         frame=self.capture.latest()
         if frame is None:raise Stopped()
         return frame[0]
     screenshot_raw=screenshot
-    def tap(self,x,y):self.taps.append(dict(seconds=time.monotonic()-self.capture.started,x=x,y=y))
+    def tap(self,x,y):
+        row=dict(seconds=time.monotonic()-self.capture.started,x=x,y=y,kind='tap')
+        self.taps.append(row);self.inputs.append(row)
+    def swipe(self,x1,y1,x2,y2,duration):
+        row=dict(seconds=time.monotonic()-self.capture.started,x1=x1,y1=y1,x2=x2,y2=y2,duration=duration,kind='joystick')
+        self.swipes.append(row);self.inputs.append(row)
+        time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
 def replay(path,crop,start,end,output,save_frames=True):
@@ -72,7 +78,8 @@ def replay(path,crop,start,end,output,save_frames=True):
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
     def record(image,plan,processing,sent):
         checks.append(dict(seconds=runner.capture_started-capture.started,state=plan.state,
-            reason=plan.reason,destination=plan.destination,taps=sent,processing=processing,
+            reason=plan.reason,destination=plan.destination,inputs=sent,input_kind=runner.last_input_kind,
+            taps=sent if runner.last_input_kind=='tap' else 0,drags=sent if runner.last_input_kind=='joystick' else 0,processing=processing,
             first_input_seconds=runner.first_warning_input_at-capture.started if sent else None,
             warning_seconds=runner.warning_observed_at-capture.started if runner.warning_observed_at is not None else None,
             frame_age=time.monotonic()-runner.capture_started,detection=dict(runner.avoidance.diagnostic)))
@@ -99,7 +106,7 @@ def replay(path,crop,start,end,output,save_frames=True):
     for i,(row,image) in enumerate(zip(checks,frames)):
         if image is not None:
             row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
-    result=dict(source=path.name,clip_start=start,clip_end=end,checks=checks,taps=device.taps,
+    result=dict(source=path.name,clip_start=start,clip_end=end,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
         scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
         limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
     (output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8')

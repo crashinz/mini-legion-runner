@@ -1,4 +1,5 @@
 import json
+import queue
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +10,32 @@ from test_avoidance import scene,PANEL
 
 
 class DiagnosticTests(unittest.TestCase):
+    def recorder_without_worker(self):
+        recorder=FightDiagnostics.__new__(FightDiagnostics)
+        recorder.boss=1;recorder.run_id='test';recorder.error=None
+        recorder.last_sample=0;recorder.pending=queue.Queue(maxsize=2)
+        return recorder
+
+    def test_warning_sampling_is_faster_but_clear_frames_remain_throttled(self):
+        recorder=self.recorder_without_worker()
+        with patch('legion.diagnostics.time.monotonic',return_value=.12):
+            recorder.offer(None,dict(state='clear'))
+            self.assertTrue(recorder.pending.empty())
+            recorder.offer(None,dict(state='checking'))
+            self.assertEqual(recorder.pending.qsize(),1)
+        with patch('legion.diagnostics.time.monotonic',return_value=.15):
+            recorder.offer(None,dict(state='candidate'))
+            self.assertEqual(recorder.pending.qsize(),1)
+
+    def test_actual_drag_bypasses_interval_and_replaces_old_sample_when_busy(self):
+        recorder=self.recorder_without_worker()
+        recorder.pending.put((None,dict(state='oldest')))
+        recorder.pending.put((None,dict(state='previous')))
+        with patch('legion.diagnostics.time.monotonic',return_value=.01):
+            recorder.offer(None,dict(state='candidate',drags_sent=1))
+        self.assertEqual(recorder.pending.get()[1]['state'],'previous')
+        self.assertEqual(recorder.pending.get()[1]['drags_sent'],1)
+
     def test_stale_detection_explains_unconfirmed_warning(self):
         observer=AvoidanceObserver(PANEL)
         observer.update(scene(),0)

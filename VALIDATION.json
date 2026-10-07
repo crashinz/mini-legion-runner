@@ -2812,5 +2812,339 @@
       "executable_sha256": "ca6c6c6c4ac8942ce90bd274437db91ac0b092a07a5e29eb538aff59225cf0f4",
       "archive_sha256": "cfd2a12ba16c65ebc1032fb5894d43944c9c8089870b6eaa21388476dc29161a"
     }
+  },
+  "joystick_movement_0.3.0rc12": {
+    "date": "2026-10-06",
+    "changes": [
+      "Mapped Snakebog movement defaults to visible-joystick drags; Ground taps remains selectable and is used for unmapped dungeons.",
+      "Every 150-300 ms drag requires fresh input, verified joystick rings and a fully walkable straight route.",
+      "Pause and Stop are checked before and after the bounded command; paused plans are discarded.",
+      "Attempt budget resets after clear frames for subsequent warning episodes.",
+      "Input diagnostics distinguish taps and drags, preserve capture/dispatch times and prioritize actual input snapshots."
+    ],
+    "automated_tests": 276,
+    "test_result": "PASS",
+    "test_seconds": 85.14,
+    "recorded_joystick_checks": {
+      "frames": 410,
+      "recognized": 400,
+      "rejected": 10,
+      "limit": "Control appearance only; not a dodge result. Missing or obscured controls do not authorize a drag."
+    },
+    "ordinary_enemy_test": {
+      "double_tap": "Selected an enemy; no measured camera displacement above 6 pixels during about 3 seconds after dispatch.",
+      "joystick_600ms": "First camera movement about 0.282 seconds after dispatch; production commands are shorter, at most 300 ms.",
+      "scope": "User authorized pausing quests. Does not establish own-party selection behavior or full-party avoidance. No dungeon entry."
+    },
+    "recorded_reaction_gate": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Sareal",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.141,
+              "delay_interval": [
+                0.541,
+                0.574
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Sareal",
+          "trial": 2,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.14,
+              "delay_interval": [
+                0.54,
+                0.573
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.6,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Sareal",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.063,
+              "delay_interval": [
+                0.463,
+                0.496
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.375,
+              "delay_interval": [
+                0.375,
+                0.475
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.359,
+              "delay_interval": [
+                0.359,
+                0.459
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [
+            9.780999999959022
+          ],
+          "scanner_fps": 13.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 3,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.438,
+              "delay_interval": [
+                0.438,
+                0.538
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 13.2,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.594,
+              "delay_interval": [
+                0.694,
+                0.761
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.437,
+              "delay_interval": [
+                0.504,
+                0.57
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.3,
+          "guard_failures": 7
+        },
+        {
+          "boss": "Algar",
+          "trial": 2,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.609,
+              "delay_interval": [
+                0.709,
+                0.776
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.39,
+              "delay_interval": [
+                0.457,
+                0.523
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 12.6,
+          "guard_failures": 7
+        },
+        {
+          "boss": "Algar",
+          "trial": 3,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.328,
+              "delay_interval": [
+                0.428,
+                0.495
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.375,
+              "delay_interval": [
+                0.442,
+                0.508
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "scanner_fps": 13.2,
+          "guard_failures": 8
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "limitations": [
+      "Repeated first-visible-warning to simulated-input checks did not consistently meet 0.5 seconds; onset detection has not been fixed by changing movement input.",
+      "No new dungeon test or verified full-party clearance.",
+      "Map tracking and follower gathering still need further evidence, especially near walls.",
+      "Sparse rotating snapshots can still miss blinking; a full video is preferable."
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc12",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc12",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1188,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc12",
+      "executable_sha256": "2ED8984F9DDECA215B5E0F94E8C3673B430D983A80A875CA83B9054D3A8F2A75",
+      "archive_sha256": "ad70932d630cbe4eb291daadf7768531ef248a50efedfb910ab742f2b1b9d0ce"
+    },
+    "deployment": "Stopped rc11 quest loop through Stop, verified stopped, opened rc12 idle and connected, verified joystick setting, and updated desktop shortcut. Preserved settings/history; no dungeon started.",
+    "source_sha256": {
+      "app.py": "c46a4d870d3c7180a4173715cc2cec60786f018d396e8af40fa74bf86ba14645",
+      "GUIDE.html": "91e8c560f8779261c0e079e5f8c5020d33a617b0eb2a80213abc0bf8c454b304",
+      "legion\\__init__.py": "d3399574258f0387b3c14a6943adee41e0287e7830655f78526fdcc7e65648a0",
+      "legion\\joystick.py": "abc3f9c008cba66c58f108e46e51cf0511259d5c6209e80b8303a25e54a95e0b",
+      "legion\\engine.py": "c727fecf1da4d2c4a4c07a5ee6a1251ba3f1376ccfbe6a04b1341ab06dd26199",
+      "legion\\config.py": "91276be9f63c5a5bf6e1485ca0b303985bb12d2b61efa3a88ef34431572cf539",
+      "legion\\diagnostics.py": "20e5c0f9bafa405d7293efc23907b293735fcfe8d33df75928f6db5434d90972",
+      "tests\\test_joystick.py": "7ffd7c938258da790969b39b216db921f1098dba8b1304a2680dc45ec2584ebc",
+      "tests\\test_diagnostics.py": "cfacb2fde260fe6e616a1237304d4c16a31a37bac4096532cf74843a054b0b63",
+      "replay_reactions.py": "51041cc46617478d8588b81279f36d5347e841a67dc06c16911ee3e4cf1f99c2",
+      "reaction_benchmark.py": "9a165c85e5ce3b9733377a2b8ab792f7a0a8da2716f0fbb8d6f249efdc6881d0"
+    }
   }
 }

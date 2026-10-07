@@ -10,6 +10,7 @@ from .vision import normalized, matches, first_target, pixel_box, TemplateLocato
 from .avoidance import AvoidanceObserver, DodgeController, draw_plan
 from .navigation import navigator_for_config
 from .movement import MovementVerifier
+from .joystick import escape_gesture
 from .positions import PositionController, boss_positions
 from .warning_scan import FastWarningScanner, ScanFrame, MapTracker
 from .combat_panel import PanelPolicy, control as panel_control, dungeon_visible, boss_bar
@@ -121,6 +122,10 @@ class Runner:
         self.diagnostics=None
         self.warning_counts={}
         self.warning_taps=0
+        self.warning_drags=0
+        self.last_input_kind=None
+        self.last_input_started=None
+        self.last_input_ended=None
         self.last_diagnostic_log=0.
         self.movement=MovementVerifier()
         self.last_movement_result=None
@@ -527,6 +532,7 @@ class Runner:
             self.diagnostics=FightDiagnostics(data_dir()/'avoidance-debug',index+1)
             self.warning_counts={}
             self.warning_taps=0
+            self.warning_drags=0
             self.last_diagnostic_log=0.
             self.in_combat=True
             self.avoidance.reset()
@@ -579,7 +585,7 @@ class Runner:
                 self.diagnostics=None
                 if self.movement.pending is not None:
                     self.log('Fight ended before movement could be verified; damage avoidance is unverified.')
-                self.log(f'Boss {index+1} avoidance summary: {self.warning_counts}; ground taps sent={self.warning_taps}.')
+                self.log(f'Boss {index+1} avoidance summary: {self.warning_counts}; ground taps sent={self.warning_taps}; joystick drags sent={self.warning_drags}.')
         low, high = self.cfg["waits"][index]
         seconds = random.uniform(low, high)
         timed = self.cfg["mode"] == "Per-boss timers"
@@ -612,6 +618,10 @@ class Runner:
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
     def observe_warning(self,image):
+        self.first_warning_input_at=None
+        self.last_input_kind=None
+        self.last_input_started=None
+        self.last_input_ended=None
         if self.combat_checked_image is not image:self.ensure_combat_screen(image)
         now=time.monotonic()
         evidence=self.warning_scanner.evidence if self.warning_scanner else None
@@ -646,18 +656,56 @@ class Runner:
             self.record_warning(image,plan,processing,0)
             self.show_plan(image,plan)
             return
-        points=self.dodging.points(image,plan,time.monotonic(),self.capture_started)
+        use_joystick=self.cfg.get('avoidance_input','Joystick drag')=='Joystick drag' and plan.mapped_ground is not None
+        eligible=plan.state=='candidate' and plan.destination is not None
+        gesture=escape_gesture(image,plan) if eligible and use_joystick else None
+        points=self.dodging.points(image,plan,time.monotonic(),self.capture_started) if not use_joystick or not eligible or gesture else []
+        if eligible and use_joystick and gesture is None:
+            if now-self.last_stale_warning_log>2:
+                self.log('Waiting for a visible joystick and a verified straight escape route.')
+                self.last_stale_warning_log=now
+            points=[]
         if plan.destination and not points and time.monotonic()-self.capture_started>.9:
             if now-self.last_stale_warning_log>2:
                 self.log('Warning detected, but the image became too old to use. Refreshing before movement.')
                 self.last_stale_warning_log=now
         if points:
             reaction=(f'; {time.monotonic()-self.warning_observed_at:.2f}s since confirmed flash' if self.warning_observed_at is not None else '')
-            self.log(f'Dodge: ground {plan.destination}; {len(plan.party)}/5 party positions visible; '+
+            self.log(f'Dodge: {"joystick toward" if gesture else "ground"} {plan.destination}; {len(plan.party)}/5 party positions visible; '+
                      ('planned destination has estimated clearance' if plan.whole_party_clear else 'moving farther out')+
                      f'; frame age {time.monotonic()-self.capture_started:.2f}s{reaction}. Input attempt; damage avoidance unverified.')
         sent=0
         self.first_warning_input_at=None
+        self.last_input_kind=None
+        self.last_input_started=None
+        self.last_input_ended=None
+        if gesture and points:
+            # One short command only. Pause/Stop is checked before dispatch and
+            # again immediately on return; Android releases the touch itself.
+            if self.control.paused.is_set():
+                self.control.check()
+                self.avoidance.reset()
+                return
+            self.control.check()
+            if time.monotonic()-self.capture_started<=.9:
+                x1,y1,x2,y2,duration=gesture
+                factor=self.native_size[0]/780
+                self.first_warning_input_at=time.monotonic()
+                self.last_input_started=self.first_warning_input_at
+                self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,duration)
+                self.last_input_ended=time.monotonic()
+                self.last_input_kind='joystick'
+                self.warning_drags+=1
+                sent=1
+                self.panel_policy.dodge_input(time.monotonic())
+                if self.control.paused.is_set():
+                    self.record_warning(image,plan,processing,sent)
+                    self.control.check()
+                    self.avoidance.reset()
+                    self.movement=MovementVerifier()
+                    return
+                self.control.check()
+            points=[]
         for x,y in points:
             # No menus, boss selection, or auto controls are touched by this path.
             # Check stop/pause again between taps and discard a plan after any pause.
@@ -669,13 +717,16 @@ class Runner:
             self.control.check()
             if time.monotonic()-self.capture_started>1.3: break
             if not sent:self.first_warning_input_at=time.monotonic()
+            if not sent:self.last_input_started=self.first_warning_input_at
             self.tap(x,y)
+            self.last_input_kind='tap'
+            self.last_input_ended=time.monotonic()
             self.panel_policy.dodge_input(time.monotonic())
             sent+=1
             self.warning_taps+=1
         if sent:
             if self.movement.pending is None:self.last_movement_result=None
-            self.movement.started(plan,time.monotonic())
+            self.movement.started(plan,self.first_warning_input_at)
         self.record_warning(image,plan,processing,sent)
         self.show_plan(image,plan)
 
@@ -685,7 +736,11 @@ class Runner:
                 destination=plan.destination,party=plan.party,anchor=plan.anchor,
                 movement_purpose=plan.purpose,
                 boss_panel=self.panel_policy.diagnostic(time.monotonic()),
-                whole_party_clear=plan.whole_party_clear,taps_sent=sent,
+                whole_party_clear=plan.whole_party_clear,taps_sent=sent if self.last_input_kind=='tap' else 0,
+                drags_sent=sent if self.last_input_kind=='joystick' else 0,
+                input_kind=self.last_input_kind,
+                frame_captured_monotonic=self.capture_started,
+                input_started_monotonic=self.last_input_started,input_ended_monotonic=self.last_input_ended,
                 movement_result=self.last_movement_result,
                 movement_pending=self.movement.pending is not None,
                 character_health_percent=read_health(image),

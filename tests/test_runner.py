@@ -16,6 +16,7 @@ from legion.vision import Hit, matches
 def config():
     cfg=defaults()
     cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
+    cfg['avoidance_input']='Ground taps'  # Existing tests exercise the legacy mode explicitly.
     return cfg
 
 

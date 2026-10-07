@@ -29,7 +29,8 @@ def defaults():
             "waits": [[90, 120] for _ in range(4)], "max_wait": 600, "panel": [12/900, 908/1600, 416/900, 1149/1600],
             "threshold": .84, "restart": [], "screen_ratio": None, "scroll_limit": 16,
             "step_delay": 2.5, "load_wait": 12, "calibrated": False, "roster": [], "portrait_threshold": .88,
-            "avoidance_mode": "Off", "avoidance_anchor": [.5,.53], "avoidance_party_radius":140}
+            "avoidance_mode": "Off", "avoidance_anchor": [.5,.53], "avoidance_party_radius":140,
+            "avoidance_input": "Joystick drag"}
 
 
 def load():

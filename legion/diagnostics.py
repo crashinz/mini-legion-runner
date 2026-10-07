@@ -22,14 +22,24 @@ class FightDiagnostics:
 
     def offer(self,image,details):
         now=time.monotonic()
-        if now-self.last_sample<.5 or self.error: return
+        event=bool(details.get('taps_sent') or details.get('drags_sent'))
+        interval=.1 if details.get('state') in ('checking','candidate','blocked','holding') else .5
+        if (now-self.last_sample<interval and not event) or self.error: return
         details=dict(details,boss=self.boss,run_id=self.run_id,time=datetime.now().isoformat(timespec='milliseconds'))
         try:
             # Runner images are not mutated after emission.
             self.pending.put_nowait((image,details))
             self.last_sample=now
         except queue.Full:
-            pass
+            if event:
+                # Keep the newest actual input even when disk writing is busy.
+                # Drop an older sample rather than blocking the combat loop.
+                try:self.pending.get_nowait()
+                except queue.Empty:pass
+                try:
+                    self.pending.put_nowait((image,details))
+                    self.last_sample=now
+                except queue.Full:pass
 
     def _write(self):
         try:
