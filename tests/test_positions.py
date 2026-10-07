@@ -20,6 +20,20 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_joystick_retreat_can_use_covered_floor_but_ground_taps_cannot(self):
+        image,view,nav=scene()
+        covered=Image.new('RGB',image.size,(0,0,0))
+        danger=np.zeros((1387,780),np.uint8);danger[700:780,350:430]=255
+        profile={'fight':[390,735],'escape':[520,480]}
+        for joystick,expected in ((True,'candidate'),(False,'blocked')):
+            controller=PositionController(PANEL,nav,profile,gather_enabled=joystick)
+            plan=DodgePlan('blocked',danger,(390,735),mapped_ground=view.walkable)
+            result=controller.update(covered,plan,view,0)
+            self.assertEqual(result.state,expected)
+            if joystick:
+                x,y=result.destination
+                self.assertTrue(view.walkable[y-11:y+12,x-11:x+12].all())
+
     def test_verified_automatic_escape_is_not_delayed_by_duplicate_route_search(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
         controller=PositionController(PANEL,nav)

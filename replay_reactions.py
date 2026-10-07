@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from legion.config import defaults,assets
+from legion.config import defaults,assets,apply_catalog_roster
 from legion.engine import Runner,Control,Stopped,RunError
 from legion.positions import PositionController
 from legion.warning_scan import FastWarningScanner,MapTracker
@@ -23,7 +23,7 @@ from legion.vision import normalized
 
 
 class ReplayCapture:
-    def __init__(self,path,crop,start,end,transform=None,max_fps=15):
+    def __init__(self,path,crop,start,end,transform=None,max_fps=30):
         self.path,self.crop,self.begin,self.end=path,crop,start,end
         self.transform=transform
         if not 1<=max_fps<=60:raise ValueError('Replay frame rate must be 1 to 60.')
@@ -49,7 +49,8 @@ class ReplayCapture:
                     if self.started is None:self.started=time.monotonic()
                     target=self.started+t-self.begin
                     if self.stopped.wait(max(0,target-time.monotonic())):break
-                    with self.lock:self.frame=(image,target)
+                    with self.lock:
+                        self.frame=(image,target)
                     self.ready.set()
         except Exception as exc:self.error=str(exc)
         finally:self.done.set();self.ready.set()
@@ -78,14 +79,18 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=15):
+def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
+    catalog=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))['dungeons']
+    apply_catalog_roster(cfg,next(row for row in catalog if row['id']==catalog_id))
     cfg.update(avoidance_mode='Dodge',catalog_id=catalog_id,screen_ratio=1387/780)
     capture=ReplayCapture(path,crop,start,end,transform,max_fps);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
     runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
     runner.positioning.gather_enabled=True
     def record(image,plan,processing,sent):
+        for action in device.inputs[-sent:] if sent else ():
+            action['purpose']=plan.purpose
         checks.append(dict(seconds=runner.capture_started-capture.started,state=plan.state,
             reason=plan.reason,destination=plan.destination,inputs=sent,input_kind=runner.last_input_kind,
             taps=sent if runner.last_input_kind=='tap' else 0,drags=sent if runner.last_input_kind=='joystick' else 0,processing=processing,
@@ -128,5 +133,5 @@ if __name__=='__main__':
     p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float,required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--no-frames',action='store_true',help='Keep timing records only; never changes replay processing.')
     p.add_argument('--catalog-id',default='S_f1002')
-    p.add_argument('--max-fps',type=int,default=15,help='Feed rate cap; 30 matches the live scrcpy setting.')
+    p.add_argument('--max-fps',type=int,default=30,help='Feed rate cap; 30 matches the live scrcpy setting.')
     args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames,catalog_id=args.catalog_id,max_fps=args.max_fps)

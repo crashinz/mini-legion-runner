@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc7",
+  "current_test_candidate": "0.3.0rc19",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -3801,8 +3801,8 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc18",
-  "latest_validation": "pet_background_mob_clearance_0.3.0rc18",
+  "latest_version": "0.3.0rc19",
+  "latest_validation": "ed_van_early_warning_0.3.0rc19",
   "ed_van_offline_partial_unreleased": {
     "date": "2026-10-06",
     "base_version": "0.3.0rc14",
@@ -4781,6 +4781,413 @@
       "legion/joystick.py": "d29377e61ae80d08d994cc313325592322ac4a8ee9124be717acfe5b320c0d59",
       "replay_reactions.py": "e9ab7bf64e9dc3783efc013118ed3b3228b3ec556ceaab8e8d3b4826cb39b6fa",
       "reaction_benchmark.py": "5f57f93bb877418fe612cf7828ab7e0f453c838aa80dffe10630df336c5d0e23"
+    }
+  },
+  "ed_van_early_warning_0.3.0rc19": {
+    "version": "0.3.0rc19",
+    "date": "2026-10-07",
+    "status": "Packaged experimental candidate for a supervised Ed Van test",
+    "regression_tests": 345,
+    "regression_result": "PASS",
+    "ed_van_reaction_gate": {
+      "passed": true,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.062,
+              "delay_interval": [
+                0.262,
+                0.362
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.859,
+              "delay_interval": [
+                0.426,
+                0.492
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.79700000002049,
+            25.311999999918044,
+            25.811999999918044,
+            26.280999999959022,
+            26.82799999997951,
+            27.29700000002049,
+            27.780999999959022,
+            28.233999999938533,
+            51.468000000109896,
+            51.98399999993853,
+            52.42200000002049,
+            52.936999999918044,
+            54.125,
+            54.65599999995902,
+            55.125,
+            55.95299999997951
+          ],
+          "follow_through_inputs": [
+            24.265000000130385
+          ],
+          "scanner_fps": 12.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.062,
+              "delay_interval": [
+                0.262,
+                0.362
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.843,
+              "delay_interval": [
+                0.41,
+                0.476
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.42200000002049,
+            24.875,
+            25.358999999938533,
+            25.858999999938533,
+            26.32799999997951,
+            26.780999999959022,
+            27.25,
+            27.70299999997951,
+            50.29700000002049,
+            51.54700000002049,
+            52.03099999995902,
+            52.48399999993853,
+            52.936999999918044,
+            54.265000000130385,
+            54.75,
+            55.23399999993853,
+            55.85899999993853
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.0,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.032,
+              "delay_interval": [
+                0.232,
+                0.332
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.86,
+              "delay_interval": [
+                0.427,
+                0.493
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.343999999808148,
+            24.812999999849126,
+            25.29699999978766,
+            25.765999999828637,
+            26.218999999808148,
+            26.687999999849126,
+            27.17199999978766,
+            27.656999999890104,
+            52.906999999890104,
+            54.125,
+            54.64099999982864,
+            55.109999999869615,
+            55.875,
+            56.34399999980815
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.5,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "other_sampled_reactions": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Sareal",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.297,
+              "delay_interval": [
+                0.697,
+                0.73
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 12.3,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.704,
+              "delay_interval": [
+                0.704,
+                0.804
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Harrfka Dim Mine",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                391.933,
+                392.0
+              ],
+              "first_input": 392.484,
+              "delay_interval": [
+                0.484,
+                0.551
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 10.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.39,
+              "delay_interval": [
+                0.49,
+                0.69
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            233.4529999999795,
+            233.93699999991804
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.297,
+              "delay_interval": [
+                0.397,
+                0.497
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.5,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "gold_healing_negative": {
+      "inputs": [],
+      "scanner": {
+        "frames": 113,
+        "confirmed_frames": 0,
+        "confirmation_sources": {},
+        "map_frames": 98,
+        "map_rejections": {
+          "no-reference": 15
+        },
+        "health_readable_frames": 113,
+        "checks_per_second": 14.0,
+        "error": null
+      },
+      "map_tracker": {
+        "attempts": 32,
+        "matches": 31,
+        "error": null
+      },
+      "guard_failures": 0
+    },
+    "packaging": {
+      "version": "0.3.0rc19",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1198,
+      "executable_sha256": "51b59bab2d54764c8f75a3cb5a2aaf1aeff8ddc78ff38421269b3668afda4514",
+      "archive_sha256": "896aaca8364a233a94ae3c78d2eecce2b3fd8ecd6900895bbc25ff1bf3d6ccaf"
+    },
+    "changes": [
+      "Preserve thin brown deck rims and require recent registered clear floor; reject small filled red target markers.",
+      "Use the newest video frame, without catch-up batches that skip a later pulse.",
+      "Recover distributed map patches with independent whole-scene verification and renew optical tracks before expiry.",
+      "Preserve the live scenery-reference bank and reproject original backgrounds without cumulative resampling blur.",
+      "Use mapped joystick routes under actors, recognize displaced joystick knobs and bound escape holds by route distance."
+    ],
+    "limits": [
+      "No dungeon entry or game movement input was used for these tests.",
+      "Recordings exercise simulated dispatch, not Android latency, movement response, follower clearance or damage avoidance.",
+      "All six Ed Van warning trials passed the conservative 0.5-second reaction gate with no unexpected avoidance input, guard failure or worker error.",
+      "Other sampled bosses all produced movement attempts without unexpected inputs, but Sareal, Eldrin, Harrfka and Vexis still exceeded the half-second target.",
+      "The main-character health reader cannot verify the other four characters."
+    ],
+    "source_sha256": {
+      "app.py": "7672f722960953607fd3b202715246536987c191180975282bf51588fca83105",
+      "legion\\avoidance.py": "d7cef9d42ddd705cf9de6908517f3add7b322639ee15d28e6ea408e53f0ec2b6",
+      "legion\\engine.py": "b95f5218c12166a3542fb605c48f923a3f10a34f8d2d5d29ba02c7424f209168",
+      "legion\\navigation.py": "0d2ac7e3559744d789b6d79c9493e9d34cae63d69a2a3568a2ea0151b7ac6f31",
+      "legion\\warning_scan.py": "957ee8cfdbffadf7ae612f41e116e41924aee10ec93f1fdcde26b38b19ca063f",
+      "legion\\joystick.py": "bd5cfb6178734fdc7f21e7a693e626452eee8ce4a88bae692c2976e2303568ed",
+      "legion\\positions.py": "ac78944c52778f9c25c447e9993d7ef3f9c4d6fc2c41198cd29bc053ece9bfda",
+      "replay_reactions.py": "73d1d4fe0d4338046e3973f72b6f8ddc5ead8daf0de012227829c7f78a1d9099",
+      "reaction_benchmark.py": "a872e1bce678f5a19fdfb42438e0343b4795fa3e837bc09c3875c08cdad8ac68",
+      "requirements.txt": "4df827c8faf04117b6dcd73bcc3c75a5f895622dfdfbd48b90b9ad0df4a57191"
     }
   }
 }

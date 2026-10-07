@@ -96,6 +96,10 @@ def waypoint(image,plan,view,navigator,goal,panel,danger,recorded=None,joystick=
         x,y=map(round,point)
         if not (0<=x<image.width and 0<=y<image.height):continue
         if not clickable[y,x] or edge[y,x]<12 or danger[y,x]:continue
+        # Match dispatch clearance, including diagonal wall corners. A radial
+        # distance of 12px alone can still leave a blocked corner in this square.
+        if (x<11 or y<11 or x+11>=image.width or y+11>=image.height or
+                not view.walkable[y-11:y+12,x-11:x+12].all()):continue
         distance=math.dist((ax,ay),(x,y))
         if distance>450:continue
         # Match the joystick's per-pixel segment check. Four-pixel sampling
@@ -228,14 +232,14 @@ class PositionController:
         # A blocked leader/camera must not create endless positioning clicks.
         if now-self.phase_at>6 and not confirmed:return plan
         recorded=self.profile.get('route') if self.profile and self.phase=='escape' else None
-        result=waypoint(image,plan,view,self.navigator,goal,self.panel,danger,recorded)
+        result=waypoint(image,plan,view,self.navigator,goal,self.panel,danger,recorded,joystick=self.gather_enabled)
         if result is None:
             if self.phase=='escape' and plan.state=='candidate' and plan.destination is not None:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 plan.reason='Preferred retreat is not visible; using the verified automatic escape. '+plan.reason
                 return plan
             if self.phase=='escape' and self.auto_goal is not None:
-                fallback=waypoint(image,plan,view,self.navigator,self.auto_goal,self.panel,danger)
+                fallback=waypoint(image,plan,view,self.navigator,self.auto_goal,self.panel,danger,joystick=self.gather_enabled)
                 if fallback is not None:
                     point,clickable=fallback
                     return DodgePlan('candidate',danger,plan.anchor,point,

@@ -8,12 +8,25 @@ from PIL import Image, ImageEnhance
 from legion.avoidance import AvoidanceObserver, DodgeController, choose_destination, world_mask, warning_regions
 from legion.config import assets
 from legion.engine import Runner, RunError
-from legion.navigation import MapNavigator, project_walkable, valid_transform, navigator_for_config
+from legion.navigation import MapNavigator, MapView, project_walkable, valid_transform, navigator_for_config
 from test_avoidance import PANEL, scene
 from test_runner import config, fixture, Device, FastControl
 
 
 class MapTests(unittest.TestCase):
+    def test_joystick_can_steer_toward_occluded_floor_but_never_through_a_wall(self):
+        image=Image.new('RGB',(780,1387),'black')
+        background=np.full((1387,780,3),170,np.uint8)
+        danger=np.zeros((1387,780),np.uint8)
+        cv2.circle(danger,(390,735),70,255,-1)
+        for terrain,expected in ((255,'candidate'),(0,'blocked')):
+            view=MapView(np.eye(2,3),np.full(danger.shape,terrain,np.uint8),30,0,background)
+            observer=AvoidanceObserver(None,navigator=object(),joystick=True)
+            with patch('legion.avoidance.visible_map_ground',side_effect=AssertionError('Joystick does not tap the ground')):
+                plan=observer.update(image,1,fast_warning=danger,map_view=view,map_managed=True)
+            self.assertEqual(plan.state,expected)
+            self.assertIsNone(plan.clickable_ground)
+
     @classmethod
     def setUpClass(cls):
         cls.navigator=MapNavigator(assets()/'navigation'/'snakebog.npz')

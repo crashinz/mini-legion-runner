@@ -132,13 +132,30 @@ class MapNavigator:
         self.region=(center,points,matcher)
         return points,matcher
 
-    def locate(self, image, panel):
+    def locate(self, image, panel, prefer_recent=False):
         gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
         mask = registration_mask(image.size, panel)
         tracked=self.track(gray,mask)
         if tracked is not None:
+            # Renew map-asset anchors before the optical track expires. Waiting
+            # for failure can leave the scanner without scenery throughout a
+            # brief warning, especially when effects cover the last survivors.
+            if time.monotonic()-self.tracking_at>=1.0:
+                refreshed=self.match_scenery(gray,mask)
+                if refreshed is not None:
+                    matrix,quality=refreshed
+                    return self.project(matrix,quality,image.size,'scenery')
             matrix,quality=tracked
             return self.project(matrix,quality,image.size,'tracked')
+        patched=self.match_scenery(gray,mask)
+        if patched is not None:
+            matrix,quality=patched
+            return self.project(matrix,quality,image.size,'scenery')
+        # A transient actor/effect can obscure the current capture. Let the
+        # video worker try a newer frame before starting slow global discovery.
+        # This returns no pose; it does not reuse the hint as a verified view.
+        if prefer_recent and self.hint is not None and time.monotonic()-self.hint_at<.75:
+            return None
         # Small frames closely match the reference feature scale. Full-size fallback
         # handles zoom changes and scenes whose small features disappear on resize.
         regional=self.regional_reference(image.size)
@@ -175,6 +192,100 @@ class MapNavigator:
             return self.project(matrix,quality,image.size,method)
         self.tracking=None
         return None
+
+    def match_scenery(self,gray,mask):
+        """Recover translation from independent patches of the actual map asset.
+
+        Sparse floors can lose SIFT keypoints while larger scenery patches stay
+        unambiguous. Each recovery matches the map again, not a previous game
+        frame. Distributed patches must agree on translation and pass a dense
+        edge comparison; a three-patch fit needs stronger individual matches.
+        """
+        if self.hint is None or self.colour is None or time.monotonic()-self.hint_at>3:
+            return None
+        h,w=gray.shape
+        colour_matrix=self.hint*np.array([self.colour.shape[1]/self.world_size[0],
+                                         self.colour.shape[0]/self.world_size[1]])[:,None]
+        background=cv2.cvtColor(cv2.warpAffine(self.colour,colour_matrix,(w,h),
+            flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP),cv2.COLOR_RGB2GRAY)
+        full_gray=gray
+        full_keys=cv2.goodFeaturesToTrack(background,90,.02,45,mask=mask)
+        size=(round(w*.5),round(h*.5))
+        screen_scale=np.array([w/size[0],h/size[1]])
+        gray=cv2.resize(gray,size,interpolation=cv2.INTER_AREA)
+        background=cv2.resize(background,size,interpolation=cv2.INTER_AREA)
+        permitted=cv2.resize(mask,size,interpolation=cv2.INTER_NEAREST)
+        h,w=gray.shape
+        radius,search=16,50
+        keys=full_keys/screen_scale if full_keys is not None else None
+        if keys is None:return None
+        matches=[]
+        for x,y in keys.reshape(-1,2).astype(int):
+            if not radius<=x<w-radius or not radius<=y<h-radius:
+                continue
+            template=background[y-radius:y+radius+1,x-radius:x+radius+1]
+            left,top=max(0,x-radius-search),max(0,y-radius-search)
+            right,bottom=min(w,x+radius+search+1),min(h,y+radius+search+1)
+            region=gray[top:bottom,left:right]
+            scores=cv2.matchTemplate(region,template,cv2.TM_CCOEFF_NORMED)
+            _,score,_,(px,py)=cv2.minMaxLoc(scores)
+            if score<.90 or not 0<px<scores.shape[1]-1 or not 0<py<scores.shape[0]-1:continue
+            # Refine the correlation peak without changing the camera scale.
+            def offset(before,center,after):
+                divisor=before-2*center+after
+                return float(np.clip(.5*(before-after)/divisor,-.5,.5)) if divisor<-.00001 else 0.
+            dx=left+px+radius-x+offset(scores[py,px-1],score,scores[py,px+1])
+            dy=top+py+radius-y+offset(scores[py-1,px],score,scores[py+1,px])
+            scores[max(0,py-4):py+5,max(0,px-4):px+5]=-1
+            if score-float(scores.max())<.10:continue
+            cx,cy=int(round(x+dx)),int(round(y+dy))
+            if not 0<=cx<w or not 0<=cy<h or not permitted[cy,cx]:continue
+            matches.append((x,y,dx,dy,score))
+        if len(matches)<3:return None
+        matches=np.asarray(matches,dtype=np.float32)
+        matches[:,:4]*=np.tile(screen_scale,2)
+        shifts=matches[:,2:4]
+        distances=np.linalg.norm(shifts[:,None]-shifts[None,:],axis=2)
+        selected=distances[np.argmax((distances<1.5).sum(axis=1))]<1.5
+        if selected.sum()<3 or selected.sum()<len(matches)*.6:return None
+        reference=matches[selected,:2]
+        if np.ptp(reference[:,0])<200 or np.ptp(reference[:,1])<250:return None
+        if cv2.contourArea(cv2.convexHull(reference))<10000:return None
+        if selected.sum()<4:
+            if matches[selected,4].min()<.93:return None
+        shift=np.median(shifts[selected],axis=0)
+        errors=np.linalg.norm(shifts[selected]-shift,axis=1)
+        if np.median(errors)>.5 or errors.max()>1.5:return None
+        # Seed optical tracking with map texture within each verified patch,
+        # rather than treating a correlation centre as an optical corner.
+        tracked_reference=[];tracked_current=[]
+        for (x,y),(dx,dy) in zip(reference,shifts[selected]):
+            x,y=np.rint(np.array([x,y])/screen_scale).astype(int)
+            patch=background[y-radius:y+radius+1,x-radius:x+radius+1]
+            corners=cv2.goodFeaturesToTrack(patch,20,.01,3)
+            if corners is None:continue
+            points=(corners.reshape(-1,2)+[x-radius,y-radius])*screen_scale
+            tracked_reference.extend(points)
+            tracked_current.extend(points+[dx,dy])
+        if len(tracked_reference)<12:return None
+        current=np.asarray(tracked_current,dtype=np.float32)
+        mapped=np.asarray(tracked_reference,dtype=np.float32)@self.hint[:,:2].T+self.hint[:,2]
+        matrix=self.hint.copy()
+        matrix[:,2]-=matrix[:,:2]@shift
+        # Correlation only proposes the shift. Verify the full mapped scenery,
+        # including many independent high-contrast edges outside the patches.
+        aligned=cv2.warpAffine(background,np.float32([[1,0,shift[0]/screen_scale[0]],
+            [0,1,shift[1]/screen_scale[1]]]),(w,h))
+        difference=np.abs(aligned.astype(np.float32)-gray)
+        edges=cv2.magnitude(cv2.Sobel(aligned,cv2.CV_32F,1,0),cv2.Sobel(aligned,cv2.CV_32F,0,1))>40
+        visible=permitted>0
+        edge_pixels=edges&visible
+        if edge_pixels.sum()<1500 or np.mean(difference[edge_pixels]<20)<.65:return None
+        if np.mean(difference[visible]<25)<.60:return None
+        self.tracking=(full_gray,current,mapped)
+        self.tracking_at=time.monotonic()
+        self.hint=matrix.copy();self.hint_at=time.monotonic()
+        return matrix,(len(reference),float(np.median(errors)))
 
     def track(self,gray,mask):
         """Track only map-verified scenery; reject drift and refresh absolute matches."""

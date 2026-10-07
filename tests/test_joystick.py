@@ -44,6 +44,21 @@ class JoystickTests(unittest.TestCase):
             self.assertLess(abs(x-390),8)
             self.assertTrue(960<=y<=975)
 
+    def test_active_floating_joystick_keeps_its_base_as_the_input_origin(self):
+        image=scene('active')
+        center=joystick_center(image)
+        self.assertIsNotNone(center)
+        self.assertLess(np.linalg.norm(np.array(center)-[406,976]),4)
+        gesture=escape_gesture(image,plan())
+        self.assertEqual(gesture[:2],center)
+        # The knob alone must not authorize a drag if the base is absent.
+        blank=Image.new('RGB',image.size,(160,160,160))
+        blank.paste(image.crop((340,942,405,1010)),(340,942))
+        self.assertIsNone(joystick_center(blank))
+        outer=Image.new('RGB',image.size,(160,160,160))
+        ImageDraw.Draw(outer).ellipse((346,916,466,1036),outline='white',width=3)
+        self.assertIsNone(joystick_center(outer))
+
     def test_absent_covered_displaced_or_single_ring_cannot_authorize_input(self):
         blank=Image.new('RGB',(780,1387),(160,160,160))
         self.assertIsNone(joystick_center(blank))

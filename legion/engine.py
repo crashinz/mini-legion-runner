@@ -90,8 +90,13 @@ class Control:
 class Runner:
     def __init__(self, adb, config, control, emit=lambda *args: None):
         import cv2
+        import sys
         # Three concurrent vision workers must not each flood the CPU thread pool.
         cv2.setNumThreads(2)
+        # Short native vision calls repeatedly release/reacquire the GIL. A
+        # competing Python worker must not hold every return for the default
+        # 5ms timeslice during a brief warning flash.
+        sys.setswitchinterval(min(sys.getswitchinterval(), .001))
         self.adb, self.cfg, self.control, self.emit = adb, config, control, emit
         self.go = Image.open(template_path("go")).convert("RGB")
         self.skull = Image.open(template_path("skull")).convert("RGB")
@@ -103,7 +108,8 @@ class Runner:
         self.capture_started=0.
         self.avoidance_mode=config.get('avoidance_mode','Off')
         self.avoidance=AvoidanceObserver(config['panel'],config.get('avoidance_anchor',[.5,.53]),
-                                        config.get('avoidance_party_radius',140),navigator_for_config(config))
+                                        config.get('avoidance_party_radius',140),navigator_for_config(config),
+                                        joystick=config.get('avoidance_input','Joystick drag')=='Joystick drag')
         self.dodging=DodgeController(config['panel'])
         self.last_avoidance_log=0.
         self.last_stale_warning_log=0.

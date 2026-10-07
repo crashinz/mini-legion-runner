@@ -16,7 +16,7 @@ def ring_samples():
 
 
 def joystick_center(image):
-    """Require both concentric control rings near the known normalized layout.
+    """Require the base ring and knob near the known normalized layout.
 
     Position alone is insufficient: a covered, absent or displaced joystick
     cannot authorize a gesture. The dungeon screen is verified by the caller.
@@ -35,7 +35,38 @@ def joystick_center(image):
     inner, outer = support[:, :11].max(axis=1), support[:, 11:].max(axis=1)
     valid = (inner >= .85) & (outer >= .70)
     if not valid.any():
-        return None
+        # The knob moves inside the fixed base while a drag is active, including
+        # frames still arriving just after our preceding command releases it.
+        # Propose its displaced circle, then apply the same arc-support test.
+        # An outer ring alone, or a displaced entire control, remains insufficient.
+        nominal=np.array([image.width*.5,image.height*.697])
+        left,top=np.rint(nominal-105).astype(int)
+        crop=gray[top:top+210,left:left+210]
+        if (outer>=.70).any():base=centers[np.argmax(outer)]
+        else:
+            # A touch can relocate this floating base slightly as well. Require
+            # the full large ring within 24px of the established control area.
+            bases=cv2.HoughCircles(crop,cv2.HOUGH_GRADIENT,1,12,param1=90,param2=25,minRadius=50,maxRadius=64)
+            if bases is None:return None
+            bases=bases[0,:,:2]+[left,top]
+            bases=bases[np.linalg.norm(bases-nominal,axis=1)<=24]
+            if not len(bases):return None
+            samples=bases[:,None,None,:]+radii[None,11:,None,None]*unit[None,None,:,:]
+            inside=np.rint(samples-2*unit).astype(int);outside=np.rint(samples+2*unit).astype(int)
+            contrast=np.abs(gray[outside[...,1],outside[...,0]].astype(np.int16)-gray[inside[...,1],inside[...,0]])
+            coverage=(contrast>12).mean(axis=2).max(axis=1)
+            if coverage.max()<.70:return None
+            base=bases[coverage.argmax()]
+        circles=cv2.HoughCircles(crop,cv2.HOUGH_GRADIENT,1,12,param1=90,param2=25,minRadius=23,maxRadius=34)
+        if circles is None:return None
+        knobs=circles[0,:,:2]+[left,top]
+        knobs=knobs[np.linalg.norm(knobs-base,axis=1)<=65]
+        if not len(knobs):return None
+        samples=knobs[:,None,None,:]+radii[None,:11,None,None]*unit[None,None,:,:]
+        inside=np.rint(samples-2*unit).astype(int);outside=np.rint(samples+2*unit).astype(int)
+        contrast=np.abs(gray[outside[...,1],outside[...,0]].astype(np.int16)-gray[inside[...,1],inside[...,0]])
+        if (contrast>12).mean(axis=2).max()<.85:return None
+        return tuple(np.rint(base).astype(int))
     score = np.where(valid, np.minimum(inner, outer), -1)
     return tuple(np.rint(centers[score.argmax()]).astype(int))
 

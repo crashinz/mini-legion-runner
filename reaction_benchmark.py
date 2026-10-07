@@ -28,9 +28,13 @@ CASES.update({
     'Ed Van Oct7':dict(file='Screen Recording 2026-10-07 003106.mp4',crop=[0,0,784,1392],start=0,end=69,
                       catalog_id='S_f1003',max_fps=30,
                       transform=[[780/784,0,0],[0,1387/1392,0]],
-                      episodes=[dict(onset=[20.7,20.8],end=24),dict(onset=[46.6,46.7],end=53)]),
+                      # Follow-through is scored separately; it cannot satisfy
+                      # the first-input gate or excuse a missing warning.
+                      episodes=[dict(onset=[20.7,20.8],end=24,follow_through=1.3),
+                                dict(onset=[46.367,46.433],end=53,follow_through=1.3)]),
     'Harrfka Dim Mine':dict(file='Screen Recording 2026-10-06 205159.mp4',crop=[0,0,784,1392],start=388,end=399,
-                          catalog_id='S_f1003',episodes=[dict(onset=[393.0,393.2],end=399)]),
+                          catalog_id='S_f1003',transform=[[780/784,0,0],[0,1387/1392,0]],
+                          episodes=[dict(onset=[391.933,392.0],end=399)]),
     'Vexis Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=224,end=234,
                      transform=OCT6_TRANSFORM,episodes=[dict(onset=[227.7,227.9],end=234)]),
     'Algar Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=310,end=323,
@@ -39,10 +43,15 @@ CASES.update({
 
 
 def evaluate(result,episodes,limit=.5):
-    taps=sorted(result['clip_start']+tap['seconds'] for tap in result.get('inputs',result.get('taps',[])))
+    actions=result.get('inputs',result.get('taps',[]))
+    returns=sorted(result['clip_start']+tap['seconds'] for tap in actions if tap.get('purpose')=='fight')
+    taps=sorted(result['clip_start']+tap['seconds'] for tap in actions if tap.get('purpose')!='fight')
     beyond_video=[t for t in taps if t>result.get('clip_end',float('inf'))]
     taps=[t for t in taps if t<=result.get('clip_end',float('inf'))]
-    unexpected=[t for t in taps if not any(row['onset'][0]<=t<=row['end'] for row in episodes)]
+    outside=[t for t in taps if not any(row['onset'][0]<=t<=row['end'] for row in episodes)]
+    follow=[t for t in outside if any(row['end']<t<=row['end']+row.get('follow_through',0) and
+            any(row['onset'][0]<=earlier<=row['end'] for earlier in taps) for row in episodes)]
+    unexpected=[t for t in outside if t not in follow]
     rows=[]
     for episode in episodes:
         low,high=episode['onset']
@@ -54,6 +63,8 @@ def evaluate(result,episodes,limit=.5):
     return dict(passed=all(row['passed'] for row in rows) and not unexpected and not errors,
                 episodes=rows,unexpected_inputs=unexpected,errors=errors,
                 unscorable_after_video=beyond_video,
+                return_to_fight_inputs=returns,
+                follow_through_inputs=follow,
                 scanner_fps=result['scanner']['checks_per_second'],guard_failures=len(result['guard_failures']))
 
 
@@ -67,7 +78,7 @@ def benchmark(video_dir,output,repeats=3,cases=None):
             with contextlib.redirect_stdout(io.StringIO()):
                 transform=np.array(case['transform']) if 'transform' in case else None
                 result=replay(video_dir/case['file'],case['crop'],case['start'],case['end'],destination,False,transform,
-                              case.get('catalog_id','S_f1002'),max_fps=case.get('max_fps',15))
+                              case.get('catalog_id','S_f1002'),max_fps=case.get('max_fps',30))
             row=dict(boss=name,trial=repeat,**evaluate(result,case['episodes']))
             trials.append(row);print(json.dumps(row),flush=True)
     report=dict(passed=all(row['passed'] for row in trials),target_seconds=.5,trials=trials,

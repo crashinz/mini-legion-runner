@@ -24,6 +24,25 @@ class ReplayGateTests(unittest.TestCase):
         result=self.result(1.4);result['scanner']['error']='capture failed'
         self.assertFalse(evaluate(result,[dict(onset=[11,11.1],end=14)])['passed'])
 
+    def test_bounded_follow_through_requires_an_actual_in_episode_input(self):
+        episodes=[dict(onset=[11,11.1],end=14,follow_through=1.3)]
+        row=evaluate(self.result(1.4,4.4),episodes)
+        self.assertTrue(row['passed']);self.assertEqual(row['follow_through_inputs'],[14.4])
+        self.assertFalse(evaluate(self.result(4.4),episodes)['passed'])
+        self.assertFalse(evaluate(self.result(1.4,5.4),episodes)['passed'])
+
+    def test_return_to_fight_is_reported_separately_and_cannot_satisfy_a_warning(self):
+        result=self.result()
+        result['inputs']=[dict(seconds=1.2,purpose='fight'),dict(seconds=1.4,purpose='escape'),
+                          dict(seconds=4.5,purpose='fight')]
+        episodes=[dict(onset=[11,11.1],end=14)]
+        report=evaluate(result,episodes)
+        self.assertTrue(report['passed'])
+        self.assertEqual(report['episodes'][0]['first_input'],11.4)
+        self.assertEqual(report['return_to_fight_inputs'],[11.2,14.5])
+        result['inputs']=[dict(seconds=1.2,purpose='fight')]
+        self.assertFalse(evaluate(result,episodes)['passed'])
+
     def test_dispatch_after_video_ends_is_reported_as_unscorable(self):
         result=self.result(1.4,4.05);result['clip_end']=14
         row=evaluate(result,[dict(onset=[11,11.1],end=14)])

@@ -2,10 +2,11 @@ import unittest
 from concurrent.futures import Future
 from types import SimpleNamespace
 from unittest.mock import patch
+from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from legion.avoidance import colour_distance, prepare_escape_routes
+from legion.avoidance import colour_distance, prepare_escape_routes, warning_rings, target_marker_pixels
 from legion.floor_scan import FloorResult
 from legion.navigation import MapView
 from legion.warning_scan import FlashEvidence, GrowingRings
@@ -13,6 +14,68 @@ from legion.vision import TemplateLocator
 
 
 class EarlyRimTests(unittest.TestCase):
+    def test_target_marker_exclusion_requires_a_small_filled_oval(self):
+        for kind,expected in [('marker',True),('arc',False),('large-fill',False)]:
+            image=Image.new('RGB',(400,320),(233,161,31));draw=ImageDraw.Draw(image)
+            if kind=='marker':draw.ellipse((140,150,260,210),fill=(185,50,45))
+            elif kind=='arc':draw.arc((100,80,300,280),0,180,fill=(185,50,45),width=3)
+            else:draw.ellipse((80,40,320,280),fill=(185,50,45))
+            self.assertEqual(bool(target_marker_pixels(np.asarray(image,dtype=np.float32)).any()),expected,kind)
+
+    def test_recorded_target_ellipse_cannot_be_a_new_large_warning_rim(self):
+        with np.load(Path(__file__).parent/'fixtures'/'ed-van-target-ellipse.npz',allow_pickle=False) as d:
+            onsets=[]
+            warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                          float(d['scale']),d['seeds'],d['clear'],onsets)
+        self.assertEqual(onsets,[])
+
+    def test_recorded_first_deck_rim_is_recognized_before_the_90_pixel_radius(self):
+        with np.load(Path(__file__).parent/'fixtures'/'ed-van-first-rim.npz',allow_pickle=False) as d:
+            onsets=[]
+            warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                          float(d['scale']),d['seeds'],d['clear'],onsets)
+        self.assertTrue(any(40<=radius<45 for x,y,radius in onsets))
+
+    def test_new_rim_needs_recent_visible_clear_floor_at_the_same_map_position(self):
+        background=np.full((1387,780,3),(233,161,31),np.uint8)
+        walkable=np.full((1387,780),255,np.uint8)
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),walkable,30,0,background)
+        reference=SimpleNamespace(align=lambda *args:view)
+        plain=Image.fromarray(background.copy())
+        for colour,radius,gap,expected in [((165,69,8),105,.067,True),
+                                         ((178,142,33),105,.067,False),
+                                         ((165,69,8),60,.067,False),
+                                         ((165,69,8),105,.3,False)]:
+            warning=plain.copy()
+            ImageDraw.Draw(warning).arc((390-radius,735-radius,390+radius,735+radius),0,180,fill=colour,width=4)
+            detector=FlashEvidence(None)
+            detector.observe(plain,10,reference,floor_scan=False)
+            hit=detector.observe(warning,10+gap,reference,floor_scan=False)
+            self.assertEqual(hit is not None,expected,(colour,radius,gap))
+        detector=FlashEvidence(None)
+        detector.observe(warning,10,reference,floor_scan=False)
+        self.assertIsNone(detector.observe(warning,10.067,reference,floor_scan=False))
+
+    def test_intermediate_unmapped_frame_does_not_use_unregistered_floor_confirmation(self):
+        detector=FlashEvidence(None)
+        for at in (1.,1.067,1.133):
+            self.assertIsNone(detector.observe(Image.new('RGB',(780,1387),(200,80,110)),at,floor_scan=False))
+        self.assertFalse(detector.map_aligned)
+
+    def test_faint_intermediate_frame_does_not_erase_recent_clear_floor(self):
+        background=np.full((1387,780,3),(233,161,31),np.uint8)
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,background)
+        reference=SimpleNamespace(align=lambda *args:view)
+        plain=Image.fromarray(background)
+        faint=Image.fromarray((background*.7).astype(np.uint8))
+        warning=plain.copy()
+        ImageDraw.Draw(warning).arc((285,630,495,840),0,180,fill=(165,69,8),width=4)
+        for gap,expected in ((.1,True),(.3,False)):
+            detector=FlashEvidence(None)
+            detector.observe(plain,10,reference,floor_scan=False)
+            detector.observe(faint,10+gap/2,reference,floor_scan=False)
+            self.assertEqual(detector.observe(warning,10+gap,reference,floor_scan=False) is not None,expected)
+
     def setUp(self):
         self.allowed=np.full((300,400),255,np.uint8)
         self.view=SimpleNamespace(screen_to_map=np.float64([[1,0,0],[0,1,0]]))
@@ -36,6 +99,16 @@ class EarlyRimTests(unittest.TestCase):
             detector=GrowingRings()
             for time in (10,10.067,10.133,10.2,10.4):
                 self.assertFalse(self.observe(detector,time,radius).any())
+
+    def test_moving_target_marker_short_arc_fits_cannot_invent_a_warning(self):
+        # Held-out Vexis target-marker fits: the lower edge moves while several
+        # larger fitted circles appear to expand about nearly the same centre.
+        detector=GrowingRings()
+        for at,radius,support in [(10,86,70),(10.067,91,71),(10.133,111,43)]:
+            self.assertFalse(self.observe(detector,at,radius,support).any())
+        detector=GrowingRings()
+        for at,radius,support in [(10,63.5,75),(10.067,73.5,72),(10.133,88.5,54)]:
+            self.assertFalse(self.observe(detector,at,radius,support).any())
 
     def test_quantized_radius_can_hold_one_frame_then_expand(self):
         detector=GrowingRings()

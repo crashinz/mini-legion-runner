@@ -926,6 +926,11 @@ if __name__=='__main__':
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.health import glyphs
         glyphs()
+        # Exercise the compiled warning expressions in packaged builds too.
+        import numpy as np
+        from legion.avoidance import warm_floor_warning
+        normal=np.full((8,8,3),(233,161,31),np.float32)
+        assert not warm_floor_warning(normal,normal).any()
         from legion.rewards import digits,icon,KEYS
         assert set(digits()[0])==set('0123456789')
         for key in KEYS:icon(key).load()

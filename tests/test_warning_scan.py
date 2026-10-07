@@ -51,7 +51,7 @@ class FastScanTests(unittest.TestCase):
         old=SimpleNamespace(captured=0,points=np.zeros((30,2)),failure='expired-reference',align=lambda *args:None)
         fresh=SimpleNamespace(captured=1,points=np.zeros((40,2)),failure='scenery-track-lost',align=lambda *args:None)
         references=SceneryReferences(fresh,old)
-        self.assertIsNone(references.align(None,2.5,None))
+        self.assertIsNone(references.align(scene(),2.5,None))
         self.assertEqual(references.failure,'scenery-track-lost')
 
     def test_rolling_camera_tracks_motion_but_keeps_absolute_expiry(self):
@@ -79,6 +79,33 @@ class FastScanTests(unittest.TestCase):
         with patch.object(rolling,'align',return_value=drift):
             self.assertIsNone(references.align(image,.2,PANEL))
             self.assertEqual(references.failure,'rolling-camera-drift')
+
+    def test_publishing_reference_preserves_the_workers_in_flight_bank(self):
+        image,reference=self.reference_scene()
+        scanner=object.__new__(FastWarningScanner)
+        scanner.lock=threading.Lock();scanner.panel=PANEL
+        scanner.reference=SceneryReferences(reference)
+        worker_bank=scanner.reference
+        view=MapView(reference.screen_to_map,reference.walkable,30,0,reference.background)
+        scanner.set_reference(image,view,.2)
+        self.assertIs(scanner.reference,worker_bank)
+        # The worker may finish aligning after publication; its new rolling
+        # reference must remain visible to the next scan.
+        worker_bank.rolling=object()
+        self.assertIs(scanner.reference.rolling,worker_bank.rolling)
+
+    def test_repeated_subpixel_tracks_keep_original_reference_texture(self):
+        image,reference=self.reference_scene();references=SceneryReferences(reference)
+        original=reference.background.copy()
+        for i in range(1,15):
+            moved=Image.fromarray(cv2.warpAffine(np.asarray(image),
+                np.float32([[1,0,i*.35],[0,1,i*.25]]),image.size))
+            view=references.align(moved,i*.1,PANEL)
+            self.assertIsNotNone(view)
+            projected=cv2.warpAffine(original,view.screen_to_map,image.size,
+                flags=cv2.WARP_INVERSE_MAP|cv2.INTER_LINEAR)
+            np.testing.assert_array_equal(view.background,projected)
+            self.assertIs(references.rolling.base_background,reference.background)
 
     def test_odd_height_resizing_does_not_invent_camera_motion(self):
         image,reference=self.reference_scene()
@@ -130,7 +157,7 @@ class FastScanTests(unittest.TestCase):
             def latest(self,after=0):
                 if self.delivered:return None
                 self.delivered=True;return image,time.monotonic()
-        def process(detector,*args):
+        def process(detector,*args,**kwargs):
             entered.set();release.wait(2)
             detector.view=None;detector.map_aligned=False;detector.raw=np.zeros((1387,780),np.uint8)
             return None

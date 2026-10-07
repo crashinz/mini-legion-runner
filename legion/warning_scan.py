@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import cv2
@@ -42,6 +43,9 @@ class SceneryReference:
         self.background=view.background
         self.walkable=view.walkable
         self.screen_to_map=getattr(view,'screen_to_map',np.float64([[1,0,0],[0,1,0]]))
+        self.base_background=self.background
+        self.base_walkable=self.walkable
+        self.base_screen_to_map=self.screen_to_map.copy()
         self.size=image.size
         small_size=(round(image.width*.5),round(image.height*.5))
         self.gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),small_size,interpolation=cv2.INTER_AREA)
@@ -58,7 +62,7 @@ class SceneryReference:
         if matched is not None:
             points=[] if self.points is None else list(self.points.reshape(-1,2))
             for point in np.asarray(matched).reshape(-1,2)*np.array(small_size)/np.array(image.size):
-                if not points or np.linalg.norm(np.asarray(points)-point,axis=1).min()>=4:
+                if not points or np.linalg.norm(np.asarray(points)-point,axis=1).min()>=3:
                     points.append(point)
             if points:self.points=np.float32(points[:350]).reshape(-1,1,2)
 
@@ -72,12 +76,15 @@ class SceneryReference:
         new=object.__new__(SceneryReference)
         new.captured=captured;new.background=view.background;new.walkable=view.walkable
         new.screen_to_map=view.screen_to_map;new.size=self.size
+        new.base_background=self.base_background
+        new.base_walkable=self.base_walkable
+        new.base_screen_to_map=self.base_screen_to_map
         new.gray=self.aligned_gray
         scale=np.array([new.gray.shape[1],new.gray.shape[0]])/np.array(new.size)
         new.points=np.float32(view.scenery_points*scale).reshape(-1,1,2)
         return new
 
-    def align(self,image,captured,panel):
+    def align(self,image,captured,panel,prepared=None):
         self.failure=None
         age=captured-self.captured
         if not 0<=age<=2.0:
@@ -85,7 +92,8 @@ class SceneryReference:
         if self.points is None:
             self.failure='no-scenery-features';return None
         if image.size!=self.size:return None
-        gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),(self.gray.shape[1],self.gray.shape[0]),interpolation=cv2.INTER_AREA)
+        gray=(prepared[0] if prepared is not None else
+              cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),(self.gray.shape[1],self.gray.shape[0]),interpolation=cv2.INTER_AREA))
         if gray.shape!=self.gray.shape:return None
         self.aligned_gray=gray
         source=self.points.reshape(-1,2)
@@ -101,7 +109,7 @@ class SceneryReference:
         xy=np.rint(points).astype(int);w,h=self.size
         inside=(xy[:,0]>=0)&(xy[:,0]<w)&(xy[:,1]>=0)&(xy[:,1]<h)
         good&=inside
-        allowed=registration_mask(image.size,panel)
+        allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel)
         good[inside]&=allowed[xy[inside,1],xy[inside,0]]>0
         usual_support=good.sum()>=18 and good.sum()>=len(source)*.6
         # Occlusion is not disagreement: on the ship deck the surviving points
@@ -125,9 +133,13 @@ class SceneryReference:
             matrix=np.float64([[1,0,offset[0]],[0,1,offset[1]]])
         flags=cv2.WARP_INVERSE_MAP
         world=self.screen_to_map@np.vstack((matrix,[0,0,1]))
+        # Sample the original registered scenery once. Warping the preceding
+        # warped image on every optical-flow step progressively blurs thin
+        # warning rims and moves nearest-neighbour collision boundaries.
+        from_base=cv2.invertAffineTransform(self.base_screen_to_map)@np.vstack((world,[0,0,1]))
         return MapView(world,
-                cv2.warpAffine(self.walkable,matrix,image.size,flags=flags|cv2.INTER_NEAREST),
-                *quality,cv2.warpAffine(self.background,matrix,image.size,flags=flags|cv2.INTER_LINEAR),
+                cv2.warpAffine(self.base_walkable,from_base,image.size,flags=flags|cv2.INTER_NEAREST),
+                *quality,cv2.warpAffine(self.base_background,from_base,image.size,flags=flags|cv2.INTER_LINEAR),
                 method='scanner-tracked',scenery_points=points[good][inliers.ravel().astype(bool)])
 
 
@@ -143,17 +155,29 @@ class SceneryReferences:
         self.rolling=previous.rolling if isinstance(previous,SceneryReferences) else None
         self.failure=None
 
+    def add(self,reference):
+        # Map publication can overlap an optical-flow update. Preserve this
+        # bank's rolling track instead of copying a soon-to-be-outdated pointer
+        # into a replacement bank while align() is still finishing.
+        self.references=([r for r in self.references if 0<=reference.captured-r.captured<=2]+[reference])[-5:]
+
     def align(self,image,captured,panel):
         self.failure='expired-reference'
         # A short fresh step survives camera movement better than repeatedly
         # tracking from a half-second-old picture. The absolute origin still
         # expires after two seconds; rebasing never extends that lifetime.
-        candidates=sorted(self.references,key=lambda r:len(r.points),reverse=True)
-        if self.rolling is not None:candidates.insert(0,self.rolling)
+        candidates=sorted(self.references,key=lambda r:r.captured,reverse=True)
+        if self.rolling is not None:
+            newer=[r for r in candidates if r.captured>self.rolling.origin_at]
+            older=[r for r in candidates if r.captured<=self.rolling.origin_at]
+            candidates=newer+[self.rolling]+older
+        prepared=(cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),
+                  (round(image.width*.5),round(image.height*.5)),interpolation=cv2.INTER_AREA),
+                  registration_mask(image.size,panel))
         for reference in candidates:
             origin=getattr(reference,'origin_at',reference.captured)
             if not 0<=captured-origin<=2:continue
-            result=reference.align(image,captured,panel)
+            result=reference.align(image,captured,panel,prepared)
             if result is not None:
                 if reference is self.rolling:
                     relative=result.screen_to_map[:,:2]@np.linalg.inv(reference.origin_matrix[:,:2])
@@ -207,7 +231,12 @@ class GrowingRings:
                     growth=(radius-old_radius)/scale
                     shift=np.linalg.norm(centre-old)/scale
                     expanding=(radius/scale>=85 and 30*gap<=growth<=260*gap and growth>=3)
-                    strong=min(support,old_support)>=50 and max(support,old_support)>=70
+                    # A moving flattened target marker can fit short arcs of
+                    # several larger circles with an apparently fixed centre.
+                    # General two-frame expansion needs broad arc support;
+                    # weaker rims require the separate three-frame or registered
+                    # newly-visible deck-rim evidence below.
+                    strong=min(support,old_support)>=70 and max(support,old_support)>=100
                     # A short arc on an oval target ring can produce a wandering
                     # circle fit. Require the growing rim's centre to stay put.
                     if expanding and strong and shift<=8 and (growth>=8 or min(support,old_support)>=65):
@@ -317,8 +346,9 @@ class FlashEvidence:
         self.executor=executor
         self.floor_future=None
         self.floor_result=None
+        self.rim_floor=deque(maxlen=5)
 
-    def observe(self, image, captured, reference=None):
+    def observe(self, image, captured, reference=None, floor_scan=True):
         aligned=reference.align(image,captured,self.panel) if reference is not None else None
         self.view=aligned
         self.map_aligned=aligned is not None
@@ -341,12 +371,32 @@ class FlashEvidence:
             small_allowed=small(allowed,cv2.INTER_NEAREST)
             small_background=small(background)
             small_walkable=small(walkable,cv2.INTER_NEAREST)
+            clear_before=None;onsets=[]
+            for old_at,old_matrix,old_clear in self.rim_floor:
+                if .025<=captured-old_at<=.25:
+                    transform=cv2.invertAffineTransform(aligned.screen_to_map)@np.vstack((old_matrix,[0,0,1]))
+                    transform=np.diag([1/sx,1/sy])@transform@np.diag([sx,sy,1])
+                    prior=cv2.warpAffine(old_clear,transform,size,flags=cv2.INTER_NEAREST)
+                    clear_before=prior if clear_before is None else cv2.bitwise_or(clear_before,prior)
             warning_regions(small_image,small_allowed,small_background,small_walkable,
-                early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True)
+                early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
+                ring_clear_before=clear_before,ring_onsets=onsets)
+            clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(small_walkable>0)).astype(np.uint8)*255
+            # A faint first flash must not erase the clear-floor evidence needed
+            # to recognize the stronger next frame. Every pixel still needs an
+            # actual registered clear observation within the last quarter-second.
+            self.rim_floor.append((captured,aligned.screen_to_map.copy(),clear))
             rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
             anchor=np.array(image.size)*self.anchor
             ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor)
+            for x,y,r in onsets:
+                cv2.circle(ring_mask,(round(x*sx),round(y*sy)),round(r*sx),255,cv2.FILLED)
+            ring_mask=cv2.bitwise_and(ring_mask,allowed)
             self.ring_candidates=len(rings);self.ring_confirmed=bool(ring_mask.any())
+            if not floor_scan:
+                self.raw=ring_mask
+                self.sources=['ring'] if self.ring_confirmed else []
+                return ring_mask if self.ring_confirmed else None
             if self.executor is not None:
                 if self.floor_future is not None and self.floor_future.done():
                     self.floor_result=self.floor_future.result()
@@ -368,6 +418,12 @@ class FlashEvidence:
             combined=cv2.bitwise_and(cv2.bitwise_or(result.mask,ring_mask),allowed)
             return combined if combined.any() else None
         else:
+            self.rim_floor.clear()
+            if not floor_scan:
+                self.rings.observe([],None,captured,image.size,allowed)
+                self.ring_candidates=0;self.ring_confirmed=False
+                self.raw=np.zeros_like(allowed);self.sources=[]
+                return None
             mask=warning_regions(image,allowed,early=True)
             ring_mask=self.rings.observe([],None,captured,image.size,allowed)
             self.ring_candidates=0;self.ring_confirmed=False
@@ -444,9 +500,11 @@ class FastWarningScanner:
         if view is None or view.background is None:return
         if not check_panel:panel=self.panel
         reference=SceneryReference(image,view,captured,panel)
-        if not reference.usable():return
+        if not reference.usable(12):return
         with self.lock:
-            if not check_panel or panel==self.panel:self.reference=SceneryReferences(reference,self.reference)
+            if not check_panel or panel==self.panel:
+                if isinstance(self.reference,SceneryReferences):self.reference.add(reference)
+                else:self.reference=SceneryReferences(reference,self.reference)
 
     def set_panel(self,panel):
         with self.lock:
@@ -470,7 +528,7 @@ class FastWarningScanner:
             return mask,self.memory.onset if mask is not None else None
 
     def timing(self,enemies,warning,captured):
-        self.combat_frames=self.combat_frames+1 if enemies else 0
+        if enemies is not None:self.combat_frames=self.combat_frames+1 if enemies else 0
         if self.combat_at is None and self.combat_frames>=2:
             self.combat_at=captured
             offset=f'{captured-self.go_at:.2f}s after Go' if self.go_at is not None else 'Go time unavailable'
@@ -516,7 +574,14 @@ class FastWarningScanner:
             while not self.stopped.is_set():
                 started = time.monotonic()
                 frame = self.capture.latest(after=last)
-                if frame is not None:
+                # Keep sampling current video. Catch-up batches spent most of
+                # their budget on neighbouring old frames, then skipped over
+                # the next thin pulse. Temporal evidence lives in map space;
+                # it does not require processing a capture backlog.
+                frames=[frame] if frame is not None else []
+                for index,frame in enumerate(frames):
+                    if self.stopped.is_set():break
+                    full_scan=index==len(frames)-1
                     native, captured = frame
                     image = normalized(native)
                     with self.lock:
@@ -526,9 +591,9 @@ class FastWarningScanner:
                         detector.panel=panel
                         detector.previous=None;detector.previous_at=None
                         generation=current
-                    mask = detector.observe(image, captured, reference)
-                    health = read_health(image)
-                    enemies=boss_bar(image)
+                    mask = detector.observe(image, captured, reference,floor_scan=full_scan)
+                    health = read_health(image) if full_scan else None
+                    enemies=boss_bar(image) if full_scan else None
                     last = captured
                     with self.lock:
                         if current!=self.panel_generation:continue
@@ -541,7 +606,7 @@ class FastWarningScanner:
                         active=mask if mask is not None else retained
                         self.latest_sample=ScanFrame(native,captured,image,active,
                             detector.view,memory.onset if active is not None else None,retained is not None,detector.raw)
-                        self.health.observe(health,captured,warning=mask is not None)
+                        if full_scan or mask is not None:self.health.observe(health,captured,warning=mask is not None)
                         self.health_readable_frames += int(health is not None)
                         self.frames += 1
                         self.map_frames += int(detector.map_aligned)
@@ -559,7 +624,7 @@ class FastWarningScanner:
                 # Processing itself bounds the scan rate. Do not add another
                 # Windows timer tick after a frame already took the full budget.
                 # An idle feed still waits, so missing frames cannot busy-spin.
-                self.stopped.wait(max(0 if frame is not None else .005, .05-(time.monotonic()-started)))
+                self.stopped.wait(max(0 if frame is not None else .005, .025-(time.monotonic()-started)))
         except Exception as exc:
             with self.lock:
                 self.error = str(exc)
@@ -599,13 +664,13 @@ class MapTracker:
                     native,captured=frame;image=normalized(native)
                     with self.lock:panel,current=self.panel,self.generation
                     if current!=generation:self.navigator.reset();generation=current
-                    view=self.navigator.locate(image,panel)
+                    view=self.navigator.locate(image,panel,prefer_recent=True)
                     self.attempts+=1;self.matches+=int(view is not None)
                     with self.lock:
                         if current==self.generation and not self.stopped.is_set():
                             self.scanner.set_reference(image,view,captured,panel,check_panel=True)
                     last=captured
-                self.stopped.wait(max(.01,.5-(time.monotonic()-started)))
+                self.stopped.wait(max(.01,.25-(time.monotonic()-started)))
         except Exception as exc:self.error=str(exc)
 
     def stats(self):return dict(attempts=self.attempts,matches=self.matches,error=self.error)

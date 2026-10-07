@@ -133,9 +133,9 @@ class ReferenceBankTests(unittest.TestCase):
         old.following.return_value.usable.return_value=False
         view=object();old.align.return_value=view;fresh.align.return_value=None
         bank=SceneryReferences(fresh,old)
-        self.assertIs(bank.align(None,1.6,None),view);fresh.align.assert_called_once()
+        self.assertIs(bank.align(scene(),1.6,None),view);fresh.align.assert_called_once()
         old.align.return_value=None
-        self.assertIsNone(bank.align(None,4,None))
+        self.assertIsNone(bank.align(scene(),4,None))
         newer=Mock(captured=4.,points=np.zeros((20,1,2)))
         self.assertEqual(SceneryReferences(newer,bank).references,[newer])
 
