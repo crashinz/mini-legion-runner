@@ -3801,8 +3801,8 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc17",
-  "latest_validation": "pet_bar_mob_clearance_0.3.0rc17",
+  "latest_version": "0.3.0rc18",
+  "latest_validation": "pet_background_mob_clearance_0.3.0rc18",
   "ed_van_offline_partial_unreleased": {
     "date": "2026-10-06",
     "base_version": "0.3.0rc14",
@@ -4173,5 +4173,98 @@
       "assets/combat/black-leopard-name.png": "0a6c5e294f3b39c7a1e4ea130c29ee9d4a49d054bb6331c7c36a8394a966a1d7"
     },
     "live_status": "Installed and reopened idle with saved Dim Mine settings: 7 bosses, 1 dungeon, avoidance and mob clearing enabled. Desktop shortcut updated."
+  },
+  "pet_background_mob_clearance_0.3.0rc18": {
+    "date": "2026-10-07",
+    "version": "0.3.0rc18",
+    "regression_tests": 321,
+    "regression_result": "PASS",
+    "problem": "After Marned clearance and defeat, Maltag mob clearance again counted the friendly pet because rc17 compared surrounding scenery and required unobscured name text.",
+    "changes": [
+      "Match white paw shape and masked icon colors at the same location; exclude scenery and adjacent party text from both comparisons.",
+      "Require the paw to attach to the left edge of the same red HP bar. Pet name is no longer required. Unknown or occluded badges remain conservatively counted."
+    ],
+    "live_read_only_checks": [
+      {
+        "enemies": 0,
+        "friendly_pets": 1
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1
+      },
+      {
+        "enemies": 0,
+        "friendly_pets": 1
+      }
+    ],
+    "regression_cases": [
+      "Five recorded pet scenes across different backgrounds and overlapping party text/bars.",
+      "Shortened red fill on damaged pet.",
+      "Missing badge still blocks clearance; missing name does not.",
+      "Separate nearby enemy bars at multiple positions still block clearance."
+    ],
+    "source_checks": [
+      {
+        "check": "--self-test",
+        "exit": 0,
+        "output": "Mini Legion Runner assets and imports OK\n"
+      },
+      {
+        "check": "--smoke-test",
+        "exit": 0,
+        "output": ""
+      }
+    ],
+    "packaging": {
+      "checks": [
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\dist\\Mini Legion Runner",
+          "exit": 0
+        },
+        {
+          "check": "--self-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc18",
+          "exit": 0
+        },
+        {
+          "check": "--smoke-test",
+          "folder": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc18",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1196,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc18",
+      "executable_sha256": "8e7061ee2966bf2d669178b5ce72ac32e15620ab3db875368ab7e718c8297504",
+      "archive_sha256": "9dcc08018c33bdeee47591d09672ed8e2b2b5fec2beb64198a448acec6dd87fd"
+    },
+    "archive_verified_files": 1196,
+    "previous_version_live_evidence": "rc17 log confirms Marned clearance and skull-confirmed defeat, then Go-first arrival at the Maltag stop before the second pet stall.",
+    "limits": [
+      "No new dungeon entry used for testing.",
+      "Five seconds without casts is not implemented as a clearance override.",
+      "Ed Van early warning avoidance remains unresolved."
+    ],
+    "source_sha256": {
+      "legion/__init__.py": "8527d7bfabd19963b751474770292ab63ce11cef99a1ed95e05780d01635815a",
+      "legion/preclear.py": "85f10fc8b5d9b96d7c77ad1a56cf62d107eea7f32eb42fa27e28216d34d0ec5a",
+      "GUIDE.html": "e0084d36d79ab3c11fb383dea171aa9853c9d6132c7557e874351391053b1afa",
+      "tests/test_new_maps.py": "4c5c3765aed9341e1d658f107a5dffb27cb5e1b4d19f4ab587019975dcd9b71d"
+    },
+    "live_status": "Installed and opened idle; desktop shortcut updated. User chose to finish rewards with five minutes left, so no live continuation or new dungeon was started. Clearance in the installed version remains unverified."
   }
 }

@@ -185,11 +185,37 @@ class MobClearTests(unittest.TestCase):
         draw.rectangle((483,723,580,728),fill=(210,25,30))
         self.assertEqual(enemy_bars(enemy,None),1)
 
-    def test_pet_exclusion_requires_its_own_badge_and_name(self):
+    def test_pet_exclusion_requires_attached_badge_but_not_name(self):
         image=Image.open(Path(__file__).parent/'fixtures/marned-pet-stop.png')
-        for box in ((340,704,373,760),(350,650,485,690)):
-            unclear=image.copy();ImageDraw.Draw(unclear).rectangle(box,fill=(100,100,100))
-            self.assertEqual(enemy_bars(unclear,None),1)
+        unclear=image.copy();ImageDraw.Draw(unclear).rectangle((340,704,373,760),fill=(100,100,100))
+        self.assertEqual(enemy_bars(unclear,None),1)
+        renamed=image.copy();ImageDraw.Draw(renamed).rectangle((350,650,485,690),fill=(100,100,100))
+        self.assertEqual(enemy_bars(renamed,None),0)
+
+    def test_maltag_pet_on_different_background_does_not_stall(self):
+        image=Image.open(Path(__file__).parent/'fixtures/maltag-pet-stop.png')
+        details={}
+        self.assertEqual(enemy_bars(image,None,details),0)
+        self.assertEqual(details,{'enemies':0,'friendly_pets':1})
+        # A damaged pet has a shorter red fill, but the same left attachment.
+        injured=image.copy();ImageDraw.Draw(injured).rectangle((449,489,508,494),fill='black')
+        self.assertEqual(enemy_bars(injured,None),0)
+
+    def test_pet_badge_ignores_surrounding_party_text_and_health_bars(self):
+        for name in ('dim-mine-entry.png','dim-mine-clearing.png','dim-mine-party-route.png'):
+            with self.subTest(scene=name):
+                image=Image.open(Path(__file__).parent/'fixtures'/name)
+                details={}
+                self.assertEqual(enemy_bars(image,None,details),0)
+                self.assertEqual(details['friendly_pets'],1)
+
+    def test_nearby_pet_badge_does_not_hide_another_enemy(self):
+        image=Image.open(Path(__file__).parent/'fixtures/maltag-pet-stop.png')
+        for x,y in ((449,506),(460,466),(390,474),(480,550)):
+            nearby=image.copy();draw=ImageDraw.Draw(nearby)
+            draw.rectangle((x-2,y-3,x+93,y+9),fill='black')
+            draw.rectangle((x,y,x+90,y+5),fill=(210,25,30))
+            self.assertGreaterEqual(enemy_bars(nearby,None),1)
 
     def test_go_handles_far_travel_then_stationary_joystick_cancels_near_stop(self):
         import time

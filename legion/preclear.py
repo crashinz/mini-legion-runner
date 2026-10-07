@@ -47,29 +47,49 @@ def near_staging(point,stop,landmark=None):
                 np.linalg.norm(point-landmark)<=np.linalg.norm(stop-landmark)+180)
 
 
-def friendly_pet_bar(rgb,x,y,width):
-    """Recognize the pet badge plus its name, tied to this specific HP bar.
+def paw_white(rgb):
+    return ((rgb.min(axis=2)>155)&(np.ptp(rgb,axis=2)<80)).astype(np.uint8)*255
 
-    Followers use red HP outside PvP in HeadFollower.updateHpColor. HP numbers
-    and white names are also used by monsters, so neither is sufficient alone.
-    Requiring both cues avoids hiding a nearby enemy behind an unrelated pet.
+
+@lru_cache(maxsize=1)
+def pet_badge_templates():
+    target=template('friendly-pet-paw')
+    result=[]
+    for scale in (.9,.95,1.,1.05,1.1):
+        pixels=np.asarray(target.resize((round(target.width*scale),round(target.height*scale))))
+        white=paw_white(pixels)
+        # Only compare the paw and its immediate outline. The screenshot's
+        # surrounding scenery and overlapping party bars are not icon pixels.
+        mask=cv2.dilate(white,np.ones((5,5),np.uint8))
+        result.append((pixels,white,mask))
+    return tuple(result)
+
+
+def friendly_pet_bar(rgb,x,y,width):
+    """Match the attached paw, independent of pet name and scenery.
+
+    Both the white paw shape and masked icon colors must match at the SAME
+    location immediately left of this bar. Names can overlap party HP text.
+    Neither white text alone nor an unrelated nearby badge excludes a bar.
     """
     h,w=rgb.shape[:2]
-    badge=rgb[max(0,y-29):min(h,y+25),max(0,x-44):min(w,x+5)]
-    center=x+width/2
-    name=rgb[max(0,y-86):max(0,y-25),max(0,round(center-110)):min(w,round(center+110))]
-    def match(area,target,threshold,white=False):
-        if not area.size:return False
-        if white:area=(area.min(axis=2)>170).astype(np.uint8)*255
-        for scale in (.9,.95,1.,1.05,1.1):
-            tw,th=round(target.width*scale),round(target.height*scale)
-            if tw>area.shape[1] or th>area.shape[0]:continue
-            pixels=np.asarray(target.resize((tw,th)))
-            if white:pixels=(pixels.min(axis=2)>170).astype(np.uint8)*255
-            if cv2.minMaxLoc(cv2.matchTemplate(area,pixels,cv2.TM_CCOEFF_NORMED))[1]>=threshold:return True
-        return False
-    return (match(badge,template('friendly-pet-paw'),.83) and
-            match(name,template('black-leopard-name'),.80,white=True))
+    left,top=max(0,x-44),max(0,y-29)
+    badge=rgb[top:min(h,y+25),left:min(w,x+5)]
+    if not badge.size:return False
+    white=paw_white(badge)
+    for pixels,shape,mask in pet_badge_templates():
+        th,tw=shape.shape
+        if th>badge.shape[0] or tw>badge.shape[1]:continue
+        shapes=cv2.matchTemplate(white,shape,cv2.TM_CCORR_NORMED,mask=mask)
+        shape_matches=np.isfinite(shapes)&(shapes>=.84)
+        if not shape_matches.any():continue
+        colors=cv2.matchTemplate(badge,pixels,cv2.TM_CCORR_NORMED,mask=mask)
+        ys,xs=np.nonzero(shape_matches&np.isfinite(colors)&(colors>=.94))
+        for by,bx in zip(ys,xs):
+            # The template's right edge meets the bar start; its paw center
+            # sits at bar height. Restrict association even when actors overlap.
+            if abs(left+bx+tw-x)<=5 and abs(top+by+th*.55-y)<=5:return True
+    return False
 
 
 def enemy_bars(image,panel,details=None):
