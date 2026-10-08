@@ -75,7 +75,7 @@ def warm_floor_warning(current,normal):
                        '(b/where(bb>20,bb,20)-g/where(bg>1,bg,1)>.18)')
 
 
-def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None):
+def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None,ring_anchor=None,ring_search=True,ring_arcs=None):
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
@@ -83,13 +83,16 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         local_rings=[] if rings is not None else None
         local_partials=[] if partials is not None else None
         local_onsets=[] if ring_onsets is not None else None
+        local_arcs=[] if ring_arcs is not None else None
         result[sl]=warning_regions(image.crop(box),allowed[sl],
             background[sl] if background is not None else None,
             walkable[sl] if walkable is not None else None,early,local_rings,scale,
             [(cx-x,cy-y,r) for cx,cy,r in ring_seeds],local_partials,ring_only,
-            ring_clear_before[sl] if ring_clear_before is not None else None,local_onsets)
+            ring_clear_before[sl] if ring_clear_before is not None else None,local_onsets,
+            (ring_anchor[0]-x,ring_anchor[1]-y) if ring_anchor is not None else None,ring_search,local_arcs)
         if rings is not None:rings.extend((cx+x,cy+y,r,support,run) for cx,cy,r,support,run in local_rings)
         if local_onsets is not None:ring_onsets.extend((cx+x,cy+y,r) for cx,cy,r in local_onsets)
+        if local_arcs is not None:ring_arcs.extend((cx+x,cy+y,r,arc) for cx,cy,r,arc in local_arcs)
         if local_partials:
             fragment=np.zeros_like(allowed);fragment[sl]=local_partials[0];partials.append(fragment)
         return result
@@ -104,7 +107,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(25*scale)|1,)*2,np.uint8))>0
         if ring_only:
             if rings is not None and walkable is not None:
-                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets))
+                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets,ring_anchor,ring_search,ring_arcs))
             return np.zeros_like(allowed)
         filtered=rgb.copy();filtered[glow]=background[glow]
         current=cv2.GaussianBlur(filtered,(5,5),0)
@@ -117,7 +120,10 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         if walkable is not None: changed&=walkable>0
         # A registered scene needs evidence of changed floor colour. Unqualified
         # pink character/spell pixels must not bypass that check.
-        result=filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True,scale=scale)
+        # Small red spell/body patches can persist for two frames. Filled-area
+        # confirmation needs a broad footprint; smaller exposed floor belongs
+        # to the separate three-observation fragment path below.
+        result=filled_regions(changed.astype(np.uint8)*255,allowed,allow_clipped=True,min_area=6000,scale=scale)
         if early:
             if partials is not None:
                 partials.append(partial_floor_regions(rgb,background,allowed,walkable,scale))
@@ -126,7 +132,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
             faint=((r-g>20)&((r-g)-(br-bg)>15)&(g<bg*.97)&(b>g*.4)&
                    (b<bb*1.2+8)&(r>br*.90)&(r>110))
             if walkable is not None:faint&=walkable>0
-            result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True,scale=scale))
+            result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True,min_area=6000,scale=scale))
             # Early partial fill retains the floor's green/blue proportions under
             # a red tint. Orange skin and fire change those proportions instead.
             tint_consistent=np.abs(g/np.maximum(bg,1)-b/np.maximum(bb,1))<.15
@@ -153,8 +159,9 @@ def partial_floor_regions(rgb,background,allowed,walkable,scale=1.):
     glow and unchanged red scenery do not fit this colour transformation.
     Temporal confirmation still belongs to the scanner.
     """
-    current=cv2.GaussianBlur(rgb.astype(np.float32),(3,3),0)
-    normal=cv2.GaussianBlur(background.astype(np.float32),(3,3),0)
+    current=cv2.GaussianBlur(rgb.astype(np.float32,copy=False),(3,3),0)
+    background=background.astype(np.float32,copy=False)
+    normal=cv2.GaussianBlur(background,(3,3),0)
     r,g,b=current.transpose(2,0,1);br,bg,bb=normal.transpose(2,0,1)
     rr,rg,rb=210-br,20-bg,45-bb
     dr,dg,db=r-br,g-bg,b-bb
@@ -169,7 +176,7 @@ def partial_floor_regions(rgb,background,allowed,walkable,scale=1.):
     pixels&=glow==0
     if walkable is not None:pixels&=walkable>0
     return filled_regions(pixels.astype(np.uint8)*255,allowed,allow_clipped=True,
-                          min_area=600,min_width=30,fragments=True,scale=scale,opening=3)
+                          min_area=1200,min_width=30,fragments=True,scale=scale,opening=3)
 
 
 def hidden_warning_extent(raw,allowed,panel):
@@ -201,6 +208,22 @@ def ring_directions():
     return np.column_stack((np.cos(theta),np.sin(theta))).astype(np.float32)
 
 
+@lru_cache(maxsize=2)
+def fixed_ring_geometry(candidates,width,height,scale):
+    """Fixed character-centred sample positions, never cached image evidence."""
+    candidate=np.asarray(candidates,dtype=np.float32)
+    unit=ring_directions()
+    cx,cy=candidate[:,0,None,None],candidate[:,1,None,None]
+    radii=candidate[:,2,None,None]
+    ux,uy=unit[None,:,0,None],unit[None,:,1,None]
+    offsets=(np.array([-4,0,4,14,22,-14,-22],np.float32)*scale)[None,None,:]
+    x=np.rint(ne.evaluate('cx+ux*(radii+offsets)',optimization='moderate')).astype(np.int32)
+    y=np.rint(ne.evaluate('cy+uy*(radii+offsets)',optimization='moderate')).astype(np.int32)
+    valid=ne.evaluate('(x>=0)&(x<width)&(y>=0)&(y<height)')
+    np.clip(x,0,width-1,out=x);np.clip(y,0,height-1,out=y)
+    return candidate,y*width+x,valid
+
+
 def target_marker_pixels(rgb,scale=1.):
     """Exclude compact filled red target ovals from warning arc proposals."""
     r,g,b=rgb.transpose(2,0,1)
@@ -211,23 +234,24 @@ def target_marker_pixels(rgb,scale=1.):
     for index,(x,y,w,h,area) in enumerate(stats[1:],1):
         # A thin warning arc has too little filled area, even when actors hide
         # its upper half. Large warning fills are handled by the floor detector.
-        if (50*scale<=w<=210*scale and 12*scale<=h<=110*scale and
-                w>=h*1.4 and area>=700*scale**2 and area/(w*h)>=.30):
+        if (50*scale<=w<=240*scale and 12*scale<=h<=110*scale and
+                w>=h*1.3 and area>=700*scale**2 and area/(w*h)>=.25):
             result[labels==index]=1
     # Include the softened edge and adjacent warm spell halo: those pixels can
     # otherwise fit a much taller warning circle around a flat target marker.
     return cv2.dilate(result,np.ones((round(33*scale)|1,)*2,np.uint8))>0
 
 
-def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None):
+def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None):
     """Propose partial circles; independent temporal evidence must confirm them.
 
     Require map-relative red tint on the arc and unchanged visible floor just
     outside it. Scattered coloured characters cannot supply a continuous arc.
     This supplements the generic sector/rectangle/fill detector.
     """
-    current=cv2.GaussianBlur(rgb.astype(np.float32),(3,3),0)
-    normal=cv2.GaussianBlur(background.astype(np.float32),(3,3),0)
+    current=cv2.GaussianBlur(rgb.astype(np.float32,copy=False),(3,3),0)
+    background=background.astype(np.float32,copy=False)
+    normal=cv2.GaussianBlur(background,(3,3),0)
     r,g,b=current.transpose(2,0,1);br,bg,bb=normal.transpose(2,0,1)
     gr=ne.evaluate('g/where(bg>30,bg,30)');bl=ne.evaluate('b/where(bb>30,bb,30)');ratio=(gr+bl)/2
     # A gold healing dome can darken the floor and shift its colour ratios too.
@@ -258,32 +282,42 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
     vote=cv2.morphologyEx(vote,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
     # Keep neighbouring centre proposals: a short occluded arc otherwise lets
     # one inaccurate small circle suppress the actual expanding warning.
+    # Search exposed arcs around the party on every frame. Fitting a whole
+    # contour as an ellipse loses short rims joined to overlapping characters.
+    # The detailed worker also searches the wider visible floor; both paths
+    # retain the same independent colour, floor and temporal confirmation.
     circles=cv2.HoughCircles(vote,cv2.HOUGH_GRADIENT,1.5,20*scale,param1=100,param2=14*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
-    candidates=list(circles[0][:48]) if circles is not None else []
+    candidates=list(circles[0][:(48 if search else 24)]) if circles is not None else []
     # Red actor/target pixels can dominate the vote and displace a thin brown
     # deck rim's centre. Independently propose that rim, then require the same
     # floor, arc and temporal checks as every other candidate.
     brown_vote=(brown&(mask>0)).astype(np.uint8)*255
-    if np.count_nonzero(brown_vote)>=30:
+    if search and np.count_nonzero(brown_vote)>=30:
         brown_vote=cv2.morphologyEx(brown_vote,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
         extra=cv2.HoughCircles(brown_vote,cv2.HOUGH_GRADIENT,1.5,10*scale,param1=100,param2=10*scale,
                                minRadius=round(70*scale),maxRadius=round(180*scale))
         if extra is not None:candidates.extend(extra[0][:32])
+    dynamic_count=len(candidates)
     # Occlusion can break the Hough vote even while the known arc remains visible.
     # A tracked centre only proposes a search; fresh floor/arc evidence is required.
-    candidates.extend((x,y,r+delta*scale) for x,y,r in seeds for delta in (-5,0,5,10,15,20,30))
+    if search:candidates.extend((x,y,r+delta*scale) for x,y,r in seeds for delta in (-5,0,5,10,15,20,30))
+    else:candidates.extend(seeds)
     agreement=colour_distance(current,normal)<30
     unit=ring_directions();height,width=mask.shape;result=[]
     if candidates:
-        candidate=np.asarray(candidates,dtype=np.float32)
-        samples=np.rint(candidate[:,None,None,:2]+unit[None,:,None,:]*
-                        (candidate[:,None,2]+np.array([-4,0,4,14,22],np.float32)*scale)[:,None,:,None]).astype(np.int32)
-        valid=(samples[:,:,:,0]>=0)&(samples[:,:,:,0]<width)&(samples[:,:,:,1]>=0)&(samples[:,:,:,1]<height)
-        samples[:,:,:,0]=samples[:,:,:,0].clip(0,width-1)
-        samples[:,:,:,1]=samples[:,:,:,1].clip(0,height-1)
-        visible=valid&(allowed[samples[:,:,:,1],samples[:,:,:,0]]>0)
-        hit=(visible[:,:,:3]&(mask[samples[:,:,:3,1],samples[:,:,:3,0]]>0)).any(axis=2)
-        outside=(visible[:,:,3:]&agreement[samples[:,:,3:,1],samples[:,:,3:,0]]).all(axis=2)
+        # Cache the fixed anchor separately from this frame's moving proposals;
+        # otherwise one new Hough candidate invalidates all its sample geometry.
+        # Only positions are cached. Every colour/floor test reads this frame.
+        key=tuple(tuple(float(v) for v in row) for row in candidates)
+        if search:candidate,index,valid=fixed_ring_geometry.__wrapped__(key,width,height,scale)
+        else:
+            pieces=[]
+            if dynamic_count:pieces.append(fixed_ring_geometry.__wrapped__(key[:dynamic_count],width,height,scale))
+            if key[dynamic_count:]:pieces.append(fixed_ring_geometry(key[dynamic_count:],width,height,scale))
+            candidate,index,valid=(tuple(np.concatenate(rows) for rows in zip(*pieces)) if len(pieces)>1 else pieces[0])
+        visible=valid&(np.take(allowed,index)>0)
+        hit=(visible[:,:,:3]&(np.take(mask,index[:,:,:3])>0)).any(axis=2)
+        outside=(visible[:,:,3:5]&np.take(agreement,index[:,:,3:5])).all(axis=2)
         support=cv2.morphologyEx((hit&outside).astype(np.uint8),cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))>0
         wrapped=np.pad(np.tile(support,(1,2)),((0,0),(1,1)))
         edges=np.flatnonzero(np.diff(wrapped.ravel()))
@@ -295,12 +329,22 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
             # A newly appearing red rim also has temporal evidence: the same
             # registered arc was visible ordinary floor on a recent frame.
             # Require broad new arc support, not one new red patch or target ring.
-            before=clear_before[samples[:,:,:3,1],samples[:,:,:3,0]]>0
-            # The early deck rim darkens a substantial remaining green channel.
-            # The saturated red enemy-target ellipse must not become a new
-            # warning just because the enemy steps onto previously clear floor.
-            onset_pixels=brown&(mask>0)&~target_marker_pixels(rgb,scale)
-            newly=(visible[:,:,:3]&onset_pixels[samples[:,:,:3,1],samples[:,:,:3,0]]&before).any(axis=2)&outside
+            before=np.take(clear_before,index[:,:,:3])>0
+            # The same clear-to-red transition applies to stone and sand as
+            # well as the ship deck. The proposal mask already requires a
+            # map-relative tint and excludes target ovals and spell glow.
+            onset_pixels=(mask>0)&((np.abs(gr-bl)<.08)|brown)
+            # A first thin rim exposes floor on both sides. Opaque characters
+            # can also fit an arc, but cannot supply its clear inner floor.
+            inside=(visible[:,:,5:]&np.take(agreement,index[:,:,5:])).any(axis=2)
+            deck=brown&(ng>nb*2)
+            waiver=np.take(deck,index[:,:,:3])
+            if anchor is not None:
+                centred=np.linalg.norm(candidate[:,:2]-anchor,axis=1)<=3*scale
+                small=centred&(candidate[:,2]>=55*scale)&(candidate[:,2]<=80*scale)
+                waiver|=small[:,None,None]&np.take(brown,index[:,:,:3])
+            rim_floor=inside[:,:,None]|waiver
+            newly=(visible[:,:,:3]&np.take(onset_pixels,index[:,:,:3])&before&rim_floor).any(axis=2)&outside
             newly=cv2.morphologyEx(newly.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))>0
             wrapped_new=np.pad(np.tile(newly,(1,2)),((0,0),(1,1)))
             boundaries=np.flatnonzero(np.diff(wrapped_new.ravel()))
@@ -312,7 +356,19 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
             # the larger threshold. Smaller rims require a substantially longer
             # continuous new arc, not merely a lower size cutoff.
             early=(candidate[:,2]>=80*scale)&(counts>=75)&(longest>=60)&(new_counts>=65)&(new_run>=55)
-            qualified=large|early
+            # A newly expanding warning starts small. A broad, continuous
+            # clear-to-rim transition can establish it before the large radius;
+            # permanent target ovals are excluded before this geometry stage.
+            compact=(candidate[:,2]>=55*scale)&(counts>=75)&(longest>=65)&(new_counts>=60)&(new_run>=55)
+            qualified=large|early|compact
+            if anchor is not None:
+                # A small warning aimed exactly at the character may overlap
+                # its existing target marker. Require a broad continuous rim,
+                # plus a newly exposed floor arc at that independently supplied
+                # centre; arbitrary actor-shaped arcs keep the stricter test.
+                centered=np.linalg.norm(candidate[:,:2]-anchor,axis=1)<=3*scale
+                qualified|=(centered&(candidate[:,2]>=55*scale)&(candidate[:,2]<=80*scale)&
+                            (counts>=80)&(longest>=65)&(new_counts>=30)&(new_run>=25))
             for k in np.flatnonzero(qualified):
                 # A small ring also fits weak, larger off-centre circles. Its
                 # much stronger small-radius fit must win that ambiguity.
@@ -329,13 +385,25 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
     def rank(row):
         stable=any(math.dist(row[:2],seed[:2])<scale for seed in seeds)
         return -(row[3]+(20 if stable else 0))
-    for candidate in sorted(result,key=rank):
-        if all(math.dist(candidate[:2],old[:2])>18*scale for old in selected):selected.append(candidate)
+    for proposal in sorted(result,key=rank):
+        if all(math.dist(proposal[:2],old[:2])>18*scale for old in selected):selected.append(proposal)
     # One static large rim can also fit several smaller, off-centre circles.
     # Refining those weak fits on the next frame must not invent expansion.
-    return [row for row in selected if not any(
+    selected=[row for row in selected if not any(
         other[2]>row[2]+8*scale and other[3]>row[3]*1.25 and
         math.dist(other[:2],row[:2])<other[2]*.35 for other in selected)][:6]
+    if arcs is not None and anchor is not None:
+        # An off-centre fit on an actor can outrank the independently supplied
+        # character centre. Do not let it erase that centre's temporal arc
+        # evidence. Keep only its strongest radius, so a static thick edge
+        # cannot manufacture expansion between alternatives in one frame.
+        anchored=np.flatnonzero((np.linalg.norm(candidate[:,:2]-anchor,axis=1)<.001)&
+            (candidate[:,2]>=90*scale)&(candidate[:,2]<=180*scale)&(counts>=30)&(longest>=12)) if candidates else []
+        if len(anchored):
+            k=max(anchored,key=lambda i:counts[i])
+            x,y,radius=candidate[k]
+            arcs.append((x,y,radius,support[k].copy()))
+    return selected
 
 
 def warning_outlines(image,allowed,background=None,scale=1.):

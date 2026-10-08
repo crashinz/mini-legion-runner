@@ -248,7 +248,13 @@ class Runner:
         if sample is None and self.in_combat and self.map_tracker is not None:
             deadline=time.monotonic()+.2
             while sample is None and time.monotonic()<deadline and not self.warning_scanner.error:
-                self.control.wait(.01)
+                published=getattr(self.warning_scanner,'published',None)
+                if isinstance(published,threading.Event):
+                    self.control.check()
+                    published.wait(.02)
+                    published.clear()
+                    self.control.check()
+                else:self.control.wait(.01)
                 sample=self.warning_scanner.sample(after=self.last_scan_frame)
         signal=self.warning_scanner.warning(after=self.last_video_frame) if self.in_combat and self.warning_scanner else None
         video=self.live_capture.latest(after=self.last_video_frame) if self.in_combat and self.live_capture else None
@@ -649,7 +655,9 @@ class Runner:
                 self.warning_scanner.set_reference(image,self.avoidance.current_view,self.capture_started)
             self.warning_observed_at=self.avoidance.diagnostic.get('warning_observed_at') or self.warning_observed_at
         if self.positioning is not None:
-            plan=self.positioning.update(image,plan,self.avoidance.current_view,now)
+            seen=self.warning_scanner.last_confirmation() if self.warning_scanner else None
+            if not isinstance(seen,(float,int)):seen=None
+            plan=self.positioning.update(image,plan,self.avoidance.current_view,now,warning_seen=seen)
             if self.positioning.route_note:
                 self.log(self.positioning.route_note)
                 self.positioning.route_note=None
@@ -658,6 +666,7 @@ class Runner:
             self.last_movement_result=result
             self.log(result)
         processing=time.monotonic()-now
+        self.last_warning_state=plan.state
         self.warning_counts[plan.state]=self.warning_counts.get(plan.state,0)+1
         if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:
             self.log(f'Avoidance {self.avoidance_mode.lower()}: '+
@@ -750,6 +759,24 @@ class Runner:
         self.show_plan(image,plan)
         return plan
 
+    def wait_combat_frame(self):
+        # screen() already waits for a new scanner sample. Adding a separate
+        # timer here delays a flash that was published while planning finished.
+        self.control.check()
+        if self.warning_scanner is None or self.warning_scanner.error:
+            self.control.wait(.025)
+        elif getattr(self,'last_warning_state',None)=='clear':
+            ready=getattr(self.warning_scanner,'warning_ready',None)
+            if isinstance(ready,threading.Event):
+                # Idle party/route checks must not compete with the independent
+                # warning scanner. A confirmed warning wakes this wait at once.
+                deadline=time.monotonic()+.2
+                while time.monotonic()<deadline:
+                    self.control.check()
+                    if ready.wait(min(.025,max(0,deadline-time.monotonic()))):
+                        ready.clear();break
+                self.control.check()
+
     def record_warning(self,image,plan,processing,sent):
         if self.diagnostics:
             self.diagnostics.offer(image,dict(state=plan.state,reason=plan.reason,
@@ -819,7 +846,7 @@ class Runner:
                     self.in_combat=True
                 self.avoidance.reset()
                 missing=0
-            self.control.wait(.025)
+            self.wait_combat_frame()
         raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
     def restart(self):

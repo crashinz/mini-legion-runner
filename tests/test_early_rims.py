@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from legion.avoidance import colour_distance, prepare_escape_routes, warning_rings, target_marker_pixels
+from legion.avoidance import colour_distance, prepare_escape_routes, warning_rings, target_marker_pixels, warning_regions
 from legion.floor_scan import FloorResult, remove_target_ovals
 from legion.navigation import MapView
 from legion.warning_scan import FlashEvidence, GrowingRings
@@ -14,6 +14,120 @@ from legion.vision import TemplateLocator
 
 
 class EarlyRimTests(unittest.TestCase):
+    def test_recorded_broken_algar_rim_needs_matching_expansion(self):
+        tracker=GrowingRings();view=SimpleNamespace(screen_to_map=np.eye(2,3));hits=[]
+        for name,at in [('start',10.),('expanded',10.133)]:
+            with np.load(Path(__file__).parent/f'fixtures/algar-broken-arc-{name}.npz',allow_pickle=False) as d:
+                arcs=[]
+                warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                              float(d['scale']),d['seeds'],d['clear'],[],d['anchor'],False,arcs)
+                self.assertEqual(len(arcs),1)
+                full=[(x*2,y*2,r*2,arc) for x,y,r,arc in arcs]
+                hits.append(bool(tracker.coherent_arcs(full,view,at,(780,1387),d['anchor']*2).any()))
+        self.assertEqual(hits,[False,True])
+
+    def test_broken_rim_needs_separated_pieces_and_stronger_later_arc(self):
+        view=SimpleNamespace(screen_to_map=np.eye(2,3));old=np.zeros(360,bool)
+        old[0:17]=True;old[65:70]=True;old[220:230]=True
+        expanded=np.zeros(360,bool);expanded[0:80]=True
+        for before,after,radius,expected in [(old,expanded,115,True),(old,expanded,90,False),
+                (old,old,115,False),(old,np.roll(expanded,90),115,False),
+                (np.roll(old,25),expanded,115,False)]:
+            tracker=GrowingRings();tracker.coherent_arcs([(390,735,90,before)],view,10,(780,1387),(390,735))
+            hit=tracker.coherent_arcs([(390,735,radius,after)],view,10.133,(780,1387),(390,735))
+            self.assertEqual(bool(hit.any()),expected)
+
+    def test_recorded_occluded_rims_are_found_in_party_scan_with_fresh_floor(self):
+        # First-pulse crops, before solid fill. Their centres are away from the
+        # fixed character anchor; these used to depend on the slower wide scan.
+        for boss in ('ed','vexis','harrfka'):
+            with np.load(Path(__file__).parent/f'fixtures/{boss}-first-partial-fast.npz',allow_pickle=False) as d:
+                for clear,expected in [(d['clear'],True),(np.zeros_like(d['clear']),False)]:
+                    onsets=[]
+                    warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                                  float(d['scale']),d['seeds'],clear,onsets,d['anchor'],False)
+                    self.assertEqual(bool(onsets),expected,boss)
+
+    def test_recorded_short_arc_confirms_only_with_matching_outward_geometry(self):
+        tracker=GrowingRings();view=SimpleNamespace(screen_to_map=np.eye(2,3))
+        hits=[]
+        for name,at in [('start',10.),('expanded',10.133)]:
+            with np.load(Path(__file__).parent/f'fixtures/eldrin-short-arc-{name}.npz',allow_pickle=False) as d:
+                arcs=[]
+                warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                              float(d['scale']),d['seeds'],d['clear'],[],(156,204.29),True,arcs)
+            self.assertTrue(arcs)
+            arcs=[(x*2,y*2,r*2,arc) for x,y,r,arc in arcs]
+            hits.append(bool(tracker.coherent_arcs(arcs,view,at,(780,1387),(312,408.58)).any()))
+        self.assertEqual(hits,[False,True])
+
+    def test_short_arc_needs_shared_angles_growth_freshness_and_fixed_centre(self):
+        view=SimpleNamespace(screen_to_map=np.eye(2,3))
+        arc=np.zeros(360,bool);arc[30:80]=True
+        for radius,at,centre,shift,expected in [(125,10.133,(390,735),0,True),
+                (110,10.067,(390,735),0,True),(109,10.067,(390,735),0,False),
+                (110,10.133,(390,735),0,False),(110,10.03,(390,735),0,False),
+                (105,10.133,(390,735),0,False),(125,10.4,(390,735),0,False),
+                (125,10.133,(394,735),0,False),(125,10.133,(390,735),90,False)]:
+            tracker=GrowingRings()
+            self.assertFalse(tracker.coherent_arcs([(390,735,105,arc)],view,10,(780,1387),(390,735)).any())
+            hit=tracker.coherent_arcs([(*centre,radius,np.roll(arc,shift))],view,at,(780,1387),(390,735))
+            self.assertEqual(bool(hit.any()),expected,(radius,at,centre,shift))
+
+    def test_light_rim_scan_confirms_fresh_floor_without_a_full_circle_search(self):
+        background=np.full((1387,780,3),(233,161,31),np.uint8)
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,background)
+        reference=SimpleNamespace(align=lambda *args:view)
+        image=Image.fromarray(background);warning=image.copy()
+        ImageDraw.Draw(warning).arc((285,630,495,840),0,180,fill=(165,69,8),width=4)
+        detector=FlashEvidence(None)
+        with patch('legion.avoidance.cv2.HoughCircles',return_value=None):
+            self.assertIsNone(detector.observe(image,10,reference,floor_scan=False,ring_search=False))
+            self.assertIsNotNone(detector.observe(warning,10.067,reference,floor_scan=False,ring_search=False))
+
+    def test_light_arc_fit_finds_warning_away_from_main_character(self):
+        background=np.full((1387,780,3),(233,161,31),np.uint8)
+        view=MapView(np.eye(2,3),np.full((1387,780),255,np.uint8),30,0,background)
+        reference=SimpleNamespace(align=lambda *args:view)
+        plain=Image.fromarray(background)
+        warning=plain.copy()
+        ImageDraw.Draw(warning).arc((180,720,350,890),0,190,fill=(165,69,8),width=4)
+        detector=FlashEvidence(None)
+        detector.observe(plain,10,reference,floor_scan=False,ring_search=False)
+        hit=detector.observe(warning,10.067,reference,floor_scan=False,ring_search=False)
+        self.assertIsNotNone(hit)
+        self.assertTrue(hit[805,265])
+
+    def test_small_saris_rim_requires_the_independent_character_centre(self):
+        with np.load(Path(__file__).parent/'fixtures/saris-small-rim.npz',allow_pickle=False) as d:
+            for anchor,expected in [((156,204.29),True),((176,204.29),False),(None,False)]:
+                onsets=[]
+                warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                              float(d['scale']),d['seeds'],d['clear'],onsets,anchor)
+                self.assertEqual(bool(onsets),expected,anchor)
+
+    def test_character_centre_does_not_authorize_recorded_target_or_actor_arcs(self):
+        for filename in ('kaelthar-occluded-target.npz','vexis-actor-arc.npz',
+                         'vexis-actor-arc-moving.npz','rage-target-halo.npz','ed-van-target-ellipse.npz'):
+            with np.load(Path(__file__).parent/'fixtures'/filename,allow_pickle=False) as d:
+                args=(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                      float(d['scale']),d['seeds'],d['clear'])
+                proposals=warning_rings(*args)
+                anchors=[row[:2] for row in proposals]+[row[:2] for row in d['seeds']]
+                for anchor in anchors or [np.array(d['allowed'].shape[::-1])/2]:
+                    for search in (True,False):
+                        onsets=[];warning_rings(*args,onsets,anchor,search)
+                        self.assertEqual(onsets,[],(filename,search))
+
+    def test_recorded_algar_combat_effect_is_not_fast_filled_area_evidence(self):
+        for filename in ('algar-red-effect.npz','algar-tiny-fragment.npz'):
+            with np.load(Path(__file__).parent/'fixtures'/filename,allow_pickle=False) as d:
+                parts=[]
+                raw=warning_regions(Image.fromarray(d['rgb'].astype(np.uint8)),d['allowed'],d['background'],
+                                    d['walkable'],early=True,scale=.5,partials=parts)
+            self.assertFalse(raw.any(),filename)
+            if filename=='algar-tiny-fragment.npz':self.assertFalse(any(p.any() for p in parts))
+
     def test_recorded_compact_target_fill_is_removed_but_warning_remains(self):
         for kind,expected in [('target',False),('warning',True)]:
             with np.load(Path(__file__).parent/'fixtures'/f'rage-floor-{kind}.npz',allow_pickle=False) as data:
@@ -47,12 +161,14 @@ class EarlyRimTests(unittest.TestCase):
         self.assertEqual(onsets,[])
 
     def test_recorded_rage_target_cannot_propose_expanding_warning_circles(self):
-        for filename in ('rage-target-rings.npz','rage-target-halo.npz'):
+        for filename in ('rage-target-rings.npz','rage-target-halo.npz','kaelthar-occluded-target.npz'):
             with np.load(Path(__file__).parent/'fixtures'/filename,allow_pickle=False) as d:
                 onsets=[]
                 rings=warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
                                     float(d['scale']),d['seeds'],d['clear'],onsets)
-            self.assertEqual(rings,[],filename)
+            if filename=='kaelthar-occluded-target.npz':
+                self.assertFalse(any(x>130 and y>140 for x,y,*_ in rings),filename)
+            else:self.assertEqual(rings,[],filename)
             self.assertEqual(onsets,[],filename)
 
     def test_recorded_first_deck_rim_is_recognized_before_the_90_pixel_radius(self):
@@ -62,6 +178,24 @@ class EarlyRimTests(unittest.TestCase):
                           float(d['scale']),d['seeds'],d['clear'],onsets)
         self.assertTrue(any(40<=radius<45 for x,y,radius in onsets))
 
+    def test_new_rim_onsets_require_floor_not_an_opaque_character_arc(self):
+        for filename,expected in [('vexis-actor-arc.npz',False),('vexis-actor-arc-moving.npz',False),
+                                  ('algar-opaque-arc.npz',False),
+                                  ('sareal-first-rim.npz',True),('algar-small-rim.npz',True)]:
+            with np.load(Path(__file__).parent/'fixtures'/filename,allow_pickle=False) as d:
+                onsets=[]
+                warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                              float(d['scale']),d['seeds'],d['clear'],onsets,(156,204.29))
+            self.assertEqual(bool(onsets),expected,filename)
+
+    def test_occluded_first_rim_cannot_use_unseen_or_stale_floor(self):
+        with np.load(Path(__file__).parent/'fixtures'/'vexis-first-partial-rim.npz',allow_pickle=False) as d:
+            for clear in (None,np.zeros_like(d['clear'])):
+                onsets=[]
+                warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                              float(d['scale']),d['seeds'],clear,onsets)
+                self.assertEqual(onsets,[])
+
     def test_new_rim_needs_recent_visible_clear_floor_at_the_same_map_position(self):
         background=np.full((1387,780,3),(233,161,31),np.uint8)
         walkable=np.full((1387,780),255,np.uint8)
@@ -70,7 +204,8 @@ class EarlyRimTests(unittest.TestCase):
         plain=Image.fromarray(background.copy())
         for colour,radius,gap,expected in [((165,69,8),105,.067,True),
                                          ((178,142,33),105,.067,False),
-                                         ((165,69,8),60,.067,False),
+                                         ((165,69,8),60,.067,True),
+                                         ((165,69,8),25,.067,False),
                                          ((165,69,8),105,.3,False)]:
             warning=plain.copy()
             ImageDraw.Draw(warning).arc((390-radius,735-radius,390+radius,735+radius),0,180,fill=colour,width=4)
@@ -200,6 +335,33 @@ class EarlyRimTests(unittest.TestCase):
         self.assertIsNone(result.project(shifted,9.9,(400,300)))
         self.assertIsNone(result.project(None,10.1,(400,300)))
 
+    def test_empty_and_stationary_results_skip_resampling_but_still_expire(self):
+        mask=np.zeros((300,400),np.uint8)
+        shifted=SimpleNamespace(screen_to_map=np.float64([[1,0,20],[0,1,0]]))
+        empty=FloorResult(10,self.view,mask,mask,())
+        marked=mask.copy();marked[100:120,150:180]=255
+        stationary=FloorResult(10,self.view,marked,marked,('ring',))
+        with patch('legion.floor_scan.cv2.warpAffine',side_effect=AssertionError('unnecessary warp')):
+            self.assertIs(empty.project(shifted,10.1,(400,300))[0],mask)
+            self.assertIs(stationary.project(self.view,10.1,(400,300))[1],marked)
+            self.assertIsNone(stationary.project(self.view,10.301,(400,300)))
+
+    def test_detailed_circle_is_published_before_filled_floor_processing(self):
+        from legion.floor_scan import FloorEvidence
+        detector=FloorEvidence()
+        image=Image.new('RGB',(390,693),(180,180,185))
+        allowed=np.full((693,390),255,np.uint8)
+        mask=np.zeros((1387,780),np.uint8);mask[600:720,300:450]=255
+        early=FloorResult(10,self.view,mask,mask,('ring',))
+        def floor(*args,**kwargs):
+            self.assertIs(detector.latest_rings,early)
+            self.assertEqual(detector.latest_rings.captured,10)
+            return np.zeros_like(allowed)
+        with patch.object(detector,'search_rings',return_value=early),patch('legion.floor_scan.warning_regions',side_effect=floor):
+            result=detector.observe(image,allowed,np.asarray(image),allowed,self.view,10,(780,1387),(None,(195,367),[]))
+        self.assertIs(detector.latest_rings,early)
+        self.assertFalse(result.mask.any())
+
     def test_pending_floor_work_neither_blocks_rims_nor_builds_a_backlog(self):
         image=Image.new('RGB',(780,1387),(180,180,185))
         allowed=np.full((1387,780),255,np.uint8)
@@ -225,6 +387,23 @@ class EarlyRimTests(unittest.TestCase):
         with patch('legion.warning_scan.warning_regions',return_value=np.zeros((693,390),np.uint8)):
             with self.assertRaisesRegex(RuntimeError,'floor failed'):
                 detector.observe(image,10,SimpleNamespace(align=lambda *args:view))
+
+    def test_completed_detailed_warning_is_read_between_search_intervals(self):
+        from unittest.mock import Mock
+        image=Image.new('RGB',(780,1387),(180,180,185))
+        allowed=np.full((1387,780),255,np.uint8)
+        view=MapView(self.view.screen_to_map,allowed,30,0,np.asarray(image))
+        executor=SimpleNamespace(submit=Mock())
+        detector=FlashEvidence(None,executor=executor)
+        detector.floor_future=Future()
+        mask=np.zeros_like(allowed);mask[600:720,300:450]=255
+        detector.floor_future.set_result(FloorResult(10,view,mask,mask,('ring',)))
+        with patch('legion.warning_scan.warning_regions',return_value=np.zeros((693,390),np.uint8)) as detect:
+            hit=detector.observe(image,10.067,SimpleNamespace(align=lambda *args:view),floor_scan=False)
+        self.assertIsNotNone(hit)
+        self.assertTrue(hit[650,350])
+        self.assertFalse(detect.call_args.kwargs['ring_search'])
+        executor.submit.assert_not_called()
 
 
 class FreshControlTests(unittest.TestCase):

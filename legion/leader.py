@@ -37,6 +37,15 @@ def coordinate_templates():
 def read_coordinates(image):
     parts=coordinate_parts(image)
     if not parts:return None
+    # Minimap digits often stay identical through a fight. Cache only the
+    # segmented pixel content, never the screen position or a previous reading:
+    # any changed/obscured glyph still gets the full confidence checks below.
+    return decode_coordinate_parts(tuple((part.shape,part.tobytes()) for part,_ in parts))
+
+
+@lru_cache(maxsize=128)
+def decode_coordinate_parts(key):
+    parts=[(np.frombuffer(pixels,np.uint8).reshape(shape),shape[1]/shape[0]) for shape,pixels in key]
     labels,ratios,masks=coordinate_templates();text=''
     for index,(part,ratio) in enumerate(parts):
         # Segmentation already requires exactly one small baseline comma.

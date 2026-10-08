@@ -107,11 +107,13 @@ class MapNavigator:
         self.tracking=None
         self.tracking_at=0.
         self.coordinate_reference=None
+        self.coordinate_proposal=None
 
     def reset(self):
         self.hint=None
         self.region=None
         self.tracking=None
+        self.coordinate_proposal=None
 
     def regional_reference(self,size):
         if self.hint is None or self.colour is None or time.monotonic()-self.hint_at>3: return None
@@ -140,10 +142,14 @@ class MapNavigator:
         # needs independent map texture/edge verification below before use.
         if cell is not None and self.coordinate_reference is not None:
             previous,transform=self.coordinate_reference
-            if self.hint is None or time.monotonic()-self.hint_at>3 or np.linalg.norm(np.asarray(cell)-previous)>2:
+            proposal=(tuple(cell),tuple(previous),transform.tobytes())
+            if proposal!=self.coordinate_proposal and (self.hint is None or time.monotonic()-self.hint_at>3 or np.linalg.norm(np.asarray(cell)-previous)>2):
                 self.hint=transform.copy()
                 self.hint[:,2]+=(np.asarray(cell)-previous)*self.cell_size
                 self.hint_at=time.monotonic()
+                # A failed proposal must age normally. Refreshing its clock on
+                # every identical coordinate read suppresses global recovery.
+                self.coordinate_proposal=proposal
         gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
         self.current_cell=cell
         mask = registration_mask(image.size, panel)
@@ -166,7 +172,10 @@ class MapNavigator:
         # A transient actor/effect can obscure the current capture. Let the
         # video worker try a newer frame before starting slow global discovery.
         # This returns no pose; it does not reuse the hint as a verified view.
-        if prefer_recent and self.hint is not None and time.monotonic()-self.hint_at<.75:
+        # Only a recent match to the map asset can justify that short retry.
+        # Optical flow and unverified coordinate proposals also update hint_at;
+        # using it here creates a blind interval when their reference expires.
+        if prefer_recent and self.tracking is not None and time.monotonic()-self.tracking_at<.75:
             return None
         # Small frames closely match the reference feature scale. Full-size fallback
         # handles zoom changes and scenes whose small features disappear on resize.
@@ -286,8 +295,15 @@ class MapNavigator:
         matrix[:,2]-=matrix[:,:2]@shift
         # Correlation only proposes the shift. Verify the full mapped scenery,
         # including many independent high-contrast edges outside the patches.
-        aligned=cv2.warpAffine(background,np.float32([[1,0,shift[0]/screen_scale[0]],
-            [0,1,shift[1]/screen_scale[1]]]),(w,h))
+        # Render the corrected map directly. Shifting the already cropped
+        # projection introduces black strips and artificial edges, and a
+        # second interpolation blurs precisely the edges used for validation.
+        corrected=matrix*np.array([self.colour.shape[1]/self.world_size[0],
+                                    self.colour.shape[0]/self.world_size[1]])[:,None]
+        aligned=cv2.cvtColor(cv2.warpAffine(self.colour,corrected,
+            (full_gray.shape[1],full_gray.shape[0]),
+            flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP),cv2.COLOR_RGB2GRAY)
+        aligned=cv2.resize(aligned,(w,h),interpolation=cv2.INTER_AREA)
         difference=np.abs(aligned.astype(np.float32)-gray)
         edges=cv2.magnitude(cv2.Sobel(aligned,cv2.CV_32F,1,0),cv2.Sobel(aligned,cv2.CV_32F,0,1))>40
         visible=permitted>0
@@ -295,8 +311,17 @@ class MapNavigator:
         sparse=(edge_pixels.sum()<1500)
         if sparse:
             # Flat arenas have fewer edges. Require six distributed matching
-            # patches and stronger dense agreement instead of a lower-quality fit.
-            if edge_pixels.sum()<1000 or selected.sum()<6 or np.median(matches[selected,4])<.95:return None
+            # patches and stronger dense agreement. Score their final, directly
+            # rendered alignment: the initial translation proposal can have a
+            # different subpixel sampling phase despite correct map geometry.
+            if edge_pixels.sum()<1000 or selected.sum()<6:return None
+            correlations=[]
+            for x,y in (reference+shift)/screen_scale:
+                centre=(float(x),float(y))
+                expected=cv2.getRectSubPix(aligned,(33,33),centre)
+                observed=cv2.getRectSubPix(gray,(33,33),centre)
+                correlations.append(float(cv2.matchTemplate(observed,expected,cv2.TM_CCOEFF_NORMED)[0,0]))
+            if np.median(correlations)<.95:return None
         if np.mean(difference[edge_pixels]<20)<(.80 if sparse else .65):return None
         if np.mean(difference[visible]<25)<(.75 if sparse else .60):return None
         self.tracking=(full_gray,current,mapped)

@@ -15,6 +15,20 @@ def ring_samples():
     return directions, radii, offsets
 
 
+@lru_cache(maxsize=4)
+def nominal_samples(size):
+    """Cache sampling geometry only; both visible rings are rechecked each time."""
+    width,height=size
+    unit,radii,offsets=ring_samples()
+    nominal=np.array([width*.5,height*.697])
+    centers=offsets+nominal
+    origin=np.rint(nominal-105).astype(int)
+    samples=centers[:,None,None,:]+radii[None,:,None,None]*unit[None,None,:,:]
+    inside=np.rint(samples-2*unit).astype(int)-origin
+    outside=np.rint(samples+2*unit).astype(int)-origin
+    return centers,origin,inside,outside
+
+
 def joystick_center(image):
     """Require the base ring and knob near the known normalized layout.
 
@@ -23,18 +37,17 @@ def joystick_center(image):
     """
     if image.width != 780 or not 1350 <= image.height <= 1420:
         return None
-    gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
     unit, radii, offsets = ring_samples()
-    centers = offsets + np.array([image.width*.5, image.height*.697])
-    samples = centers[:, None, None, :] + radii[None, :, None, None]*unit[None, None, :, :]
-    inside = np.rint(samples-2*unit).astype(int)
-    outside = np.rint(samples+2*unit).astype(int)
-    contrast = np.abs(gray[outside[..., 1], outside[..., 0]].astype(np.int16) -
-                      gray[inside[..., 1], inside[..., 0]])
+    centers,origin,inside,outside=nominal_samples(image.size)
+    left,top=origin
+    crop=cv2.cvtColor(np.asarray(image.crop((left,top,left+210,top+210)).convert('RGB')),cv2.COLOR_RGB2GRAY)
+    contrast = np.abs(crop[outside[..., 1], outside[..., 0]].astype(np.int16) -
+                      crop[inside[..., 1], inside[..., 0]])
     support = (contrast > 12).mean(axis=2)
     inner, outer = support[:, :11].max(axis=1), support[:, 11:].max(axis=1)
     valid = (inner >= .85) & (outer >= .70)
     if not valid.any():
+        gray=cv2.cvtColor(np.asarray(image.convert('RGB')),cv2.COLOR_RGB2GRAY)
         # The knob moves inside the fixed base while a drag is active, including
         # frames still arriving just after our preceding command releases it.
         # Propose its displaced circle, then apply the same arc-support test.

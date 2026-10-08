@@ -14,6 +14,7 @@ from .vision import normalized
 from .navigation import MapView, registration_mask, valid_transform
 from .health import CharacterHealth, read_health
 from .combat_panel import boss_bar
+from PIL import Image
 
 
 def valid_local_translation(source, target, matrix, inliers):
@@ -97,6 +98,33 @@ class SceneryReference:
         if gray.shape!=self.gray.shape:return None
         self.aligned_gray=gray
         source=self.points.reshape(-1,2)
+        # Most combat frames have a stationary camera. Distributed map-verified
+        # patches may differ only by tiny decoding noise to skip optical flow.
+        # Changed scenery or insufficient support still requires normal flow.
+        xy=np.rint(source).astype(int)
+        inside=((xy[:,0]>=4)&(xy[:,0]<gray.shape[1]-4)&
+                (xy[:,1]>=4)&(xy[:,1]<gray.shape[0]-4))
+        stationary=np.zeros(len(source),bool)
+        candidates=np.flatnonzero(inside)
+        if len(candidates)>=18:
+            offsets=np.arange(-4,5)
+            xs=xy[candidates,0,None,None]+offsets[None,None,:]
+            ys=xy[candidates,1,None,None]+offsets[None,:,None]
+            difference=np.abs(gray[ys,xs].astype(np.int16)-self.gray[ys,xs])
+            unchanged=(difference.max(axis=(1,2))<=3)&(difference.mean(axis=(1,2))<=.6)
+            stationary[candidates]=unchanged
+            full=source*np.array(self.size)/np.array([gray.shape[1],gray.shape[0]])
+            allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel)
+            locations=np.rint(full).astype(int)
+            stationary[candidates]&=allowed[locations[candidates,1],locations[candidates,0]]>0
+            selected=full[stationary]
+            if (len(selected)>=30 and len(selected)>=len(source)*.6 and
+                    np.ptp(selected[:,0])>=130 and np.ptp(selected[:,1])>=150):
+                # Keep the original pixels for the next comparison. Otherwise
+                # repeated small differences could accumulate into camera drift.
+                self.aligned_gray=self.gray
+                return MapView(self.screen_to_map.copy(),self.walkable,len(selected),0.,
+                               self.background,'scanner-stationary',selected)
         points,status,error=cv2.calcOpticalFlowPyrLK(self.gray,gray,source,None,winSize=(21,21),maxLevel=3)
         if points is None:return None
         back,reverse,_=cv2.calcOpticalFlowPyrLK(gray,self.gray,points,None,winSize=(21,21),maxLevel=3)
@@ -198,7 +226,49 @@ class SceneryReferences:
 
 class GrowingRings:
     """Confirm expansion about a stable world-space centre, not a static red ring."""
-    def __init__(self):self.previous=[];self.previous_at=None;self.history=[]
+    def __init__(self):self.previous=[];self.previous_at=None;self.history=[];self.arc_history=[]
+
+    def coherent_arcs(self,arcs,view,captured,size,anchor):
+        result=np.zeros((size[1],size[0]),np.uint8)
+        self.arc_history=[item for item in self.arc_history if 0<captured-item[0]<=.2]
+        if view is None or anchor is None:
+            self.arc_history=[];return result
+        scale=float(np.linalg.norm(view.screen_to_map[:,0]))
+        current=[]
+        for x,y,radius,arc in arcs:
+            if np.linalg.norm(np.array((x,y))-anchor)>3 or not 90<=radius<=180:continue
+            centre=view.screen_to_map@np.array([x,y,1.])
+            for at,old,old_radius,old_arc,old_matrix in self.arc_history:
+                gap=captured-at;growth=radius-old_radius/scale
+                # At 15-30 observed frames/s, adjacent usable flash frames can
+                # be only 50-70ms apart. Require measurable outward motion and
+                # its rate, rather than waiting for a fixed 75ms/10px jump.
+                if not .045<=gap<=.2 or not max(5,70*gap)<=growth<=260*gap:continue
+                if np.linalg.norm(centre-old)>2*scale:continue
+                relative=view.screen_to_map[:,:2]@np.linalg.inv(old_matrix)
+                if abs(np.degrees(np.arctan2(relative[1,0],relative[0,0])))>.3:continue
+                shared=arc&old_arc
+                wrapped=np.pad(np.tile(shared,2),(1,1))
+                boundaries=np.flatnonzero(np.diff(wrapped.astype(np.int8)))
+                if not len(boundaries):continue
+                lengths=boundaries[1::2]-boundaries[::2]
+                longest=int(lengths.max());count=int(shared.sum())
+                confirmed=count>=30 and longest>=25
+                # Actors can split the first rim into separated exposed pieces.
+                # Accept those only when a stronger later arc expands at the
+                # same centre and preserves two well-separated angular pieces.
+                # One short red slash, or two nearby pieces, is insufficient.
+                if not confirmed and count>=20 and longest>=12 and growth>=10 and arc.sum()>=60 and old_arc.sum()>=30:
+                    best=int(np.argmax(lengths));start=int(boundaries[::2][best])
+                    remaining=shared.copy()
+                    remaining[np.arange(start-30,start+longest+30)%360]=False
+                    edges=np.flatnonzero(np.diff(np.pad(np.tile(remaining,2),(1,1)).astype(np.int8)))
+                    confirmed=bool(len(edges) and np.max(edges[1::2]-edges[::2])>=4)
+                if confirmed:
+                    cv2.circle(result,(round(x),round(y)),round(radius),255,cv2.FILLED)
+            current.append((captured,centre,radius*scale,arc,view.screen_to_map[:,:2].copy()))
+        self.arc_history.extend(current)
+        return result
 
     def seeds(self,view,captured):
         if view is None:return []
@@ -213,10 +283,10 @@ class GrowingRings:
                     result.append((*point,radius/scale))
         return result[:3]
 
-    def observe(self,rings,view,captured,size,allowed,anchor=None):
+    def observe(self,rings,view,captured,size,allowed,anchor=None,arcs=()):
         result=np.zeros((size[1],size[0]),np.uint8)
         if view is None:
-            self.previous=[];self.previous_at=None;self.history=[]
+            self.previous=[];self.previous_at=None;self.history=[];self.arc_history=[]
             return result
         scale=float(np.linalg.norm(view.screen_to_map[:,0]))
         current=[(view.screen_to_map@np.array([x,y,1.]),radius*scale,support,(x,y,radius))
@@ -286,6 +356,7 @@ class GrowingRings:
                 cv2.circle(result,(round(x),round(y)),round(r),255,cv2.FILLED)
         self.previous=current;self.previous_at=captured
         if current:self.history.append((captured,current))
+        if arcs:result=cv2.bitwise_or(result,self.coherent_arcs(arcs,view,captured,size,anchor))
         return cv2.bitwise_and(result,allowed)
 
 
@@ -346,15 +417,23 @@ class FlashEvidence:
         self.executor=executor
         self.floor_future=None
         self.floor_result=None
+        self.last_wide_ring_search=None
         self.rim_floor=deque(maxlen=5)
 
-    def observe(self, image, captured, reference=None, floor_scan=True):
+    def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True):
+        # The independent worker searches arbitrary circle centres; the video
+        # scanner checks the character's immediate surroundings on every frame.
+        if self.executor is not None:ring_search=False
         aligned=reference.align(image,captured,self.panel) if reference is not None else None
         self.view=aligned
         self.map_aligned=aligned is not None
         background,walkable=(aligned.background,aligned.walkable) if aligned is not None else (None,None)
         allowed=world_mask(image.size,self.panel);rings=[]
         if aligned is not None:
+            detailed=self.floor.latest_rings
+            if self.floor_future is not None and self.floor_future.done():
+                self.floor_result=self.floor_future.result()
+                self.floor_future=None
             # Half-resolution floor analysis retains full-resolution map matching
             # and scales shape-size thresholds back to the normalized viewport.
             size=(image.width//2,image.height//2)
@@ -367,20 +446,33 @@ class FlashEvidence:
             # fresh red floor, clear outer floor and temporal geometry must
             # still confirm them before any movement is authorized.
             seeds.extend((image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy,r/sx) for r in (55,90,125,160))
+            if not ring_search:
+                seeds=[(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy,r/sx) for r in range(50,196,5)]
             small_image=Image.fromarray(small(np.asarray(image)))
             small_allowed=small(allowed,cv2.INTER_NEAREST)
             small_background=small(background)
             small_walkable=small(walkable,cv2.INTER_NEAREST)
-            clear_before=None;onsets=[]
+            ring_allowed=small_allowed
+            if not ring_search:
+                ring_allowed=np.zeros_like(small_allowed)
+                ax,ay=np.array(size)*self.anchor
+                region=np.s_[max(0,round(ay-125)):min(size[1],round(ay+125)),
+                             max(0,round(ax-125)):min(size[0],round(ax+125))]
+                ring_allowed[region]=small_allowed[region]
+            clear_before=None;onsets=[];arcs=[]
             for old_at,old_matrix,old_clear in self.rim_floor:
                 if .025<=captured-old_at<=.25:
-                    transform=cv2.invertAffineTransform(aligned.screen_to_map)@np.vstack((old_matrix,[0,0,1]))
-                    transform=np.diag([1/sx,1/sy])@transform@np.diag([sx,sy,1])
-                    prior=cv2.warpAffine(old_clear,transform,size,flags=cv2.INTER_NEAREST)
+                    if np.array_equal(old_matrix,aligned.screen_to_map):
+                        prior=old_clear
+                    else:
+                        transform=cv2.invertAffineTransform(aligned.screen_to_map)@np.vstack((old_matrix,[0,0,1]))
+                        transform=np.diag([1/sx,1/sy])@transform@np.diag([sx,sy,1])
+                        prior=cv2.warpAffine(old_clear,transform,size,flags=cv2.INTER_NEAREST)
                     clear_before=prior if clear_before is None else cv2.bitwise_or(clear_before,prior)
-            warning_regions(small_image,small_allowed,small_background,small_walkable,
+            warning_regions(small_image,ring_allowed,small_background,small_walkable,
                 early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
-                ring_clear_before=clear_before,ring_onsets=onsets)
+                ring_clear_before=clear_before,ring_onsets=onsets,
+                ring_anchor=(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),ring_search=ring_search,ring_arcs=arcs)
             clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(small_walkable>0)).astype(np.uint8)*255
             # A faint first flash must not erase the clear-floor evidence needed
             # to recognize the stronger next frame. Every pixel still needs an
@@ -388,12 +480,16 @@ class FlashEvidence:
             self.rim_floor.append((captured,aligned.screen_to_map.copy(),clear))
             rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
             anchor=np.array(image.size)*self.anchor
-            ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor)
+            ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor,
+                [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in arcs])
             for x,y,r in onsets:
                 cv2.circle(ring_mask,(round(x*sx),round(y*sy)),round(r*sx),255,cv2.FILLED)
             ring_mask=cv2.bitwise_and(ring_mask,allowed)
+            projected_rings=detailed.project(aligned,captured,image.size) if detailed is not None else None
+            if projected_rings is not None:
+                ring_mask=cv2.bitwise_or(ring_mask,cv2.bitwise_and(projected_rings[1],allowed))
             self.ring_candidates=len(rings);self.ring_confirmed=bool(ring_mask.any())
-            if not floor_scan:
+            if not floor_scan and self.executor is None:
                 self.raw=ring_mask
                 self.sources=['ring'] if self.ring_confirmed else []
                 return ring_mask if self.ring_confirmed else None
@@ -401,10 +497,18 @@ class FlashEvidence:
                 if self.floor_future is not None and self.floor_future.done():
                     self.floor_result=self.floor_future.result()
                     self.floor_future=None
-                if self.floor_future is None:
+                if floor_scan and self.floor_future is None:
                     # Only one pending job per detector: no stale-frame backlog.
+                    # The party-centred scan already searches partial circles
+                    # every frame. Search the wider floor less often rather
+                    # than duplicating that expensive work on every floor job.
+                    wide=(self.last_wide_ring_search is None or captured-self.last_wide_ring_search>=.5)
+                    context=((clear_before,(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),
+                         [(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(aligned,captured)]) if wide else None)
+                    if wide:self.last_wide_ring_search=captured
                     self.floor_future=self.executor.submit(self.floor.observe,small_image,small_allowed,
-                        small_background,small_walkable,aligned,captured,image.size)
+                        small_background,small_walkable,aligned,captured,image.size,
+                        context)
                 projected=self.floor_result.project(aligned,captured,image.size) if self.floor_result else None
                 floor_raw,floor_mask=projected if projected is not None else (np.zeros_like(allowed),np.zeros_like(allowed))
                 self.raw=cv2.bitwise_or(floor_raw,ring_mask)
@@ -462,6 +566,8 @@ class WarningMemory:
 
     def project(self,view,captured,size):
         if self.mask is None or view is None or not 0<=captured-self.seen<=1.2:return None
+        if self.mask.shape==(size[1],size[0]) and np.array_equal(self.matrix,view.screen_to_map):
+            return self.mask.copy()
         transform=np.linalg.inv(np.vstack((view.screen_to_map,[0,0,1])))@np.vstack((self.matrix,[0,0,1]))
         return cv2.warpAffine(self.mask,transform[:2],size,flags=cv2.INTER_NEAREST)
 
@@ -479,6 +585,8 @@ class FastWarningScanner:
         self.signal = None
         self.latest_sample = None
         self.latest_warning_sample = None
+        self.published = threading.Event()
+        self.warning_ready = threading.Event()
         self.memory = WarningMemory()
         self.go_at=go_at
         self.combat_at=None
@@ -536,6 +644,10 @@ class FastWarningScanner:
             mask=self.memory.project(view,captured,size)
             return mask,self.memory.onset if mask is not None else None
 
+    def last_confirmation(self):
+        """Capture time of real evidence, excluding remembered flicker frames."""
+        with self.lock:return self.memory.seen
+
     def timing(self,enemies,warning,captured):
         if enemies is not None:self.combat_frames=self.combat_frames+1 if enemies else 0
         if self.combat_at is None and self.combat_frames>=2:
@@ -578,20 +690,22 @@ class FastWarningScanner:
 
     def _run(self):
         last = 0.
+
+        last_full = 0.
+        last_telemetry = 0.
+        had_warning = False
         generation=-1
         try:
             while not self.stopped.is_set():
                 started = time.monotonic()
-                frame = self.capture.latest(after=last)
-                # Keep sampling current video. Catch-up batches spent most of
-                # their budget on neighbouring old frames, then skipped over
-                # the next thin pulse. Temporal evidence lives in map space;
-                # it does not require processing a capture backlog.
+                frame=self.capture.latest(after=last)
                 frames=[frame] if frame is not None else []
                 for index,frame in enumerate(frames):
                     if self.stopped.is_set():break
-                    full_scan=index==len(frames)-1
                     native, captured = frame
+                    full_scan=captured-last_full>=.15
+                    if full_scan:last_full=captured
+                    floor_scan=full_scan
                     image = normalized(native)
                     with self.lock:
                         detector,reference,memory=self.detector,self.reference,self.memory
@@ -600,13 +714,10 @@ class FastWarningScanner:
                         detector.panel=panel
                         detector.previous=None;detector.previous_at=None
                         generation=current
-                    mask = detector.observe(image, captured, reference,floor_scan=full_scan)
-                    health = read_health(image) if full_scan else None
-                    enemies=boss_bar(image) if full_scan else None
+                    mask = detector.observe(image, captured, reference,floor_scan=floor_scan,ring_search=full_scan)
                     last = captured
                     with self.lock:
                         if current!=self.panel_generation:continue
-                        self.timing(enemies,mask is not None,captured)
                         memory.observe(mask,detector.view,captured)
                         retained=memory.project(detector.view,captured,image.size) if mask is None else None
                         if retained is not None:
@@ -616,8 +727,6 @@ class FastWarningScanner:
                         self.latest_sample=ScanFrame(native,captured,image,active,
                             detector.view,memory.onset if active is not None else None,retained is not None,detector.raw)
                         if mask is not None:self.latest_warning_sample=self.latest_sample
-                        if full_scan or mask is not None:self.health.observe(health,captured,warning=mask is not None)
-                        self.health_readable_frames += int(health is not None)
                         self.frames += 1
                         self.map_frames += int(detector.map_aligned)
                         if not detector.map_aligned:
@@ -631,6 +740,23 @@ class FastWarningScanner:
                                 self.confirmation_counts[source]=self.confirmation_counts.get(source,0)+1
                             self.hits += 1
                             self.signal = (native, captured, image, mask)
+                            self.warning_ready.set()
+                        self.published.set()
+                    # Deliver confirmed danger before optional combat/health
+                    # telemetry; those readings still belong to this same frame.
+                    # Health/combat telemetry needs several samples per second,
+                    # not one per warning scan. Always sample a new warning;
+                    # skip redundant HUD work between those observations.
+                    telemetry=full_scan and (captured-last_telemetry>=.2 or mask is not None and not had_warning)
+                    health = read_health(image) if telemetry else None
+                    enemies=boss_bar(image) if telemetry else None
+                    if telemetry:last_telemetry=captured
+                    had_warning=mask is not None
+                    with self.lock:
+                        if current==self.panel_generation:
+                            self.timing(enemies,mask is not None,captured)
+                            if telemetry:self.health.observe(health,captured,warning=mask is not None)
+                            self.health_readable_frames += int(health is not None)
                 # Processing itself bounds the scan rate. Do not add another
                 # Windows timer tick after a frame already took the full budget.
                 # An idle feed still waits, so missing frames cannot busy-spin.

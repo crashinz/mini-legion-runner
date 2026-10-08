@@ -7,10 +7,31 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from legion.adb import DeviceError
-from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, server_file, SERVER_SHA256
+from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_video, server_file, SERVER_SHA256
 
 
 class CaptureTests(unittest.TestCase):
+    def test_queued_video_is_drained_without_waiting_or_unbounded_reads(self):
+        connection=Mock();stop=threading.Event()
+        connection.recv.side_effect=[b'next',b'newest']
+        with patch('legion.capture.select.select',side_effect=[([connection],[],[]),([connection],[],[]),([],[],[])]) as poll:
+            data,ended=available_video(connection,b'first',stop)
+        self.assertEqual(data,b'firstnextnewest');self.assertFalse(ended)
+        self.assertTrue(all(call.args[-1]==0 for call in poll.call_args_list))
+        connection.recv=Mock(return_value=b'x')
+        with patch('legion.capture.time.monotonic',return_value=10), \
+                patch('legion.capture.select.select',return_value=([connection],[],[])):
+            data,ended=available_video(connection,b'first',stop)
+        self.assertEqual(connection.recv.call_count,8);self.assertEqual(data,b'first'+b'x'*8)
+
+    def test_video_drain_keeps_final_bytes_and_obeys_stop(self):
+        connection=Mock();stop=threading.Event();connection.recv.return_value=b''
+        with patch('legion.capture.select.select',return_value=([connection],[],[])):
+            self.assertEqual(available_video(connection,b'last frame',stop),(b'last frame',True))
+            connection.recv.reset_mock();stop.set()
+            self.assertEqual(available_video(connection,b'last frame',stop),(b'last frame',False))
+            connection.recv.assert_not_called()
+
     def test_connected_but_stale_feed_requests_recovery_without_retimestamping(self):
         watch=FreshnessWatch()
         watch.observe(10.,10.7)
@@ -70,7 +91,8 @@ class CaptureTests(unittest.TestCase):
             self.assertGreater(image.getpixel((10,10))[0],240)
             return b''
         capture.connection.recv.side_effect=receive
-        with patch.object(capture,'_open',return_value=raw),patch('legion.capture.time.monotonic',return_value=110.2):
+        with patch.object(capture,'_open',return_value=raw),patch('legion.capture.time.monotonic',return_value=110.2), \
+                patch('legion.capture.select.select',return_value=([],[],[])):
             with self.assertRaisesRegex(DeviceError,'stream ended'):capture._stream()
         self.assertEqual(capture.decoded_frames,1)
         self.assertEqual(capture.source_age,.2)

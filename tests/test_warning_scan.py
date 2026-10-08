@@ -15,6 +15,80 @@ from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_idle_runner_wakes_immediately_for_confirmed_warning(self):
+        from unittest.mock import Mock
+        from legion.engine import Runner
+        runner=object.__new__(Runner)
+        runner.control=Mock();runner.last_warning_state='clear'
+        ready=threading.Event();ready.set()
+        runner.warning_scanner=SimpleNamespace(error=None,warning_ready=ready)
+        with patch.object(ready,'wait',wraps=ready.wait) as wait:
+            runner.wait_combat_frame()
+        self.assertEqual(wait.call_count,1)
+        self.assertFalse(ready.is_set())
+        runner.control.wait.assert_not_called()
+
+    def test_idle_runner_checks_stop_between_short_warning_waits(self):
+        from unittest.mock import Mock
+        from legion.engine import Runner,Stopped
+        runner=object.__new__(Runner)
+        runner.control=Mock();runner.control.check.side_effect=[None,None,Stopped()]
+        runner.last_warning_state='clear';ready=threading.Event()
+        runner.warning_scanner=SimpleNamespace(error=None,warning_ready=ready)
+        with patch.object(ready,'wait',return_value=False) as wait:
+            with self.assertRaises(Stopped):runner.wait_combat_frame()
+        self.assertEqual(wait.call_count,1)
+        self.assertLessEqual(wait.call_args.args[0],.025)
+
+    def test_active_escape_has_no_idle_delay(self):
+        from unittest.mock import Mock
+        from legion.engine import Runner
+        runner=object.__new__(Runner);runner.control=Mock()
+        runner.last_warning_state='escape';ready=threading.Event()
+        runner.warning_scanner=SimpleNamespace(error=None,warning_ready=ready)
+        with patch.object(ready,'wait') as wait:runner.wait_combat_frame()
+        wait.assert_not_called();runner.control.wait.assert_not_called()
+
+    def test_skipped_telemetry_does_not_reset_health_confirmation(self):
+        image=scene();start=time.monotonic()-1
+        pending=[(image,start+i*.04) for i in range(12)]
+        capture=SimpleNamespace(latest=lambda **kw:pending.pop(0) if pending else None)
+        def detect(detector,*args,**kwargs):
+            detector.view=None;detector.map_aligned=False
+            detector.raw=np.zeros((1387,780),np.uint8);detector.sources=[]
+            return None
+        with patch.object(FlashEvidence,'observe',detect), \
+                patch('legion.warning_scan.read_health',return_value=100) as health, \
+                patch('legion.warning_scan.boss_bar',return_value=False):
+            scanner=FastWarningScanner(capture,PANEL)
+            try:
+                deadline=time.monotonic()+2
+                while scanner.frames<12 and time.monotonic()<deadline:time.sleep(.01)
+            finally:scanner.close()
+            self.assertIsNone(scanner.error)
+            self.assertEqual(scanner.health.stable,100)
+            self.assertGreater(health.call_count,1)
+            self.assertLess(health.call_count,scanner.frames)
+
+    def test_confirmed_warning_is_published_before_slow_health_telemetry(self):
+        image=scene();captured=time.monotonic();release=threading.Event()
+        mask=np.ones((1387,780),np.uint8)
+        capture=SimpleNamespace(latest=lambda after=0,**kw:(image,captured) if after<captured else None)
+        def detect(detector,*args,**kwargs):
+            detector.view=None;detector.map_aligned=False;detector.raw=mask;detector.sources=['ring']
+            return mask
+        def health(*args):release.wait(1);return None
+        with patch.object(FlashEvidence,'observe',detect),patch('legion.warning_scan.read_health',health):
+            scanner=FastWarningScanner(capture,PANEL)
+            try:
+                self.assertTrue(scanner.published.wait(.5))
+                sample=scanner.sample()
+                self.assertIsNotNone(sample)
+                self.assertIs(sample.mask,mask)
+                self.assertFalse(release.is_set())
+            finally:
+                release.set();scanner.close()
+
     def test_fresh_unconsumed_flash_survives_a_later_clear_sample(self):
         scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock()
         image=scene();view=object();mask=np.ones((1387,780),np.uint8)
@@ -48,6 +122,8 @@ class FastScanTests(unittest.TestCase):
 
     def test_occlusion_recovery_uses_only_a_short_fresh_registered_reference(self):
         image,reference=self.reference_scene()
+        moved_image=Image.fromarray(cv2.warpAffine(np.asarray(image),
+            np.float32([[1,0,10],[0,1,6]]),image.size))
         points=np.float32([(x,y) for y in (150,225,275) for x in (75,130,190,245)])
         reference.points=np.concatenate((points,points+5,points+10)).reshape(-1,1,2)
         all_points=reference.points.reshape(-1,2)
@@ -55,11 +131,39 @@ class FastScanTests(unittest.TestCase):
         status=np.zeros((36,1),np.uint8);status[:12]=1
         flow=[(moved,status,np.zeros((36,1),np.float32)),(all_points,status,None)]
         with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',side_effect=flow):
-            view=reference.align(image,.2,PANEL)
+            view=reference.align(moved_image,.2,PANEL)
             self.assertIsNotNone(view)
             np.testing.assert_allclose(view.screen_to_map,[[1,0,-10],[0,1,-6]],atol=.05)
         with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',side_effect=flow):
-            self.assertIsNone(reference.align(image,.36,PANEL))
+            self.assertIsNone(reference.align(moved_image,.36,PANEL))
+
+    def test_stationary_patch_check_rejects_motion_and_never_extends_reference_lifetime(self):
+        image,reference=self.reference_scene()
+        with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',side_effect=AssertionError('Unneeded flow')):
+            view=reference.align(image,.1,PANEL)
+            self.assertEqual(view.method,'scanner-stationary')
+            np.testing.assert_array_equal(view.screen_to_map,reference.screen_to_map)
+            self.assertIsNone(reference.align(image,2.01,PANEL))
+        moved=Image.fromarray(cv2.warpAffine(np.asarray(image),
+            np.float32([[1,0,1],[0,1,0]]),image.size))
+        with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',return_value=(None,None,None)) as flow:
+            self.assertIsNone(reference.align(moved,.1,PANEL))
+            flow.assert_called_once()
+
+    def test_stationary_noise_allowance_does_not_accumulate_across_rebases(self):
+        from legion.navigation import registration_mask
+        image,reference=self.reference_scene();original=reference.gray.copy()
+        pattern=np.indices(original.shape).sum(axis=0)%4
+        with patch('legion.warning_scan.cv2.calcOpticalFlowPyrLK',return_value=(None,None,None)) as flow:
+            for step in (1,2):
+                noisy=np.clip(original.astype(np.int16)+(pattern<step),0,255).astype(np.uint8)
+                view=reference.align(image,step*.1,PANEL,(noisy,registration_mask(image.size,PANEL)))
+                self.assertIsNotNone(view)
+                reference=reference.following(view,step*.1)
+                np.testing.assert_array_equal(reference.gray,original)
+            noisy=np.clip(original.astype(np.int16)+(pattern<3),0,255).astype(np.uint8)
+            self.assertIsNone(reference.align(image,.3,PANEL,(noisy,registration_mask(image.size,PANEL))))
+            flow.assert_called_once()
 
     def test_expired_seed_cannot_hide_a_fresh_tracking_failure_in_diagnostics(self):
         old=SimpleNamespace(captured=0,points=np.zeros((30,2)),failure='expired-reference',align=lambda *args:None)
@@ -401,7 +505,7 @@ class FastScanTests(unittest.TestCase):
         scanner=FastWarningScanner(Capture(),PANEL)
         try:
             deadline=time.monotonic()+3
-            while scanner.stats()['frames']<4 and time.monotonic()<deadline:time.sleep(.02)
+            while (scanner.stats()['frames']<4 or scanner.warning() is None) and time.monotonic()<deadline:time.sleep(.02)
             self.assertGreaterEqual(scanner.stats()['frames'],4)
             signal=scanner.warning()
             self.assertIsNotNone(signal)

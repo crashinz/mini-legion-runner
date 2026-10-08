@@ -1,12 +1,62 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock,patch
+from PIL import Image
 from reaction_benchmark import evaluate
-from replay_reactions import RecordedDevice
+from replay_reactions import RecordedDevice,ReplayCapture
 from legion.engine import Stopped
 
 
 class ReplayGateTests(unittest.TestCase):
+    def test_finished_replay_releases_runner_without_waiting_for_cyclic_gc(self):
+        import gc,weakref,tempfile
+        from pathlib import Path
+        import replay_reactions as module
+        refs=[]
+        class Runner:
+            def __init__(self,*a):
+                self.avoidance=SimpleNamespace(navigator=None)
+                refs.append(weakref.ref(self))
+        capture=SimpleNamespace(thread=SimpleNamespace(start=lambda:None),ready=SimpleNamespace(wait=lambda t:None),
+            done=SimpleNamespace(is_set=lambda:True),error=None,started=0.,close=lambda:None,stats=lambda:{})
+        scanner=SimpleNamespace(close=lambda:None,stats=lambda:{},events=lambda:[])
+        tracker=SimpleNamespace(close=lambda:None,stats=lambda:{})
+        enabled=gc.isenabled();gc.disable()
+        try:
+            with tempfile.TemporaryDirectory() as folder,patch.object(module,'Runner',Runner), \
+                patch.object(module,'ReplayCapture',return_value=capture), \
+                patch.object(module,'PositionController',return_value=SimpleNamespace()), \
+                patch.object(module,'FastWarningScanner',return_value=scanner), \
+                patch.object(module,'MapTracker',return_value=tracker),patch('builtins.print'):
+                module.replay(Path('unused.mp4'),(0,0,780,1387),0,1,Path(folder),False)
+            self.assertEqual(len(refs),1)
+            self.assertIsNone(refs[0]())
+        finally:
+            if enabled:gc.enable()
+
+    def test_overdue_video_skips_conversion_without_changing_source_timestamps(self):
+        now=[20.]
+        frames=[SimpleNamespace(time=t,to_image=Mock(return_value=Image.new('RGB',(780,1387))))
+                for t in (0,.033,.067,.1)]
+        def decode(**kwargs):
+            yield frames[0]
+            now[0]=20.1
+            yield from frames[1:]
+        codec=SimpleNamespace(thread_count=0)
+        container=Mock();container.__enter__=Mock(return_value=container);container.__exit__=Mock(return_value=False)
+        container.streams=SimpleNamespace(video=[SimpleNamespace(codec_context=codec)])
+        container.decode=decode
+        capture=ReplayCapture('unused.mp4',(0,0,780,1387),0,1)
+        with patch('replay_reactions.av.open',return_value=container), \
+                patch('replay_reactions.time.monotonic',side_effect=lambda:now[0]):
+            capture.play()
+        self.assertIsNone(capture.error)
+        self.assertEqual(codec.thread_count,1)
+        self.assertEqual(capture.stats()['skipped_late'],2)
+        self.assertEqual(capture.stats()['published'],2)
+        frames[1].to_image.assert_not_called();frames[2].to_image.assert_not_called()
+        self.assertEqual(capture.frame[1],20.1)
+
     def test_temporary_recording_gap_does_not_silently_end_replay(self):
         capture=SimpleNamespace(latest=Mock(side_effect=[None,('frame',1)]),done=Mock())
         capture.done.is_set.return_value=False

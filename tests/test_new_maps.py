@@ -83,6 +83,14 @@ class LeaderTests(unittest.TestCase):
             self.assertEqual(read_coordinates(self.image(label)),expected)
         self.assertIsNone(read_coordinates(Image.new('RGB',(780,1387))))
 
+    def test_repeated_label_cache_does_not_reuse_a_changed_or_covered_coordinate(self):
+        image=self.image('18-52')
+        for _ in range(3):self.assertEqual(read_coordinates(image),(18,52))
+        image.paste(self.image('18-58'))
+        self.assertEqual(read_coordinates(image),(18,58))
+        image.paste((0,0,0),(580,280,725,313))
+        self.assertIsNone(read_coordinates(image))
+
     def test_coordinate_label_requires_exactly_one_small_baseline_comma(self):
         image=self.image('18-52')
         from legion.leader import coordinate_parts

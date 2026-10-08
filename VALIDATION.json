@@ -5794,5 +5794,1184 @@
       "executable_sha256": "d1b6cd0d727efa59fa7314c3f5e1c347ba00c19474073721f375e12df9622219",
       "archive_sha256": "dac0e98227a4ec0077b09d2c5e7fa88460f3ba50a975660e154db68a0d217463"
     }
+  },
+  "early_warning_consistency_0.3.0rc23": {
+    "version": "0.3.0rc23",
+    "date": "2026-10-08",
+    "regression_tests": 396,
+    "regression_result": "PASS",
+    "changes": [
+      "Search partial warning circles near the party on every processed fresh frame, including off-centre early rims.",
+      "Preserve independent character-centred arc evidence; confirm broken pieces by coherent outward expansion at a stable mapped centre.",
+      "Reduce duplicate wide-circle searches; cache sample geometry and exact coordinate glyphs without caching live evidence.",
+      "Recover map matching promptly after its verified anchor expires; optical hints and unverified coordinate proposals do not postpone that recovery.",
+      "Wake combat processing on confirmed flashes; use actual latest confirmation for bounded follower gathering.",
+      "Drain queued capture data without adding a stale-frame backlog; release replay frame/map buffers between trials."
+    ],
+    "recorded_reactions": {
+      "passed": true,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Sareal",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 0.906,
+              "delay_interval": [
+                0.306,
+                0.339
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 21.0,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Sareal",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 0.906,
+              "delay_interval": [
+                0.306,
+                0.339
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 20.6,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Sareal",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 0.921,
+              "delay_interval": [
+                0.321,
+                0.354
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 21.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.187,
+              "delay_interval": [
+                0.187,
+                0.287
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 19.1,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.25,
+              "delay_interval": [
+                0.25,
+                0.35
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 18.7,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.203,
+              "delay_interval": [
+                0.203,
+                0.303
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 19.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.094,
+              "delay_interval": [
+                0.194,
+                0.261
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.125,
+              "delay_interval": [
+                0.192,
+                0.258
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 19.0,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.125,
+              "delay_interval": [
+                0.225,
+                0.292
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.156,
+              "delay_interval": [
+                0.223,
+                0.289
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 18.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.141,
+              "delay_interval": [
+                0.241,
+                0.308
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.157,
+              "delay_interval": [
+                0.224,
+                0.29
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 18.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Kaelthar effects Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 20.3,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Kaelthar effects Oct7",
+          "trial": 2,
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 20.6,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Kaelthar effects Oct7",
+          "trial": 3,
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 20.3,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Zarcal Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                131.7,
+                131.8
+              ],
+              "first_input": 132.016,
+              "delay_interval": [
+                0.216,
+                0.316
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            135.32800000021234
+          ],
+          "scanner_fps": 21.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Zarcal Oct7",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                131.7,
+                131.8
+              ],
+              "first_input": 132.047,
+              "delay_interval": [
+                0.247,
+                0.347
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            135.39000000013039
+          ],
+          "scanner_fps": 21.0,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Zarcal Oct7",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                131.7,
+                131.8
+              ],
+              "first_input": 132.031,
+              "delay_interval": [
+                0.231,
+                0.331
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            136.9529999999795
+          ],
+          "follow_through_inputs": [
+            135.4529999999795
+          ],
+          "scanner_fps": 20.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Saris Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                202.6,
+                202.7
+              ],
+              "first_input": 202.953,
+              "delay_interval": [
+                0.253,
+                0.353
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            206.0,
+            206.51500000013039
+          ],
+          "scanner_fps": 19.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Saris Oct7",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                202.6,
+                202.7
+              ],
+              "first_input": 203.0,
+              "delay_interval": [
+                0.3,
+                0.4
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            205.60899999993853,
+            206.125,
+            206.63999999989755
+          ],
+          "scanner_fps": 19.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Saris Oct7",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                202.6,
+                202.7
+              ],
+              "first_input": 202.937,
+              "delay_interval": [
+                0.237,
+                0.337
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            205.98399999993853,
+            206.5
+          ],
+          "scanner_fps": 20.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ragmar Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                274.3,
+                274.4
+              ],
+              "first_input": 274.719,
+              "delay_interval": [
+                0.319,
+                0.419
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                299.7,
+                299.8
+              ],
+              "first_input": 299.766,
+              "delay_interval": [
+                0,
+                0.066
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            277.26599999982864,
+            277.76599999982864,
+            303.3599999998696
+          ],
+          "scanner_fps": 21.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ragmar Oct7",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                274.3,
+                274.4
+              ],
+              "first_input": 274.687,
+              "delay_interval": [
+                0.287,
+                0.387
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                299.7,
+                299.8
+              ],
+              "first_input": 299.765,
+              "delay_interval": [
+                0,
+                0.065
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            277.1710000000894,
+            277.7029999999795
+          ],
+          "scanner_fps": 21.6,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ragmar Oct7",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                274.3,
+                274.4
+              ],
+              "first_input": 274.687,
+              "delay_interval": [
+                0.287,
+                0.387
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                299.7,
+                299.8
+              ],
+              "first_input": 299.765,
+              "delay_interval": [
+                0,
+                0.065
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            277.2029999999795,
+            277.68699999991804,
+            303.35899999993853
+          ],
+          "scanner_fps": 20.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 20.984,
+              "delay_interval": [
+                0.184,
+                0.284
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.718,
+              "delay_interval": [
+                0.285,
+                0.351
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.655999999959022,
+            25.139999999897555,
+            25.625,
+            26.139999999897555,
+            26.608999999938533,
+            27.093000000109896,
+            27.546000000089407,
+            28.0,
+            34.061999999918044,
+            34.57799999997951,
+            36.343000000109896,
+            36.843000000109896,
+            37.32799999997951,
+            37.78099999995902,
+            38.264999999897555,
+            39.139999999897555,
+            39.60899999993853,
+            40.093000000109896,
+            50.311999999918044,
+            51.85899999993853,
+            52.343000000109896,
+            52.79600000008941,
+            53.48399999993853,
+            54.061999999918044,
+            54.54600000008941,
+            55.0,
+            55.811999999918044,
+            58.375,
+            58.843000000109896,
+            59.28099999995902,
+            59.78099999995902,
+            60.25,
+            60.718000000109896,
+            61.65599999995902,
+            62.15599999995902,
+            67.81199999991804,
+            68.28099999995902,
+            68.78099999995902
+          ],
+          "follow_through_inputs": [
+            24.186999999918044
+          ],
+          "scanner_fps": 18.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 20.969,
+              "delay_interval": [
+                0.169,
+                0.269
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.672,
+              "delay_interval": [
+                0.239,
+                0.305
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.266000000061467,
+            24.734000000171363,
+            25.219000000040978,
+            25.70299999997951,
+            26.234000000171363,
+            26.75,
+            27.234000000171363,
+            27.734000000171363,
+            33.875,
+            34.79700000002049,
+            35.35900000017136,
+            35.812000000150874,
+            36.26600000006147,
+            36.75,
+            37.20299999997951,
+            37.67200000002049,
+            41.64100000006147,
+            42.10900000017136,
+            42.562000000150874,
+            43.04700000002049,
+            43.5,
+            51.437000000150874,
+            51.90599999995902,
+            52.39100000006147,
+            52.875,
+            53.57799999997951,
+            54.03099999995902,
+            54.51600000006147,
+            55.0,
+            59.82799999997951,
+            60.28099999995902,
+            60.73400000017136,
+            61.65599999995902,
+            62.125,
+            62.57799999997951,
+            63.04700000002049,
+            63.562000000150874,
+            67.73400000017136,
+            68.25,
+            68.70299999997951
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 18.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.016,
+              "delay_interval": [
+                0.216,
+                0.316
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.719,
+              "delay_interval": [
+                0.286,
+                0.352
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.390999999828637,
+            24.875,
+            25.32799999997951,
+            25.79699999978766,
+            26.25,
+            26.718999999808148,
+            27.234999999869615,
+            27.734999999869615,
+            34.04699999978766,
+            36.156999999890104,
+            36.609999999869615,
+            37.125,
+            37.59399999980815,
+            38.07799999997951,
+            39.109999999869615,
+            40.09399999980815,
+            41.96899999980815,
+            42.46899999980815,
+            42.92199999978766,
+            43.42199999978766,
+            43.92199999978766,
+            52.031999999890104,
+            52.531999999890104,
+            53.109999999869615,
+            54.32799999997951,
+            54.84399999980815,
+            55.312999999849126,
+            55.82799999997951,
+            56.29699999978766,
+            56.76599999982864,
+            57.21899999980815,
+            58.42199999978766,
+            58.859999999869615,
+            59.312999999849126,
+            59.812999999849126,
+            60.312999999849126,
+            60.812999999849126,
+            61.89099999982864,
+            62.359999999869615,
+            67.89099999982864,
+            68.375,
+            68.84399999980815
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 19.3,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Harrfka Dim Mine",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                391.933,
+                392.0
+              ],
+              "first_input": 392.312,
+              "delay_interval": [
+                0.312,
+                0.379
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 18.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Harrfka Dim Mine",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                391.933,
+                392.0
+              ],
+              "first_input": 392.312,
+              "delay_interval": [
+                0.312,
+                0.379
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 18.7,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Harrfka Dim Mine",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                391.933,
+                392.0
+              ],
+              "first_input": 392.297,
+              "delay_interval": [
+                0.297,
+                0.364
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 19.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.833,
+                227.9
+              ],
+              "first_input": 228.172,
+              "delay_interval": [
+                0.272,
+                0.339
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            233.18800000008196,
+            233.64100000006147
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 14.7,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.833,
+                227.9
+              ],
+              "first_input": 228.14,
+              "delay_interval": [
+                0.24,
+                0.307
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            233.1720000000205,
+            233.68699999991804
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 14.1,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.833,
+                227.9
+              ],
+              "first_input": 228.203,
+              "delay_interval": [
+                0.303,
+                0.37
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            232.71900000004098,
+            233.23400000017136,
+            233.73400000017136
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 14.2,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.141,
+              "delay_interval": [
+                0.241,
+                0.341
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 15.5,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 2,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.156,
+              "delay_interval": [
+                0.256,
+                0.356
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 15.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 3,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.187,
+              "delay_interval": [
+                0.287,
+                0.387
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 16.2,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "reaction_summary": {
+      "warning_trials": 39,
+      "negative_trials": 3,
+      "all_passed": true,
+      "maximum_conservative_delay_seconds": 0.419,
+      "unexpected_escape_inputs": 0
+    },
+    "limits": [
+      "No live dungeon entry or movement input was sent during validation.",
+      "Recorded dispatch is not Android latency, observed movement, or whole-party damage avoidance.",
+      "Coverage is limited to the annotated recordings and regression fixtures, not every boss, party, camera view or warning shape.",
+      "An earlier candidate batch had one late Vexis response during a map-view gap. The final candidate adds an expired-reference recovery regression and passes all repeated recording checks."
+    ],
+    "source_sha256": {
+      "app.py": "6708733bfe5253be217ba96a6f07fd8cc990c9ed78ca45467eeb4359e02cc59f",
+      "legion/__init__.py": "c3b20404226f18fd301638c3994a31f90b2ae14ad79fddd7e927dbecce532e79",
+      "legion/avoidance.py": "e9ffe878693afb2b31bde7f68337a84b6b4f288c5caa3e1c5f76c9dc3424750d",
+      "legion/capture.py": "eb9146943cf4a872120796c1a8139903409f951296231b0e1898392d075c135e",
+      "legion/engine.py": "d336fee7909f86d73bbbd98779ff39f92640b2f1db40c5d06f1c2dd3570fbfd6",
+      "legion/floor_scan.py": "9faaf530dd43a2ff12fd31f43201b1e1d5cbc4104acb60fb107a04940b0da01f",
+      "legion/joystick.py": "e7ebf142fb8a0be419e3b5ea794e1e398d5044d469d4dfd0d155275ea94bbd9f",
+      "legion/leader.py": "b48d9ec045ac6658e5d7db6694bd88bd770cff16789d8617eeaca923cec16137",
+      "legion/navigation.py": "95d05ce73a1b258304e68d37e0126b2382522ee6ff5a724333d655bcfe182941",
+      "legion/positions.py": "cedfb8ae92165ab6bbdcde766a34f3e64dc9899ae27cb108327c72ec20a03e75",
+      "legion/warning_scan.py": "fbb1ab20dcea1cb1f1c26009efeff95a934d96b7aa16013a6b0f78424c75db14",
+      "reaction_benchmark.py": "83590c14147dc81c7a648199bcaa66020ad64342e98a687cd81be93cbbdb7f61",
+      "replay_reactions.py": "d0a8b473ef5a4e9ffd26c20de337c49b4662f6f9b2deaa859287220d655afd4e"
+    },
+    "packaging": {
+      "version": "0.3.0rc23",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1203,
+      "executable_sha256": "c0b209f0ea7de9b6e58f6fe7b4e869b8ccc5097d0bede052bbaabc00af92864b",
+      "archive_sha256": "cff2c0edce123b14d236bfc18f529800ad38fd04cdde0ea5fe483f357b1bc201"
+    }
   }
 }

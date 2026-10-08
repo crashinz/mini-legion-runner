@@ -14,6 +14,59 @@ from test_runner import config, fixture, Device, FastControl
 
 
 class MapTests(unittest.TestCase):
+    def test_failed_coordinate_proposal_does_not_postpone_global_recovery(self):
+        nav=MapNavigator(assets()/'navigation'/'rageabyss.npz')
+        nav.coordinate_reference=(np.array([25,41]),np.array([[.958,0,1179.117],[0,.958,1811.036]]))
+        image=Image.new('RGB',(780,1387),(160,125,85))
+        with patch('legion.leader.read_coordinates',return_value=(26,44)), \
+             patch.object(nav,'match_scenery',return_value=None), \
+             patch.object(nav,'regional_reference',return_value=None), \
+             patch.object(nav,'detector') as detector, \
+             patch.object(nav,'full_detector') as full:
+            detector.detectAndCompute.return_value=([],None)
+            full.detectAndCompute.return_value=([],None)
+            for now in (10.,10.25,10.5):
+                with patch('legion.navigation.time.monotonic',return_value=now):
+                    self.assertIsNone(nav.locate(image,None,prefer_recent=True))
+            self.assertEqual(detector.detectAndCompute.call_count,3)
+            with patch('legion.navigation.time.monotonic',return_value=11.):
+                self.assertIsNone(nav.locate(image,None,prefer_recent=True))
+            self.assertEqual(detector.detectAndCompute.call_count,4)
+            self.assertEqual(nav.hint_at,10.)
+
+    def test_recent_optical_hint_cannot_delay_recovery_of_expired_map_anchor(self):
+        image=Image.new('RGB',(780,1387),(160,125,85))
+        for matched_at,expected in [(7.9,True),(9.8,False)]:
+            nav=MapNavigator(assets()/'navigation'/'snakebog.npz')
+            nav.hint=np.eye(2,3);nav.hint_at=9.99
+            nav.tracking=object();nav.tracking_at=matched_at
+            with patch('legion.navigation.time.monotonic',return_value=10.), \
+                 patch('legion.leader.read_coordinates',return_value=None), \
+                 patch.object(nav,'track',return_value=None), \
+                 patch.object(nav,'match_scenery',return_value=None), \
+                 patch.object(nav,'regional_reference',return_value=None), \
+                 patch.object(nav,'detector') as detector,patch.object(nav,'full_detector') as full:
+                detector.detectAndCompute.return_value=([],None)
+                full.detectAndCompute.return_value=([],None)
+                self.assertIsNone(nav.locate(image,None,prefer_recent=True))
+                self.assertEqual(detector.detectAndCompute.called,expected)
+
+    def test_shifted_map_proposal_validates_edges_without_crop_padding(self):
+        from pathlib import Path
+        import time
+        nav=MapNavigator(assets()/'navigation'/'rageabyss.npz')
+        # A real coordinate proposal during Ragmar's approach. The correction
+        # exposes scenery outside the original viewport on two edges.
+        image=Image.open(Path(__file__).parent/'fixtures/rage-map-301.png')
+        for hint in ([[.958,0,1239.117],[0,.958,1991.036]],
+                     [[.958083,.000303,1194.931735],[-.000303,.958083,1935.80733]]):
+            nav.reset();nav.coordinate_reference=None
+            nav.hint=np.array(hint);nav.hint_at=time.monotonic()
+            view=nav.locate(image,None,prefer_recent=True)
+            self.assertIsNotNone(view)
+            self.assertEqual(view.method,'scenery')
+            np.testing.assert_allclose(view.screen_to_map[:,2],[1218.2,1963.7],atol=2)
+
     def test_minimap_proposal_recovers_sparse_rage_arena_with_verified_scenery(self):
         from pathlib import Path
         nav=MapNavigator(assets()/'navigation'/'rageabyss.npz')

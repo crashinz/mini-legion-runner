@@ -160,7 +160,7 @@ class PositionController:
             'Leader is clear beside a mapped edge; continuing brief joystick steering to gather followers.',
             plan.party,False,view.walkable,None,view.screen_to_map,'gather',True,tuple(direction))
 
-    def update(self,image,plan,view,now):
+    def update(self,image,plan,view,now,warning_seen=None):
         if view is None or self.navigator is None:return plan
         confirmed=plan.state in ('candidate','blocked') and plan.danger.any()
         if not self.route_checked and not self.profile:
@@ -181,7 +181,10 @@ class PositionController:
                 if prepared:self.prepared_profile=prepared
         if confirmed:
             if self.phase!='escape':self.phase_at=now;self.arrived_at=None;self.gather_at=None
-            self.phase='escape';self.warning_at=now
+            self.phase='escape'
+            # Retained flicker evidence may steer through a brief off phase,
+            # but must not restart the follower hold on every remembered frame.
+            self.warning_at=min(now,warning_seen) if warning_seen is not None else now
             self.hazard=plan.danger.copy();self.hazard_matrix=view.screen_to_map.copy()
             if self.auto_goal is None and plan.destination is not None:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])

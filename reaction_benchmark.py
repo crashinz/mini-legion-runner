@@ -25,6 +25,17 @@ CASES={
 # not fitted to warning locations. This recording includes a small border.
 OCT6_TRANSFORM=[[.993656758,-.000028628921,-2.95469236],[-.00000331618212,.994253850,1.00558737]]
 CASES.update({
+    'Kaelthar effects Oct7':dict(file='Screen Recording 2026-10-07 204820.mp4',crop=[0,0,782,1390],start=77,end=94,
+                      catalog_id='S_f1001',max_fps=30,
+                      transform=[[780/782,0,0],[0,1387/1390,0]],episodes=[]),
+    'Zarcal Oct7':dict(file='Screen Recording 2026-10-07 204820.mp4',crop=[0,0,782,1390],start=124,end=137,
+                      catalog_id='S_f1001',max_fps=30,
+                      transform=[[780/782,0,0],[0,1387/1390,0]],
+                      episodes=[dict(onset=[131.7,131.8],end=135,follow_through=1.3)]),
+    'Saris Oct7':dict(file='Screen Recording 2026-10-07 204820.mp4',crop=[0,0,782,1390],start=199,end=208,
+                      catalog_id='S_f1001',max_fps=30,
+                      transform=[[780/782,0,0],[0,1387/1390,0]],
+                      episodes=[dict(onset=[202.6,202.7],end=205.5,follow_through=1.3)]),
     'Ragmar Oct7':dict(file='Screen Recording 2026-10-07 204820.mp4',crop=[0,0,782,1390],start=263,end=305,
                       catalog_id='S_f1001',max_fps=30,
                       transform=[[780/782,0,0],[0,1387/1390,0]],
@@ -41,7 +52,11 @@ CASES.update({
                           catalog_id='S_f1003',transform=[[780/784,0,0],[0,1387/1392,0]],
                           episodes=[dict(onset=[391.933,392.0],end=399)]),
     'Vexis Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=224,end=234,
-                     transform=OCT6_TRANSFORM,episodes=[dict(onset=[227.7,227.9],end=234)]),
+                     # Full-resolution frame review: floor below the bear is
+                     # clear at 227.833; the first red warning rim is visible
+                     # at 227.900. The earlier 227.7 bound was a coarse estimate
+                     # during ordinary party effects, not a visible warning.
+                     transform=OCT6_TRANSFORM,episodes=[dict(onset=[227.833,227.9],end=234)]),
     'Algar Oct6':dict(file='Screen Recording 2026-10-06 203243.mp4',crop=[0,0,788,1390],start=310,end=323,
                      transform=OCT6_TRANSFORM,episodes=[dict(onset=[316.8,316.9],end=323)]),
 })

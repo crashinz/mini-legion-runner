@@ -30,19 +30,30 @@ class ReplayCapture:
         self.frame_interval=.95/max_fps
         self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
         self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
+        self.skipped_late=0;self.delivery_ages=[]
         self.thread=threading.Thread(target=self.play,daemon=True)
 
     def play(self):
         try:
             with av.open(str(self.path)) as container:
+                # Match the live decoder's bounded worker count. Automatic
+                # decoder threading competes with the recognition workers.
+                container.streams.video[0].codec_context.thread_count=1
                 if self.begin:container.seek(int(self.begin*av.time_base))
                 last=-float('inf')
                 for frame in container.decode(video=0):
+                    if self.stopped.is_set():break
                     t=float(frame.time)
                     if t<self.begin:continue
                     if t>self.end:break
                     if t-last<self.frame_interval:continue
                     last=t
+                    # Decode through overdue pictures without spending another
+                    # RGB conversion on each one. Keep the original source
+                    # timestamp; never relabel a delayed picture as current.
+                    if self.started is not None and time.monotonic()-(self.started+t-self.begin)>self.frame_interval:
+                        self.skipped_late+=1
+                        continue
                     raw=frame.to_image().crop(self.crop).convert('RGB')
                     image=(Image.fromarray(cv2.warpAffine(np.asarray(raw),self.transform,(780,1387)))
                            if self.transform is not None else normalized(raw))
@@ -51,6 +62,7 @@ class ReplayCapture:
                     if self.stopped.wait(max(0,target-time.monotonic())):break
                     with self.lock:
                         self.frame=(image,target)
+                    self.delivery_ages.append(time.monotonic()-target)
                     self.ready.set()
         except Exception as exc:self.error=str(exc)
         finally:self.done.set();self.ready.set()
@@ -61,6 +73,11 @@ class ReplayCapture:
         return frame
 
     def close(self):self.stopped.set();self.thread.join(timeout=2)
+
+    def stats(self):
+        return dict(skipped_late=self.skipped_late,published=len(self.delivery_ages),
+                    max_delivery_age=max(self.delivery_ages,default=0),
+                    p95_delivery_age=float(np.percentile(self.delivery_ages,95)) if self.delivery_ages else None)
 
 
 class RecordedDevice:
@@ -115,16 +132,21 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
             image=runner.screen()
             try:runner.observe_warning(image)
             except RunError as exc:guards.append(dict(seconds=runner.capture_started-capture.started,reason=str(exc)))
-            runner.control.wait(.025)
+            runner.wait_combat_frame()
     except Stopped:pass
     finally:
         runner.map_tracker.close();runner.warning_scanner.close();capture.close()
+        # The recorder closure captures runner; retaining it on runner creates
+        # a cycle holding the map and frame buffers after every replay. Break
+        # that cycle before the next timed trial rather than waiting for GC.
+        runner.record_warning=None
     if capture.error:raise RuntimeError(capture.error)
     output.mkdir(parents=True,exist_ok=True)
     for i,(row,image) in enumerate(zip(checks,frames)):
         if image is not None:
             row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
     result=dict(source=path.name,clip_start=start,clip_end=end,feed_max_fps=max_fps,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
+        recording_feed=capture.stats(),
         scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
         limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
     (output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8')

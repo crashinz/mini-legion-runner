@@ -61,6 +61,12 @@ Character health evidence reads only your bottom-left health percentage. It logs
 
 ## Develop and build
 
+Candidate 0.3.0rc23 searches for partial warning circles around the party on each fresh frame, including warnings centred away from the main character. Broken arcs need matching outward growth against verified scenery; stationary target markers and ordinary red effects remain excluded. The wider floor search runs separately. Cached sample positions reduce processing work, while colours, map matching and movement guards are checked against fresh images.
+
+Map recovery no longer postpones a new search merely because an optical-flow hint or coordinate proposal is recent. Flash evidence wakes the combat loop promptly, and confirmed flash-off retention no longer prolongs follower gathering indefinitely. Recorded replays release their map/frame buffers between trials and report incomplete feeds as errors. See `VALIDATION.json` for the measured reaction checks; simulated dispatch does not establish Android input latency, movement, or whole-party damage avoidance.
+
+The rc23 candidate passed 396 software tests and all 39 annotated warning trials across three repeats of the recording set. The worst conservative first-visible-warning-to-simulated-command delay was 0.419 seconds, with no unexpected escape commands or worker errors. These recordings cover observed encounters in Snakebog, RageAbyss and Dim Mine, not every possible boss, camera view, party or warning shape. A new supervised recording is still needed to verify actual movement and full-party clearance.
+
 Candidate 0.3.0rc2 fixes DG Goal staying closed after a defeated boss when red objects remain on screen. It retains the 0.3.0rc1 warning detector, and shows the running version in the window title and startup log. Installing a candidate does not change an already-running older process; reopen the app to load it.
 
 Test candidate 0.3.0rc1 prepares the learned Go retreat before danger, checks mapped candidate routes with array operations, and moves map matching off the input-planning thread. It logs the first confirmed warning relative to both Go and the first observed boss health display, allowing the proposed 25-second first-cast timing to be measured. The configuration's 25-second cooldown is not assumed to be the delay before the first cast; elapsed time alone never triggers movement.

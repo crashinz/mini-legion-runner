@@ -171,6 +171,18 @@ class PositionTests(unittest.TestCase):
         p=controller.update(image,clear,view,3.5)
         self.assertEqual(controller.phase,'fight');self.assertEqual(p.destination,(390,735))
 
+    def test_remembered_flash_does_not_extend_follower_hold(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,450]})
+        warning=DodgePlan('candidate',danger,(390,735),(500,450))
+        controller.update(image,warning,view,0,warning_seen=0)
+        controller.update(image,warning,view,2.8,warning_seen=2.8)
+        controller.update(image,warning,view,3.9,warning_seen=2.8)
+        self.assertEqual(controller.warning_at,2.8)
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        controller.update(image,clear,view,4.2,warning_seen=2.8)
+        self.assertEqual(controller.phase,'fight')
+
     def test_follower_clicks_continue_when_camera_is_stationary(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[800:950,400:550]=255
         controller=PositionController(PANEL,nav,{'fight':[400,700],'escape':[390,500]})

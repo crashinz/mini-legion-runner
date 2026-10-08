@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 import secrets
+import select
 import socket
 import subprocess
 import threading
@@ -35,6 +36,23 @@ class FreshnessWatch:
             self.delayed_since = now
         elif now-self.delayed_since >= 1.25:
             raise DelayedVideo('video frames remained over 0.4 seconds old')
+
+
+def available_video(connection,first,stopped):
+    """Drain only bytes already waiting, before converting an outdated picture.
+
+    The zero-time poll never waits for another frame. Bound both the batch and
+    its duration so a busy socket cannot postpone publication indefinitely.
+    """
+    chunks=[first];ended=False;deadline=time.monotonic()+.015
+    for _ in range(8):
+        if stopped.is_set() or time.monotonic()>=deadline:break
+        if not select.select([connection],[],[],0)[0]:break
+        chunk=connection.recv(65536)
+        if not chunk:
+            ended=True;break
+        chunks.append(chunk)
+    return b''.join(chunks),ended
 
 
 def server_file():
@@ -167,6 +185,7 @@ class FastCapture:
         freshness = FreshnessWatch()
         while chunk:
             self._check()
+            chunk,ended=available_video(self.connection,chunk,self.stopped)
             received = time.monotonic()
             newest = None
             captured=None
@@ -191,6 +210,7 @@ class FastCapture:
                     self.source_age=round(time.monotonic()-captured,3)
                     self.status = f'Capture: direct framed LDPlayer video ({self.clock.mode}).'
                 last_conversion = received
+            if ended:break
             chunk = self.connection.recv(65536)
         raise DeviceError('Direct video stream ended.')
 
