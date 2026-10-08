@@ -7,10 +7,39 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from legion.adb import DeviceError
-from legion.capture import FastCapture, server_file, SERVER_SHA256
+from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, server_file, SERVER_SHA256
 
 
 class CaptureTests(unittest.TestCase):
+    def test_connected_but_stale_feed_requests_recovery_without_retimestamping(self):
+        watch=FreshnessWatch()
+        watch.observe(10.,10.7)
+        watch.observe(10.5,11.2)
+        with self.assertRaises(DelayedVideo):watch.observe(11.3,12.)
+        watch=FreshnessWatch()
+        watch.observe(10.,10.7)
+        watch.observe(11.,11.1)
+        watch.observe(11.5,12.2)
+        watch.observe(12.,12.7)
+
+    def test_delayed_stream_reconnects_and_stop_never_starts_fallback(self):
+        calls=[]
+        def stream(capture):
+            calls.append(capture.scid)
+            if len(calls)==1:raise DelayedVideo('stalled source')
+            capture.stopped.set()
+        with patch.object(FastCapture,'_stream',stream),patch.object(FastCapture,'_cleanup') as cleanup, \
+                patch('legion.capture.LiveCapture') as fallback:
+            capture=FastCapture(SimpleNamespace(),(900,1600))
+            capture.thread.join(3)
+            self.assertFalse(capture.thread.is_alive())
+            self.assertEqual(capture.reconnections,1)
+            self.assertEqual(capture.last_recovery,'stalled source')
+            self.assertEqual(len(calls),2)
+            self.assertNotEqual(calls[0],calls[1])
+            self.assertEqual(cleanup.call_count,2)
+            fallback.assert_not_called()
+
     def test_complete_encoder_packet_is_published_without_waiting_for_next_frame(self):
         import av
         import struct

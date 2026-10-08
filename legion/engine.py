@@ -689,7 +689,7 @@ class Runner:
                 self.last_stale_warning_log=now
         if points:
             reaction=(f'; {time.monotonic()-self.warning_observed_at:.2f}s since confirmed flash' if self.warning_observed_at is not None else '')
-            self.log(f'Dodge: {"joystick toward" if gesture else "ground"} {plan.destination}; {len(plan.party)}/5 party positions visible; '+
+            self.log(f'Movement input ({plan.purpose}): {"joystick toward" if gesture else "ground"} {plan.destination}; {len(plan.party)} friendly positions visible; '+
                      ('planned destination has estimated clearance' if plan.whole_party_clear else 'moving farther out')+
                      f'; frame age {time.monotonic()-self.capture_started:.2f}s{reaction}. Input attempt; damage avoidance unverified.')
         sent=0
@@ -715,7 +715,7 @@ class Runner:
                 self.last_input_kind='joystick'
                 self.warning_drags+=1
                 sent=1
-                if self.positioning is not None:self.positioning.input_sent(plan,self.first_warning_input_at)
+                if self.positioning is not None:self.positioning.input_sent(plan,self.first_warning_input_at,duration/1000)
                 self.panel_policy.dodge_input(time.monotonic())
                 if self.control.paused.is_set():
                     self.record_warning(image,plan,processing,sent)
@@ -823,12 +823,57 @@ class Runner:
         raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
     def restart(self):
+        restarted=False
         for index, step in enumerate(self.cfg["restart"]):
+            from .solo_loot import solo_dungeon
+            if solo_dungeon(self.cfg) and index<3:
+                continue  # Solo rewards were claimed beside each confirmed skull.
             if index>=3:self.control.check_boundary()
             self.emit('stage',('Claiming rewards: ' if index<3 else 'Restarting: ')+step['name'])
             self.log(f"Restart: {step['name']}")
             self.recover(lambda: self.restart_step(index, step))
-        self.control.wait(self.cfg["load_wait"])
+            restarted=restarted or index>=3
+        if restarted:self.control.wait(self.cfg["load_wait"])
+
+    def collect_solo_chest(self,index):
+        from .solo_loot import reward_action,world_chest
+        self.emit('stage',f'Collecting solo boss {index+1} chest')
+        opened=False;confirmed=False;previous=None;last_click=-float('inf')
+        for _ in range(60):
+            image=self.screen()
+            action,hit=reward_action(image)
+            if action=='not-free':
+                raise RunError(f'Boss {index+1}: chest is not visibly free. No paid opening sent; checking again.')
+            if action is None:
+                try:self.ensure_dungeon_screen(image)
+                except RunError:
+                    previous=None;self.control.wait(.2);continue
+                visible=self.visible(image)
+                if index not in visible:
+                    self.seek(index);previous=None;continue
+                kind,skull=self.row_status(image,index,visible[index])
+                if kind!='skull':raise RunError('Solo loot needs the defeated boss skull before collecting.')
+                if confirmed:
+                    self.log(f'Boss {index+1}: solo reward confirmation closed; continuing.')
+                    return
+                if opened:
+                    # Wait for its rewards, rather than double-clicking Open.
+                    self.control.wait(.2);continue
+                action='chest';hit=world_chest(image,self.cfg['panel'])
+            if hit is not None:
+                stable=(previous is not None and previous[0]==action and
+                        abs(previous[1].x-hit.x)<4 and abs(previous[1].y-hit.y)<4)
+                previous=(action,hit)
+                if stable and time.monotonic()-last_click>=1:
+                    self.control.check()
+                    self.tap(hit.x,hit.y)
+                    last_click=time.monotonic();previous=None
+                    opened=opened or action=='open'
+                    confirmed=confirmed or action=='confirm'
+                    self.log(f'Boss {index+1}: solo chest {action}.')
+            else:previous=None
+            self.control.wait(.2)
+        raise RunError(f'Boss {index+1}: solo chest sequence not verified; rechecking this boss before advancing.')
 
     def step_hit(self, image, step):
         if step['template']=='snakebog/step-1.png':
@@ -1111,6 +1156,9 @@ class Runner:
                 self.control.wait(.1 if self.avoidance_mode!='Off' else 2)
                 self.emit('stage',f'Fighting boss {index+1}/{self.cfg["bosses"]}')
                 self.recover(lambda: self.wait_for_boss(index, hit))
+                from .solo_loot import solo_dungeon
+                if solo_dungeon(self.cfg):
+                    self.recover(lambda:self.collect_solo_chest(index))
             completed += 1
             self.emit("count", completed)
             # Loot is claimed on the final run, but never enter a surplus dungeon.

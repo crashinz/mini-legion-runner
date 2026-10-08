@@ -924,6 +924,8 @@ if __name__=='__main__':
         from legion.quests import template as quest_template
         for name in ('world','repeat','repeat-video','repeat-details','teleport','teleport-orb','teleport-prefix','complete','accept','gratz','confirm'): quest_template(name).load()
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
+        from legion.solo_loot import template as solo_loot_template
+        for name in ('title','free','open','world-side','world-lock'):solo_loot_template(name).load()
         from legion.health import glyphs
         glyphs()
         # Exercise the compiled warning expressions in packaged builds too.

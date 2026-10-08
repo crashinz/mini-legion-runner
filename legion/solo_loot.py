@@ -1,0 +1,50 @@
+"""Solo boss chests: recognize the free opening before authorizing a click."""
+from functools import lru_cache
+from PIL import Image
+from .config import assets
+from .vision import matches
+
+
+def solo_dungeon(config):
+    return config.get('catalog_id') in ('f1001','f1002','f1003')
+
+
+@lru_cache(maxsize=5)
+def template(name):
+    return Image.open(assets()/'solo-loot'/f'{name}.png').convert('RGB')
+
+
+def reward_action(image):
+    from .quests import template as quest_template
+    def find(target,box):
+        hits=matches(image,target,box,.87,scales=(.95,1,1.05))
+        return max(hits,key=lambda h:h.score) if hits else None
+    if find(quest_template('gratz'),(.22,.22,.76,.38)):
+        hit=find(quest_template('confirm'),(.30,.54,.68,.68))
+        if hit:return 'confirm',hit
+    if find(template('title'),(.30,.25,.70,.33)):
+        # The same dialog also offers paid openings. Never infer free from its
+        # title, its orange button, or a previously observed reward screen.
+        if not find(template('free'),(.34,.61,.66,.68)):
+            return 'not-free',None
+        hit=find(template('open'),(.36,.66,.64,.73))
+        if hit:return 'open',hit
+    return None,None
+
+
+def world_chest(image,panel):
+    # DG Goal's little chest opens a drops preview, not the collectible chest.
+    # The spawned chest can be partly behind the mage; recognize its wooden
+    # side or gold lock and click that same visible part, outside all HUD areas.
+    from .avoidance import world_mask
+    allowed=world_mask(image.size,panel)
+    found=[]
+    for name in ('world-side','world-lock'):
+        for hit in matches(image,template(name),(.16,.27,.79,.76),.90,scales=(.95,1,1.05)):
+            x,y=round(hit.x),round(hit.y)
+            if allowed[y,x]:found.append(hit)
+    if not found:return None
+    best=max(found,key=lambda h:h.score)
+    # Multiple distinct chests need disambiguation; never choose an arbitrary one.
+    if any(abs(h.x-best.x)>120 or abs(h.y-best.y)>110 for h in found):return None
+    return best

@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc19",
+  "current_test_candidate": "0.3.0rc20",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -3801,8 +3801,8 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc19",
-  "latest_validation": "ed_van_early_warning_0.3.0rc19",
+  "latest_version": "0.3.0rc20",
+  "latest_validation": "solo_capture_recovery_0.3.0rc20",
   "ed_van_offline_partial_unreleased": {
     "date": "2026-10-06",
     "base_version": "0.3.0rc14",
@@ -5188,6 +5188,181 @@
       "replay_reactions.py": "73d1d4fe0d4338046e3973f72b6f8ddc5ead8daf0de012227829c7f78a1d9099",
       "reaction_benchmark.py": "a872e1bce678f5a19fdfb42438e0343b4795fa3e837bc09c3875c08cdad8ac68",
       "requirements.txt": "4df827c8faf04117b6dcd73bcc3c75a5f895622dfdfbd48b90b9ad0df4a57191"
+    }
+  },
+  "solo_capture_recovery_0.3.0rc20": {
+    "version": "0.3.0rc20",
+    "date": "2026-10-07",
+    "status": "Installed experimental candidate; stopped with existing dungeon preferences retained",
+    "regression_tests": 356,
+    "regression_result": "PASS",
+    "packaging": {
+      "version": "0.3.0rc20",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1203,
+      "executable_sha256": "b679801b16e420f0d10f9fa81d58225db73c7bcf7ec20792e0b1543c3bd731b0",
+      "archive_sha256": "84f93d3eb16f1a8c37644009006445f778f7e6fcdcbfd31edcffc00cce0d5e39"
+    },
+    "ed_van_reaction_gate": {
+      "passed": true,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.047,
+              "delay_interval": [
+                0.247,
+                0.347
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.86,
+              "delay_interval": [
+                0.427,
+                0.493
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.42200000002049,
+            24.890999999828637,
+            25.67200000002049,
+            26.125,
+            26.578999999910593,
+            27.078999999910593,
+            27.531999999890104,
+            28.0,
+            32.156999999890104,
+            33.812999999849126,
+            34.281999999890104,
+            36.32899999991059,
+            36.875,
+            37.359999999869615,
+            37.812999999849126,
+            38.26599999982864,
+            39.25,
+            39.734999999869615,
+            40.20399999991059,
+            41.125,
+            41.57899999991059,
+            50.29700000002049,
+            51.46899999980815,
+            51.937999999849126,
+            52.46899999980815,
+            52.92200000002049,
+            54.09399999980815,
+            54.562999999849126,
+            55.04700000002049,
+            55.531999999890104,
+            56.01599999982864,
+            56.484999999869615,
+            56.95399999991059,
+            57.437999999849126,
+            58.39099999982864,
+            58.89099999982864,
+            59.375,
+            59.84399999980815,
+            60.32899999991059,
+            60.79700000002049,
+            61.51599999982864,
+            61.96899999980815
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 10.8,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "capture_recovery": {
+      "stats": {
+        "clock": "android-uptime estimate",
+        "clock_uncertainty_seconds": 0.051000000191852454,
+        "latest_source_age_seconds": 0.084,
+        "decoded_frames": 215,
+        "reconnections": 1,
+        "last_recovery": "video frames remained over 0.4 seconds old",
+        "fallback": false
+      },
+      "usable_frames": 150,
+      "max_usable_age": 0.14184799999929965,
+      "median": 0.09400199993979186,
+      "scope": "Video-only read; first connection artificially aged 0.7s; no movement input"
+    },
+    "changes": [
+      "Automatically reconnect a persistently delayed video-only feed without relaxing frame-age checks.",
+      "Count fight-position joystick steering time separately from map outages and identify movement purpose in logs.",
+      "Collect free spawned world chests after newly verified solo boss defeats; preserve Hero reward handling."
+    ],
+    "checks": [
+      "Actual desktop settings before and after upgrade match; native UI verifies Dungeons, seven bosses, one dungeon, avoidance and clear mobs enabled.",
+      "Installed physical executable and desktop shortcut verified outside package file redirection.",
+      "Recorded solo chest Open, free-only gating, GRATZ confirmation and return verification covered by regression tests.",
+      "No dungeon entry or game movement input used this turn."
+    ],
+    "limits": [
+      "No claim of successful live mage avoidance or smooth travel to Sveed; manual movement in the recording is not attributed to the runner.",
+      "Casting may block movement; actual interruption and full-party clearance remain unverified.",
+      "Complete solo restart and chest collection remain unverified in a live run.",
+      "Ordinary red target markers can still trigger false warning candidates. An attempted broader filter failed Ed Van replay and was reverted.",
+      "Ed Van replay measures simulated dispatch, not Android movement response."
+    ],
+    "source_sha256": {
+      "app.py": "cfd07bf52c102d1ecce482ff681dc36db932918dd67e127f1f714180d00d98f0",
+      "legion\\capture.py": "8593a6dc4a9424b4342190b18e8130bf1b3ef08f08dc4293655c000918678325",
+      "legion\\positions.py": "4c832cd87b60892be7a784bdfacdc796ae22cf5cdbd89005b6de4dfee7e34a4f",
+      "legion\\engine.py": "a7f7b014e101960059a0d084ed61acb1dfbdd964697405019e18b005b1edb149",
+      "legion\\solo_loot.py": "be372549586fb71be8c1268d200e74e2ee43b1c5ce50ad7306208f7fd8e9d9ba",
+      "legion\\avoidance.py": "d7cef9d42ddd705cf9de6908517f3add7b322639ee15d28e6ea408e53f0ec2b6"
     }
   }
 }

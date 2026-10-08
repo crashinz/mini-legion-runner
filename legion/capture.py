@@ -18,6 +18,25 @@ SERVER_VERSION = '5.0'
 SERVER_SHA256 = '26cbc9ad0aced6c2282455bef4fb43462605c1f8758c74b4ab1dbf818c229daa'
 
 
+class DelayedVideo(DeviceError):
+    """A connected encoder is no longer delivering usable combat frames."""
+
+
+class FreshnessWatch:
+    def __init__(self):
+        self.delayed_since = None
+
+    def observe(self, captured, now):
+        # Keep the capture/dispatch freshness limits intact. Reconnect a feed
+        # that would otherwise remain connected but starve both vision workers.
+        if now-captured <= .4:
+            self.delayed_since = None
+        elif self.delayed_since is None:
+            self.delayed_since = now
+        elif now-self.delayed_since >= 1.25:
+            raise DelayedVideo('video frames remained over 0.4 seconds old')
+
+
 def server_file():
     path = assets() / 'capture' / f'scrcpy-server-v{SERVER_VERSION}.jar'
     if hashlib.sha256(path.read_bytes()).hexdigest() != SERVER_SHA256:
@@ -47,6 +66,8 @@ class FastCapture:
         self.clock=FrameClock()
         self.source_age=None
         self.decoded_frames=0
+        self.reconnections=0
+        self.last_recovery=None
         self.scid = f'{secrets.randbits(31):08x}'
         self.thread = threading.Thread(target=self._run, daemon=True, name='Direct LDPlayer video')
         self.thread.start()
@@ -143,6 +164,7 @@ class FastCapture:
         codec.thread_count = 1
         packets=VideoPackets()
         last_conversion = 0.
+        freshness = FreshnessWatch()
         while chunk:
             self._check()
             received = time.monotonic()
@@ -160,6 +182,7 @@ class FastCapture:
                     if stamp is not None:newest,captured=frame,stamp
                     self.decoded_frames+=1
             if newest is not None and received-last_conversion >= .03:
+                freshness.observe(captured,time.monotonic())
                 image = newest.to_image().convert('RGB')
                 if image.size != self.size:
                     raise DeviceError('Direct video resolution differs from LDPlayer; using full-size capture.')
@@ -175,6 +198,7 @@ class FastCapture:
         with self.lock:
             return dict(clock=self.clock.mode,clock_uncertainty_seconds=self.clock.uncertainty,
                         latest_source_age_seconds=self.source_age,decoded_frames=self.decoded_frames,
+                        reconnections=self.reconnections,last_recovery=self.last_recovery,
                         fallback=self.fallback is not None)
 
     def _cleanup(self):
@@ -219,12 +243,33 @@ class FastCapture:
 
     def _run(self):
         failure = None
-        try:
-            self._stream()
-        except Exception as exc:
-            failure = str(exc)
-        finally:
-            self._cleanup()
+        while not self.stopped.is_set():
+            delayed = False
+            try:
+                self._stream()
+            except DelayedVideo as exc:
+                failure = str(exc)
+                delayed = True
+            except Exception as exc:
+                failure = str(exc)
+            finally:
+                self._cleanup()
+            if not delayed or self.stopped.is_set():
+                break
+            # Retry our own video-only connection, never restart LDPlayer or
+            # reset the encounter. No stale image is relabeled as fresh.
+            self.reconnections += 1
+            self.last_recovery = failure
+            self.status = ('Capture delayed: avoidance has no fresh video. '
+                           'Reconnecting the video feed automatically.')
+            if self.stopped.wait(.5):
+                return
+            self.scid = f'{secrets.randbits(31):08x}'
+            self.remote_pid = None
+            self.process = None
+            self.log_thread = None
+            self.clock = FrameClock()
+            self.source_age = None
         with self.lock:
             if self.stopped.is_set():
                 return

@@ -124,8 +124,11 @@ class PositionController:
         self.prepared_profile=None
         self.gather_enabled=gather_enabled
         self.last_escape_direction=None;self.last_escape_input=None;self.gather_at=None
+        self.fight_input_seconds=0.
 
-    def input_sent(self,plan,now):
+    def input_sent(self,plan,now,duration=0.):
+        if plan.purpose=='fight':
+            self.fight_input_seconds+=max(0.,duration)
         if plan.purpose!='escape' or plan.screen_to_map is None or plan.destination is None:return
         vector=plan.screen_to_map[:,:2]@(np.array(plan.destination)-plan.anchor)
         if np.linalg.norm(vector)<1:return
@@ -193,6 +196,7 @@ class PositionController:
         elif self.phase=='escape' and now-self.warning_at>1.3 and now-self.phase_at>3.3:
             self.phase='fight' if self.profile else 'idle'
             self.phase_at=now;self.arrived_at=None;self.auto_goal=None
+            self.fight_input_seconds=0.
         if self.phase=='idle' or (self.phase=='fight' and plan.state!='clear'):return plan
         goal=(self.profile.get(self.phase) if self.profile else self.auto_goal)
         if goal is None:return plan
@@ -230,7 +234,11 @@ class PositionController:
             # Keep clicking briefly after the leader arrives so followers can gather.
             if now-self.arrived_at>1.2:return plan if confirmed else DodgePlan('clear',danger,plan.anchor,reason='Positioning attempt complete; party clearance unverified.',party=plan.party,screen_to_map=view.screen_to_map)
         # A blocked leader/camera must not create endless positioning clicks.
-        if now-self.phase_at>6 and not confirmed:return plan
+        # A camera outage must not spend the entire positioning budget after
+        # one short drag. Bound actual steering time, while requiring a newly
+        # verified map/route for every additional input.
+        exhausted=(self.fight_input_seconds>=6 if self.gather_enabled else now-self.phase_at>6)
+        if self.phase=='fight' and exhausted and not confirmed:return plan
         recorded=self.profile.get('route') if self.profile and self.phase=='escape' else None
         result=waypoint(image,plan,view,self.navigator,goal,self.panel,danger,recorded,joystick=self.gather_enabled)
         if result is None:

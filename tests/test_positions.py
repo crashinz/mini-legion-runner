@@ -20,6 +20,17 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_map_outage_does_not_spend_fight_position_input_budget(self):
+        image,view,nav=scene()
+        controller=PositionController(PANEL,nav,{'fight':[500,450],'escape':[500,350]},gather_enabled=True)
+        plan=DodgePlan('clear',np.zeros((1387,780),np.uint8),(390,735))
+        first=controller.update(image,plan,view,0)
+        controller.input_sent(first,0,.3)
+        self.assertIsNone(controller.update(image,plan,None,10).destination)
+        self.assertIsNotNone(controller.update(image,plan,view,20).destination)
+        for i in range(20):controller.input_sent(first,20+i,.3)
+        self.assertIsNone(controller.update(image,plan,view,50).destination)
+
     def test_joystick_retreat_can_use_covered_floor_but_ground_taps_cannot(self):
         image,view,nav=scene()
         covered=Image.new('RGB',image.size,(0,0,0))
