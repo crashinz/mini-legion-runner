@@ -99,7 +99,10 @@ def enemy_bars(image,panel,details=None):
     still count, rather than treating an ambiguous bar as defeated enemies.
     """
     rgb=np.asarray(image.convert('RGB'));r,g,b=rgb.astype(np.int16).transpose(2,0,1)
-    red=((r>105)&(r>g*1.55)&(r>b*1.4)&(g<125)).astype(np.uint8)*255
+    # A brown floor strip between black HP text and a party bar can have
+    # convincing top/bottom borders. Require the saturated red of HP fill,
+    # rather than accepting reddish scenery solely because it has a frame.
+    red=((r>105)&(r>g*2)&(r>b*2)&(g<125)).astype(np.uint8)*255
     allowed=world_mask(image.size,panel);red[allowed==0]=0
     red=cv2.morphologyEx(red,cv2.MORPH_OPEN,np.ones((2,5),np.uint8))
     _,_,stats,_=cv2.connectedComponentsWithStats(red)

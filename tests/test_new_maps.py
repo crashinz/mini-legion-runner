@@ -173,6 +173,18 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_rageabyss_brown_ground_between_party_bars_is_not_an_enemy(self):
+        image=Image.open(Path(__file__).parent/'fixtures/rageabyss-mob-stop.png')
+        self.assertEqual(enemy_bars(image,None),0)
+        state=MobClearance([6000,2200]);state.travel_to([5800,2200]);state.input_stopped(0)
+        for t in (5,6,7,8):phase=state.update([5800,2200],t,enemy_bars(image,None))
+        self.assertEqual(phase,'cleared')
+        # A real red bar in the same scene must still prevent clearance.
+        enemy=image.copy();draw=ImageDraw.Draw(enemy)
+        draw.rectangle((480,720,583,732),fill='black')
+        draw.rectangle((483,723,580,728),fill=(210,25,30))
+        self.assertEqual(enemy_bars(enemy,None),1)
+
     def test_recorded_pet_cannot_hold_mob_clearance_but_nearby_enemy_still_does(self):
         image=Image.open(Path(__file__).parent/'fixtures/marned-pet-stop.png')
         details={}

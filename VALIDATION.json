@@ -2052,7 +2052,7 @@
       ]
     }
   },
-  "current_test_candidate": "0.3.0rc20",
+  "current_test_candidate": "0.3.0rc21",
   "panel_reopen_0.3.0rc2": {
     "date": "2026-10-06",
     "status": "INSTALLED_AND_OPENED",
@@ -3801,8 +3801,8 @@
       "replay_reactions.py": "ce0c11d13fb47bed044d4d86d5fea32df12680fde1ae8724c27e211d5f13d8f5"
     }
   },
-  "latest_version": "0.3.0rc20",
-  "latest_validation": "solo_capture_recovery_0.3.0rc20",
+  "latest_version": "0.3.0rc21",
+  "latest_validation": "rageabyss_mob_stop_0.3.0rc21",
   "ed_van_offline_partial_unreleased": {
     "date": "2026-10-06",
     "base_version": "0.3.0rc14",
@@ -5363,6 +5363,66 @@
       "legion\\engine.py": "a7f7b014e101960059a0d084ed61acb1dfbdd964697405019e18b005b1edb149",
       "legion\\solo_loot.py": "be372549586fb71be8c1268d200e74e2ee43b1c5ce50ad7306208f7fd8e9d9ba",
       "legion\\avoidance.py": "d7cef9d42ddd705cf9de6908517f3add7b322639ee15d28e6ea408e53f0ec2b6"
+    }
+  },
+  "rageabyss_mob_stop_0.3.0rc21": {
+    "version": "0.3.0rc21",
+    "date": "2026-10-07",
+    "regression_tests": 357,
+    "regression_result": "PASS",
+    "packaging": {
+      "version": "0.3.0rc21",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1203,
+      "executable_sha256": "d27872b14e430e5cb086c4e98257ce79200ef6706ed9c834c8b1e2ed8ff71e0f",
+      "archive_sha256": "e3b33f29cfb98a6c01f21aad0ad68beebbd61580eeca4a88aed288e2caea5e47"
+    },
+    "changes": [
+      "Require saturated red fill in framed enemy bars to reject brown scenery between overlapping party HP text and green bars."
+    ],
+    "evidence": [
+      "Captured stalled RageAbyss scene changes from one false enemy to zero; an added red enemy bar remains detected.",
+      "All existing recorded pet and nearby enemy-bar tests pass.",
+      "The current run finished after Clear mobs was disabled; the fix was not live-tested in another dungeon.",
+      "Saris skull confirmed at 20:34:25; first solo chest click at 20:35:15. Normal catalog selected during Hero run. Saved roster corrected to Hero after completion."
+    ],
+    "limits": [
+      "Does not establish smooth mob-stop movement or recognition across every layout.",
+      "Avoidance logic is unchanged. No claim of live avoidance success."
+    ],
+    "source_sha256": {
+      "legion/preclear.py": "a3b64558711988145da39cb08706bbd52b37ba02d7cf19bdc818ea102a584833"
     }
   }
 }
