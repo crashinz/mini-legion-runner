@@ -1,8 +1,26 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock,patch
 from reaction_benchmark import evaluate
+from replay_reactions import RecordedDevice
+from legion.engine import Stopped
 
 
 class ReplayGateTests(unittest.TestCase):
+    def test_temporary_recording_gap_does_not_silently_end_replay(self):
+        capture=SimpleNamespace(latest=Mock(side_effect=[None,('frame',1)]),done=Mock())
+        capture.done.is_set.return_value=False
+        with patch('replay_reactions.time.sleep'):
+            self.assertEqual(RecordedDevice(capture).screenshot(),'frame')
+        capture.done.is_set.return_value=True;capture.latest=Mock(return_value=None)
+        with self.assertRaises(Stopped):RecordedDevice(capture).screenshot()
+
+    def test_starved_recording_is_an_error_not_successful_completion(self):
+        capture=SimpleNamespace(latest=Mock(return_value=None),done=Mock())
+        capture.done.is_set.return_value=False
+        with patch('replay_reactions.time.monotonic',side_effect=[0,0,3]),patch('replay_reactions.time.sleep'):
+            with self.assertRaisesRegex(RuntimeError,'incomplete'):RecordedDevice(capture).screenshot()
+
     def result(self,*taps):
         return dict(clip_start=10,taps=[dict(seconds=t) for t in taps],
                     scanner=dict(error=None,checks_per_second=12),map_tracker=dict(error=None),guard_failures=[])

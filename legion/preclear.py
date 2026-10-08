@@ -47,6 +47,18 @@ def near_staging(point,stop,landmark=None):
                 np.linalg.norm(point-landmark)<=np.linalg.norm(stop-landmark)+180)
 
 
+def approaching_staging(point,previous,now,stop,landmark=None):
+    """Cancel Go before its next second of travel crosses the handoff margin."""
+    if near_staging(point,stop,landmark):return True
+    if previous is None:return False
+    then,old=previous;gap=now-then
+    if not .05<=gap<=1.5:return False
+    velocity=(np.asarray(point)-old)/gap
+    speed=np.linalg.norm(velocity)
+    if not 0<speed<=1200:return False
+    return near_staging(np.asarray(point)+velocity*.8,stop,landmark)
+
+
 def paw_white(rgb):
     return ((rgb.min(axis=2)>155)&(np.ptp(rgb,axis=2)<80)).astype(np.uint8)*255
 

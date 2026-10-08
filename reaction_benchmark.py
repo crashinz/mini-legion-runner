@@ -25,6 +25,11 @@ CASES={
 # not fitted to warning locations. This recording includes a small border.
 OCT6_TRANSFORM=[[.993656758,-.000028628921,-2.95469236],[-.00000331618212,.994253850,1.00558737]]
 CASES.update({
+    'Ragmar Oct7':dict(file='Screen Recording 2026-10-07 204820.mp4',crop=[0,0,782,1390],start=263,end=305,
+                      catalog_id='S_f1001',max_fps=30,
+                      transform=[[780/782,0,0],[0,1387/1390,0]],
+                      episodes=[dict(onset=[274.3,274.4],end=277,follow_through=1.3),
+                                dict(onset=[299.7,299.8],end=303,follow_through=1.3)]),
     'Ed Van Oct7':dict(file='Screen Recording 2026-10-07 003106.mp4',crop=[0,0,784,1392],start=0,end=69,
                       catalog_id='S_f1003',max_fps=30,
                       transform=[[780/784,0,0],[0,1387/1392,0]],

@@ -6,6 +6,20 @@ import numpy as np
 from .avoidance import warning_regions
 
 
+def remove_target_ovals(mask,image):
+    """Reject compact filled target ellipses, not partial or circular warning rims."""
+    rgb=np.asarray(image);r,g,b=rgb.transpose(2,0,1)
+    target=(r>160)&(g<65)&(b<110)
+    result=mask.copy();n,labels,stats,_=cv2.connectedComponentsWithStats(mask)
+    scale=image.width/780
+    for i,(x,y,w,h,area) in enumerate(stats[1:],1):
+        if not (60*scale<=w<=240*scale and 15*scale<=h<=100*scale and w/h>=1.8 and area>=w*h*.55):continue
+        component=labels[y:y+h,x:x+w]==i
+        if np.count_nonzero(target[y:y+h,x:x+w]&component)>=area*.1:
+            result[y:y+h,x:x+w][component]=0
+    return result
+
+
 @dataclass
 class FloorResult:
     captured: float
@@ -33,8 +47,10 @@ class FloorEvidence:
     def observe(self,image,allowed,background,walkable,view,captured,size):
         partials=[]
         raw=warning_regions(image,allowed,background,walkable,early=True,scale=.5,partials=partials)
+        raw=remove_target_ovals(raw,image)
         raw=cv2.resize(raw,size,interpolation=cv2.INTER_NEAREST)
         partial=partials[0] if partials else np.zeros_like(allowed)
+        partial=remove_target_ovals(partial,image)
         partial=cv2.resize(partial,size,interpolation=cv2.INTER_NEAREST)
         fragment=self.partials.observe(partial,view,captured)
         projected=self.previous.project(view,captured,size) if self.previous is not None else None

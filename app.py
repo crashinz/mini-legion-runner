@@ -69,6 +69,8 @@ class App(tk.Tk):
         s.configure('TLabelframe.Label', background='#141b26', foreground='#8cc7ff')
         s.configure('TButton', padding=(10, 7), background='#30445b')
         s.map('TButton', background=[('active', '#41617e'), ('disabled', '#253040')])
+        s.map('TCheckbutton', background=[('active', '#30445b'), ('disabled', '#1c2634')],
+              foreground=[('disabled', '#8796aa'), ('active', '#edf3fb')])
         s.configure('TEntry', fieldbackground='#253247', foreground='white')
         s.configure('TCombobox', fieldbackground='#253247', foreground='white')
         s.map('TCombobox', fieldbackground=[('readonly', '#253247')], foreground=[('readonly', 'white')])

@@ -15,6 +15,20 @@ from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_fresh_unconsumed_flash_survives_a_later_clear_sample(self):
+        scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock()
+        image=scene();view=object();mask=np.ones((1387,780),np.uint8)
+        flash=ScanFrame(image,10,image,mask,view,10)
+        clear=ScanFrame(image,10.1,image,None,view,None)
+        scanner.latest_warning_sample=flash;scanner.latest_sample=clear
+        with patch('legion.warning_scan.time.monotonic',return_value=10.2):
+            self.assertIs(scanner.sample(after=9.9),flash)
+            self.assertIs(scanner.sample(after=10),clear)
+        with patch('legion.warning_scan.time.monotonic',return_value=10.46):
+            self.assertIs(scanner.sample(after=9.9),clear)
+        with patch('legion.warning_scan.time.monotonic',return_value=10.56):
+            self.assertIsNone(scanner.sample(after=9.9))
+
     def test_occluded_local_track_requires_precise_distributed_translation(self):
         points=np.float64([(x,y) for y in (300,500,700) for x in (100,250,400,550)])
         matrix=np.float64([[1,0,20],[0,1,-10]])

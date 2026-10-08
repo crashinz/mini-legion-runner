@@ -7,13 +7,30 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from legion.avoidance import colour_distance, prepare_escape_routes, warning_rings, target_marker_pixels
-from legion.floor_scan import FloorResult
+from legion.floor_scan import FloorResult, remove_target_ovals
 from legion.navigation import MapView
 from legion.warning_scan import FlashEvidence, GrowingRings
 from legion.vision import TemplateLocator
 
 
 class EarlyRimTests(unittest.TestCase):
+    def test_recorded_compact_target_fill_is_removed_but_warning_remains(self):
+        for kind,expected in [('target',False),('warning',True)]:
+            with np.load(Path(__file__).parent/'fixtures'/f'rage-floor-{kind}.npz',allow_pickle=False) as data:
+                image=Image.new('RGB',(780,1387))
+                image.paste(Image.fromarray(data['rgb']),(150,450))
+                mask=np.zeros((1387,780),np.uint8)
+                h,w=data['mask'].shape;mask[450:450+h,150:150+w]=data['mask']
+            self.assertEqual(bool(remove_target_ovals(mask,image).any()),expected,kind)
+
+    def test_target_filter_preserves_thin_rims_and_large_fills(self):
+        for kind in ('thin-rim','large-fill'):
+            image=Image.new('RGB',(780,1387));mask=np.zeros((1387,780),np.uint8)
+            import cv2
+            cv2.ellipse(mask,(390,650),(160,125),0,0,360,255,3 if kind=='thin-rim' else -1)
+            rgb=np.asarray(image).copy();rgb[mask>0]=(185,40,45)
+            self.assertTrue(np.array_equal(remove_target_ovals(mask,Image.fromarray(rgb)),mask))
+
     def test_target_marker_exclusion_requires_a_small_filled_oval(self):
         for kind,expected in [('marker',True),('arc',False),('large-fill',False)]:
             image=Image.new('RGB',(400,320),(233,161,31));draw=ImageDraw.Draw(image)
@@ -28,6 +45,15 @@ class EarlyRimTests(unittest.TestCase):
             warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
                           float(d['scale']),d['seeds'],d['clear'],onsets)
         self.assertEqual(onsets,[])
+
+    def test_recorded_rage_target_cannot_propose_expanding_warning_circles(self):
+        for filename in ('rage-target-rings.npz','rage-target-halo.npz'):
+            with np.load(Path(__file__).parent/'fixtures'/filename,allow_pickle=False) as d:
+                onsets=[]
+                rings=warning_rings(d['rgb'],d['background'],d['allowed'],d['walkable'],d['glow'],
+                                    float(d['scale']),d['seeds'],d['clear'],onsets)
+            self.assertEqual(rings,[],filename)
+            self.assertEqual(onsets,[],filename)
 
     def test_recorded_first_deck_rim_is_recognized_before_the_90_pixel_radius(self):
         with np.load(Path(__file__).parent/'fixtures'/'ed-van-first-rim.npz',allow_pickle=False) as d:

@@ -984,7 +984,7 @@ class Runner:
         encounter clear, and never toggles either Auto button.
         """
         import numpy as np
-        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point,near_staging
+        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point,near_staging,approaching_staging
         from .leader import LeaderPosition,read_coordinates
         from .joystick import joystick_center
         from .positions import waypoint,grid_route,map_key
@@ -1008,7 +1008,7 @@ class Runner:
         self.emit('stage',f'Approaching mob-clearing stop for boss {index+1}')
         self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
-        planned=False;go_started=False;go_travel=False;last_go_position=None
+        planned=False;go_started=False;go_travel=False;last_go_position=None;previous_go_cell=None
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
@@ -1028,11 +1028,21 @@ class Runner:
                     # remains readable without matching moving scenery, and a
                     # stationary joystick press can cancel Go without a route.
                     cell=read_coordinates(image)
-                    close=cell is not None and near_staging(np.array(cell)*60+30,state.hold,point)
+                    world_cell=np.array(cell)*60+30 if cell is not None else None
+                    close=world_cell is not None and approaching_staging(world_cell,previous_go_cell,now,state.hold,point)
+                    if world_cell is not None:previous_go_cell=(now,world_cell)
                     if cell is not None:last_go_position=now
                     lost=last_go_position is not None and now-last_go_position>1.2
                     if not close and not lost:
                         self.control.wait(.05);continue
+                    # Stopping Go needs the current joystick, not another slow
+                    # scenery match. Refresh a delayed screen from live video.
+                    if time.monotonic()-self.capture_started>.6 and self.live_capture:
+                        frame=self.live_capture.latest(after=self.capture_started)
+                        if frame is not None:
+                            raw,self.capture_started=frame
+                            image=normalized(raw)
+                            self.ensure_combat_screen(image)
                     center=joystick_center(image)
                     self.control.check()
                     if center is not None and time.monotonic()-self.capture_started<=.9:

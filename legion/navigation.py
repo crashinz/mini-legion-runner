@@ -106,6 +106,7 @@ class MapNavigator:
         self.regional_detector=cv2.SIFT_create(nfeatures=5000,contrastThreshold=.012)
         self.tracking=None
         self.tracking_at=0.
+        self.coordinate_reference=None
 
     def reset(self):
         self.hint=None
@@ -133,7 +134,18 @@ class MapNavigator:
         return points,matcher
 
     def locate(self, image, panel, prefer_recent=False):
+        from .leader import read_coordinates
+        cell=read_coordinates(image)
+        # Coordinates propose camera translation only. Every proposal still
+        # needs independent map texture/edge verification below before use.
+        if cell is not None and self.coordinate_reference is not None:
+            previous,transform=self.coordinate_reference
+            if self.hint is None or time.monotonic()-self.hint_at>3 or np.linalg.norm(np.asarray(cell)-previous)>2:
+                self.hint=transform.copy()
+                self.hint[:,2]+=(np.asarray(cell)-previous)*self.cell_size
+                self.hint_at=time.monotonic()
         gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
+        self.current_cell=cell
         mask = registration_mask(image.size, panel)
         tracked=self.track(gray,mask)
         if tracked is not None:
@@ -280,8 +292,13 @@ class MapNavigator:
         edges=cv2.magnitude(cv2.Sobel(aligned,cv2.CV_32F,1,0),cv2.Sobel(aligned,cv2.CV_32F,0,1))>40
         visible=permitted>0
         edge_pixels=edges&visible
-        if edge_pixels.sum()<1500 or np.mean(difference[edge_pixels]<20)<.65:return None
-        if np.mean(difference[visible]<25)<.60:return None
+        sparse=(edge_pixels.sum()<1500)
+        if sparse:
+            # Flat arenas have fewer edges. Require six distributed matching
+            # patches and stronger dense agreement instead of a lower-quality fit.
+            if edge_pixels.sum()<1000 or selected.sum()<6 or np.median(matches[selected,4])<.95:return None
+        if np.mean(difference[edge_pixels]<20)<(.80 if sparse else .65):return None
+        if np.mean(difference[visible]<25)<(.75 if sparse else .60):return None
         self.tracking=(full_gray,current,mapped)
         self.tracking_at=time.monotonic()
         self.hint=matrix.copy();self.hint_at=time.monotonic()
@@ -317,6 +334,8 @@ class MapNavigator:
         return matrix,quality
 
     def project(self,matrix,quality,size,method):
+        if getattr(self,'current_cell',None) is not None:
+            self.coordinate_reference=(np.asarray(self.current_cell).copy(),matrix.copy())
         walkable=project_walkable(self.grid,self.cell_size,self.world_size,matrix,size)
         background=None
         if self.colour is not None:

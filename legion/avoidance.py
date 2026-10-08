@@ -202,7 +202,7 @@ def ring_directions():
 
 
 def target_marker_pixels(rgb,scale=1.):
-    """Exclude small filled red ovals from the early, thin-rim shortcut."""
+    """Exclude compact filled red target ovals from warning arc proposals."""
     r,g,b=rgb.transpose(2,0,1)
     red=ne.evaluate('(r>100)&(g<85)&(b<100)&(r-g>60)').astype(np.uint8)
     red=cv2.morphologyEx(red,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
@@ -214,7 +214,9 @@ def target_marker_pixels(rgb,scale=1.):
         if (50*scale<=w<=210*scale and 12*scale<=h<=110*scale and
                 w>=h*1.4 and area>=700*scale**2 and area/(w*h)>=.30):
             result[labels==index]=1
-    return cv2.dilate(result,np.ones((round(9*scale)|1,)*2,np.uint8))>0
+    # Include the softened edge and adjacent warm spell halo: those pixels can
+    # otherwise fit a much taller warning circle around a flat target marker.
+    return cv2.dilate(result,np.ones((round(33*scale)|1,)*2,np.uint8))>0
 
 
 def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None):
@@ -246,7 +248,9 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
                       '(rb<nb*.9+8)&(rr-rg>25)')
     warm|=brown
     tint|=warm
-    mask=(tint&(walkable>0)&(allowed>0)&~glow).astype(np.uint8)*255
+    # A moving target oval can fit successively larger circles despite never
+    # being a warning. Remove its pixels before either Hough or tracked seeds.
+    mask=(tint&(walkable>0)&(allowed>0)&~glow&~target_marker_pixels(rgb,scale)).astype(np.uint8)*255
     # The first expanding rim can be only one analysis pixel thick. Opening
     # erases that evidence before it reaches the temporal geometry check.
     vote=mask.copy()

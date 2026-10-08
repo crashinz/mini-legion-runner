@@ -5424,5 +5424,375 @@
     "source_sha256": {
       "legion/preclear.py": "a3b64558711988145da39cb08706bbd52b37ba02d7cf19bdc818ea102a584833"
     }
+  },
+  "rageabyss_warning_handoff_0.3.0rc22": {
+    "version": "0.3.0rc22",
+    "date": "2026-10-07",
+    "regression_tests": 365,
+    "regression_result": "PASS",
+    "changes": [
+      "Dark readable checkbox hover colors shared by Avoid damage and Clear mobs.",
+      "Preserve one fresh unconsumed warning flash with its own image and verified map view.",
+      "Use minimap coordinates only to propose scenery matching; require stronger evidence in sparse arenas.",
+      "Reject compact target ovals and adjacent warm halos from warning proposals.",
+      "Anticipate Go handoff by 0.8 seconds of observed travel; refresh stale joystick frames before cancelling Go.",
+      "Fail incomplete offline replays rather than silently ending during a temporary feed gap."
+    ],
+    "evidence": [
+      "Both supplied RageAbyss runs completed; the hunter pet did not cause the earlier mob-clearing stall.",
+      "Hunter Zarcal log waited for a fresh joystick before the boss engaged; the new handoff is tested offline, not in a new dungeon.",
+      "Ragmar map matching previously failed throughout the fight; new map proposals independently match recorded arena scenery.",
+      "Latest Ragmar replay produces inputs during both blinking warnings with no unexpected escape inputs.",
+      "Ed Van and Harrfka recorded warning checks pass; full timing suite does not pass."
+    ],
+    "recorded_reactions": {
+      "passed": false,
+      "target_seconds": 0.5,
+      "trials": [
+        {
+          "boss": "Sareal",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.328,
+              "delay_interval": [
+                0.728,
+                0.761
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 13.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Eldrin",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.313,
+              "delay_interval": [
+                0.313,
+                0.413
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.9,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.344,
+              "delay_interval": [
+                0.444,
+                0.511
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": null,
+              "delay_interval": null,
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.3,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ragmar Oct7",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                274.3,
+                274.4
+              ],
+              "first_input": 274.828,
+              "delay_interval": [
+                0.428,
+                0.528
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                299.7,
+                299.8
+              ],
+              "first_input": 300.0,
+              "delay_interval": [
+                0.2,
+                0.3
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            277.1870000001509,
+            277.7970000000205,
+            303.469000000041,
+            304.0150000001304
+          ],
+          "scanner_fps": 10.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Ed Van Oct7",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.016,
+              "delay_interval": [
+                0.216,
+                0.316
+              ],
+              "passed": true
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 46.813,
+              "delay_interval": [
+                0.38,
+                0.446
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            24.70300000021234,
+            25.235000000102445,
+            25.781000000191852,
+            26.25,
+            26.688000000081956,
+            27.141000000061467,
+            27.625,
+            28.094000000040978,
+            32.14100000006147,
+            36.42200000002049,
+            36.875,
+            37.32800000021234,
+            37.82800000021234,
+            38.34400000004098,
+            39.125,
+            41.563000000081956,
+            42.03100000019185,
+            42.485000000102445,
+            42.95300000021234,
+            43.45300000021234,
+            43.90600000019185,
+            52.75,
+            53.25,
+            59.688000000081956,
+            60.14100000006147,
+            60.610000000102445,
+            61.09400000004098,
+            64.15600000019185,
+            64.625,
+            65.43800000008196,
+            67.95300000021234,
+            68.43800000008196,
+            68.93800000008196
+          ],
+          "follow_through_inputs": [
+            24.235000000102445
+          ],
+          "scanner_fps": 15.2,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Harrfka Dim Mine",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                391.933,
+                392.0
+              ],
+              "first_input": 392.406,
+              "delay_interval": [
+                0.406,
+                0.473
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.4,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Vexis Oct6",
+          "trial": 1,
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.7,
+                227.9
+              ],
+              "first_input": 228.484,
+              "delay_interval": [
+                0.584,
+                0.784
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [
+            233.43699999991804,
+            233.93699999991804
+          ],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.8,
+          "guard_failures": 0
+        },
+        {
+          "boss": "Algar Oct6",
+          "trial": 1,
+          "passed": true,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.266,
+              "delay_interval": [
+                0.366,
+                0.466
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "unscorable_after_video": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.6,
+          "guard_failures": 0
+        }
+      ],
+      "scope": "First-visible warning to simulated input dispatch. Does not measure Android latency, movement or damage avoidance.",
+      "annotations": "Conservative manual onset intervals. Occlusion can conceal earlier warning pixels. No detector-derived onset labels."
+    },
+    "limits": [
+      "No live movement, new dungeon entry, or full-party avoidance validation during these checks.",
+      "Some recorded warnings remain late or missed, including the second warning in the older Algar recording.",
+      "The old warning filters also miss both older Algar episodes in a comparison with the other changes retained; this is not a full-version comparison.",
+      "Mob-stop timing and actual group travel still require a supervised live test."
+    ],
+    "source_sha256": {
+      "app.py": "6708733bfe5253be217ba96a6f07fd8cc990c9ed78ca45467eeb4359e02cc59f",
+      "legion/__init__.py": "4a9aee8aea49572dd780fb8d5e5dab03e803424ef520c678e523a006e644e5e0",
+      "legion/avoidance.py": "0d7165af215603174530e35fe80f22c415d42a27de976059b37e34898d582d11",
+      "legion/engine.py": "410bf4ef6d836f8204f7e0e7f29eee8cb813c865ac64f2bcd9682c01c014224c",
+      "legion/floor_scan.py": "265ecaa627059d196dad80fa3cf2a33fb8261d48f18170989220645f6c49f6d8",
+      "legion/navigation.py": "90f1bf968f5db9648b9c24440c442ee6c111e5edb5df20136e5d8bc39449127b",
+      "legion/preclear.py": "b9384d583750a1643510d578cdd74d622f7f584eeff4e78b7f500586fef9363b",
+      "legion/warning_scan.py": "e274b6a33ae9a7ba187dc7a28783b59c91c0c863b4736826a3f80d0bc579426c",
+      "reaction_benchmark.py": "35cd6081a94681b8a7c73d9f50145b281db7da1ebbb3612c6ed9e728d28d6e32",
+      "replay_reactions.py": "48e902e2ff00cea48b03a1caa4cee2ec38d03a2cc2653f25698d86af60343c1b"
+    },
+    "packaging": {
+      "version": "0.3.0rc22",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1203,
+      "executable_sha256": "d1b6cd0d727efa59fa7314c3f5e1c347ba00c19474073721f375e12df9622219",
+      "archive_sha256": "dac0e98227a4ec0077b09d2c5e7fa88460f3ba50a975660e154db68a0d217463"
+    }
   }
 }

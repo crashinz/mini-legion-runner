@@ -478,6 +478,7 @@ class FastWarningScanner:
         self.stopped = threading.Event()
         self.signal = None
         self.latest_sample = None
+        self.latest_warning_sample = None
         self.memory = WarningMemory()
         self.go_at=go_at
         self.combat_at=None
@@ -513,12 +514,20 @@ class FastWarningScanner:
             self.panel_generation+=1
             self.signal=None
             self.latest_sample=None
+            self.latest_warning_sample=None
             # The worker owns temporal state. Registered history remains in map
             # coordinates across a HUD change; new masks exclude the new panel.
             # Discard old published samples, not the growing-rim observations.
 
     def sample(self,after=0.,max_age=.45):
-        with self.lock:sample=self.latest_sample
+        with self.lock:
+            sample=self.latest_sample
+            warning=getattr(self,'latest_warning_sample',None)
+        # Preserve one unconsumed flash, together with its own registered view.
+        # A later clear/off frame must not erase it before the runner sees it.
+        # The same freshness bound applies; this is not a stale-frame queue.
+        if warning is not None and warning.captured>after and time.monotonic()-warning.captured<=max_age:
+            return warning
         if sample is None or sample.captured<=after or time.monotonic()-sample.captured>max_age:return None
         return sample
 
@@ -606,6 +615,7 @@ class FastWarningScanner:
                         active=mask if mask is not None else retained
                         self.latest_sample=ScanFrame(native,captured,image,active,
                             detector.view,memory.onset if active is not None else None,retained is not None,detector.raw)
+                        if mask is not None:self.latest_warning_sample=self.latest_sample
                         if full_scan or mask is not None:self.health.observe(health,captured,warning=mask is not None)
                         self.health_readable_frames += int(health is not None)
                         self.frames += 1

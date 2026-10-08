@@ -14,6 +14,26 @@ from test_runner import config, fixture, Device, FastControl
 
 
 class MapTests(unittest.TestCase):
+    def test_minimap_proposal_recovers_sparse_rage_arena_with_verified_scenery(self):
+        from pathlib import Path
+        nav=MapNavigator(assets()/'navigation'/'rageabyss.npz')
+        frame=lambda t:Image.open(Path(__file__).parent/f'fixtures/rage-map-{t}.png')
+        self.assertIsNotNone(nav.locate(frame(265),None))
+        # Coordinate changes propose the distant arena, but don't authorize it.
+        view=nav.locate(frame(268),None)
+        self.assertIsNotNone(view)
+        nav.tracking=None
+        view=nav.locate(frame(301),None)
+        self.assertIsNotNone(view)
+        self.assertEqual(view.method,'scenery')
+        self.assertTrue(1200<view.screen_to_map[0,2]<1240)
+        self.assertTrue(1940<view.screen_to_map[1,2]<1980)
+        # Readable coordinates alone must never turn a blank view into a map.
+        empty=Image.new('RGB',(780,1387),(160,125,85))
+        empty.paste(frame(301).crop((580,280,725,313)),(580,280))
+        nav.tracking=None
+        self.assertIsNone(nav.locate(empty,None))
+
     def test_joystick_can_steer_toward_occluded_floor_but_never_through_a_wall(self):
         image=Image.new('RGB',(780,1387),'black')
         background=np.full((1387,780,3),170,np.uint8)

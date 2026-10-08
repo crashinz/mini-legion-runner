@@ -173,6 +173,15 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_go_handoff_anticipates_motion_but_rejects_stale_or_implausible_readings(self):
+        from legion.preclear import approaching_staging
+        stop=np.array([1200,0])
+        previous=(10,np.array([400,0]))
+        self.assertTrue(approaching_staging([600,0],previous,10.5,stop))
+        self.assertFalse(approaching_staging([600,0],previous,13,stop))
+        self.assertFalse(approaching_staging([600,0],previous,10.1,stop))
+        self.assertFalse(approaching_staging([300,0],previous,10.5,stop))
+
     def test_rageabyss_brown_ground_between_party_bars_is_not_an_enemy(self):
         image=Image.open(Path(__file__).parent/'fixtures/rageabyss-mob-stop.png')
         self.assertEqual(enemy_bars(image,None),0)

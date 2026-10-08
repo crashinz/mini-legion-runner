@@ -66,9 +66,13 @@ class ReplayCapture:
 class RecordedDevice:
     def __init__(self,capture):self.capture=capture;self.taps=[];self.swipes=[];self.inputs=[]
     def screenshot(self):
-        frame=self.capture.latest()
-        if frame is None:raise Stopped()
-        return frame[0]
+        deadline=time.monotonic()+2
+        while time.monotonic()<deadline:
+            frame=self.capture.latest()
+            if frame is not None:return frame[0]
+            if self.capture.done.is_set():raise Stopped()
+            time.sleep(.01)
+        raise RuntimeError('Recording feed starved; replay incomplete')
     screenshot_raw=screenshot
     def tap(self,x,y):
         row=dict(seconds=time.monotonic()-self.capture.started,x=x,y=y,kind='tap')
