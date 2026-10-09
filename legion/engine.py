@@ -114,6 +114,7 @@ class Runner:
         self.last_avoidance_log=0.
         self.last_stale_warning_log=0.
         self.live_capture=None
+        self.held_joystick=None
         self.capture_status=None
         self.warning_scanner=None
         self.map_tracker=None
@@ -137,6 +138,7 @@ class Runner:
         self.last_movement_result=None
         self.positioning=None
         self.positioning_index=None
+        self.positioning_engaged=False
         self.go_capture=None
         self.panel_policy=PanelPolicy()
         self.panel_toggle_sent_at=-float('inf')
@@ -284,6 +286,7 @@ class Runner:
         return self.last_image
 
     def tap(self, x, y, validator=None):
+        if self.held_joystick:self.held_joystick.release()
         self.control.check()
         if validator:
             point=validator(self.screen())
@@ -317,6 +320,7 @@ class Runner:
                 self.control.wait(delay)
 
     def scroll(self, down, distance=.25):
+        if self.held_joystick:self.held_joystick.release()
         self.control.check()
         self.ensure_dungeon_screen(self.screen())
         left, top, right, bottom = pixel_box(self.cfg["panel"], self.last_image)
@@ -558,6 +562,7 @@ class Runner:
             self.avoidance.reset()
             new_positions=self.positioning is None or self.positioning_index!=index
             if new_positions:
+                self.positioning_engaged=False
                 self.positioning=PositionController(self.cfg['panel'],self.avoidance.navigator,boss_positions(self.cfg,index),self.cfg.get('avoidance_party_radius',140))
                 self.positioning.gather_enabled=self.cfg.get('avoidance_input','Joystick drag')=='Joystick drag'
                 self.positioning_index=index
@@ -576,7 +581,11 @@ class Runner:
                     self.positioning.trail.observe(view,anchor,captured)
             try:
                 if hasattr(self.adb,'start_capture'):
-                    self.live_capture=self.adb.start_capture(self.native_size)
+                    factory=getattr(self.adb,'start_combat_capture',self.adb.start_capture)
+                    self.live_capture=factory(self.native_size)
+                    if getattr(self.live_capture,'joystick',False) is True:
+                        from .held_joystick import HeldJoystick
+                        self.held_joystick=HeldJoystick(self.live_capture,self.control)
                     self.last_video_frame=0.
                     self.last_scan_frame=0.
                     self.warning_scanner=FastWarningScanner(self.live_capture,self.positioning.panel,self.go_at,
@@ -587,6 +596,9 @@ class Runner:
                 return self.wait_with_avoidance(index)
             finally:
                 self.in_combat=False
+                if self.held_joystick:
+                    self.held_joystick.close()
+                    self.held_joystick=None
                 if self.map_tracker:
                     self.map_tracker.close()
                     self.log(f'Background map tracking: {self.map_tracker.stats()}')
@@ -639,11 +651,17 @@ class Runner:
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
     def observe_warning(self,image):
+        if self.held_joystick and self.positioning:
+            self.positioning.fight_input_seconds+=self.held_joystick.take_seconds()
         self.first_warning_input_at=None
         self.last_input_kind=None
         self.last_input_started=None
         self.last_input_ended=None
-        if self.combat_checked_image is not image:self.ensure_combat_screen(image)
+        if self.combat_checked_image is not image:
+            try:self.ensure_combat_screen(image)
+            except RunError:
+                if self.held_joystick:self.held_joystick.release()
+                raise
         now=time.monotonic()
         evidence=self.warning_scanner.evidence if self.warning_scanner else None
         plan=self.avoidance.update(image,now,self.fast_warning_mask,self.fast_map_view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
@@ -655,9 +673,13 @@ class Runner:
                 self.warning_scanner.set_reference(image,self.avoidance.current_view,self.capture_started)
             self.warning_observed_at=self.avoidance.diagnostic.get('warning_observed_at') or self.warning_observed_at
         if self.positioning is not None:
+            self.positioning_engaged=self.positioning_engaged or boss_bar(image)
             seen=self.warning_scanner.last_confirmation() if self.warning_scanner else None
             if not isinstance(seen,(float,int)):seen=None
-            plan=self.positioning.update(image,plan,self.avoidance.current_view,now,warning_seen=seen)
+            # Go owns travel to the boss. A saved fighting spot pulls the boss
+            # only after engagement; an actual warning always takes precedence.
+            if self.positioning_engaged or not self.positioning.profile or plan.state in ('candidate','blocked'):
+                plan=self.positioning.update(image,plan,self.avoidance.current_view,now,warning_seen=seen)
             if self.positioning.route_note:
                 self.log(self.positioning.route_note)
                 self.positioning.route_note=None
@@ -685,7 +707,10 @@ class Runner:
         use_joystick=self.cfg.get('avoidance_input','Joystick drag')=='Joystick drag' and plan.mapped_ground is not None
         eligible=plan.state=='candidate' and plan.destination is not None
         gesture=escape_gesture(image,plan) if eligible and use_joystick else None
-        points=self.dodging.points(image,plan,time.monotonic(),self.capture_started) if not use_joystick or not eligible or gesture else []
+        continuing=bool(self.held_joystick and self.held_joystick.active)
+        points=self.dodging.points(image,plan,time.monotonic(),self.capture_started,continuation=continuing) if not use_joystick or not eligible or gesture else []
+        if self.held_joystick and (not gesture or not points):
+            self.held_joystick.release()
         if plan.purpose=='gather' and gesture is None:points=[]
         if eligible and use_joystick and gesture is None:
             if now-self.last_stale_warning_log>2:
@@ -696,7 +721,7 @@ class Runner:
             if now-self.last_stale_warning_log>2:
                 self.log('Warning detected, but the image became too old to use. Refreshing before movement.')
                 self.last_stale_warning_log=now
-        if points:
+        if points and not (continuing and self.held_joystick.purpose==plan.purpose):
             reaction=(f'; {time.monotonic()-self.warning_observed_at:.2f}s since confirmed flash' if self.warning_observed_at is not None else '')
             self.log(f'Movement input ({plan.purpose}): {"joystick toward" if gesture else "ground"} {plan.destination}; {len(plan.party)} friendly positions visible; '+
                      ('planned destination has estimated clearance' if plan.whole_party_clear else 'moving farther out')+
@@ -707,8 +732,8 @@ class Runner:
         self.last_input_started=None
         self.last_input_ended=None
         if gesture and points:
-            # One short command only. Pause/Stop is checked before dispatch and
-            # again immediately on return; Android releases the touch itself.
+            # Direct mode retains contact; its independent watchdog releases on
+            # pause, stop or stale planning. Older capture devices use one swipe.
             if self.control.paused.is_set():
                 self.control.check()
                 self.avoidance.reset()
@@ -719,12 +744,23 @@ class Runner:
                 factor=self.native_size[0]/780
                 self.first_warning_input_at=time.monotonic()
                 self.last_input_started=self.first_warning_input_at
-                self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,duration)
+                held=False
+                if self.held_joystick:
+                    from .capture import InputNotReady
+                    try:
+                        held=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,plan.purpose)
+                    except InputNotReady:
+                        self.held_joystick.release()
+                    if not held:
+                        self.record_warning(image,plan,processing,0)
+                        return plan
+                else:
+                    self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,duration)
                 self.last_input_ended=time.monotonic()
                 self.last_input_kind='joystick'
                 self.warning_drags+=1
                 sent=1
-                if self.positioning is not None:self.positioning.input_sent(plan,self.first_warning_input_at,duration/1000)
+                if self.positioning is not None:self.positioning.input_sent(plan,self.first_warning_input_at,0 if held else duration/1000)
                 self.panel_policy.dodge_input(time.monotonic())
                 if self.control.paused.is_set():
                     self.record_warning(image,plan,processing,sent)

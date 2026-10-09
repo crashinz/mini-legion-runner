@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .avoidance import warning_regions
+from .avoidance import warning_regions, colour_distance
 
 
 def remove_target_ovals(mask,image):
@@ -50,6 +50,38 @@ class FloorEvidence:
         self.rings=GrowingRings()
         self.previous=None
         self.latest_rings=None
+        self.clear_history=[]
+
+    def new_floor_flash(self,partial,image,background,walkable,allowed,view,captured):
+        """A broad tint appearing on recently observed clear mapped floor."""
+        rgb=np.asarray(image);size=image.size
+        clear=((colour_distance(rgb,background)<18)&
+               (np.abs(rgb[:,:,1].astype(np.int16)-background[:,:,1])<10)&
+               (walkable>0)&(allowed>0)).astype(np.uint8)*255
+        history=[row for row in self.clear_history if .025<=captured-row[0]<=.3]
+        self.clear_history=(history+[(captured,view.screen_to_map.copy(),clear)])[-4:]
+        if not history or not partial.any():return np.zeros_like(partial)
+        prior=np.zeros_like(partial)
+        for at,matrix,old in history:
+            if np.array_equal(matrix,view.screen_to_map):
+                prior=cv2.bitwise_or(prior,old);continue
+            transform=cv2.invertAffineTransform(view.screen_to_map)@np.vstack((matrix,[0,0,1]))
+            # These images are half-size; poses are expressed in full pixels.
+            transform[:,2]*=.5
+            prior=cv2.bitwise_or(prior,cv2.warpAffine(old,transform,size,flags=cv2.INTER_NEAREST))
+        result=np.zeros_like(partial)
+        count,labels,stats,_=cv2.connectedComponentsWithStats(partial)
+        for i,(x,y,w,h,area) in enumerate(stats[1:],1):
+            if area<1000 or w<35 or h<30:continue
+            component=(labels==i).astype(np.uint8)*255
+            if np.count_nonzero(cv2.bitwise_and(component,prior))<area*.9:continue
+            shell=cv2.subtract(cv2.dilate(component,np.ones((11,11),np.uint8)),
+                               cv2.dilate(component,np.ones((3,3),np.uint8)))
+            shell=cv2.bitwise_and(shell,allowed)
+            shell_area=np.count_nonzero(shell)
+            if shell_area<100 or np.count_nonzero(cv2.bitwise_and(shell,clear))<shell_area*.2:continue
+            result=cv2.bitwise_or(result,component)
+        return result
 
     def observe(self,image,allowed,background,walkable,view,captured,size,ring_context=None):
         if ring_context is not None:
@@ -63,14 +95,16 @@ class FloorEvidence:
         raw=cv2.resize(raw,size,interpolation=cv2.INTER_NEAREST)
         partial=partials[0] if partials else np.zeros_like(allowed)
         partial=remove_target_ovals(partial,image)
+        onset=self.new_floor_flash(partial,image,background,walkable,allowed,view,captured)
+        onset=cv2.resize(onset,size,interpolation=cv2.INTER_NEAREST)
         partial=cv2.resize(partial,size,interpolation=cv2.INTER_NEAREST)
         fragment=self.partials.observe(partial,view,captured)
         projected=self.previous.project(view,captured,size) if self.previous is not None else None
         fresh=self.previous is not None and .025<=captured-self.previous.captured<=.3
         confirmed=fresh and projected is not None and bool(cv2.bitwise_and(raw,projected[0]).any())
-        mask=cv2.bitwise_or(raw if confirmed else np.zeros_like(raw),fragment)
+        mask=cv2.bitwise_or(cv2.bitwise_or(raw if confirmed else np.zeros_like(raw),fragment),onset)
         result=FloorResult(captured,view,cv2.bitwise_or(raw,fragment),mask,
-                           tuple(name for name,active in [('floor',confirmed),('fragment',bool(fragment.any()))] if active))
+                           tuple(name for name,active in [('floor',confirmed),('fragment',bool(fragment.any())),('onset',bool(onset.any()))] if active))
         # Raw floor evidence, excluding already confirmed fragments, owns the next
         # floor comparison. Camera motion is corrected before comparing footprints.
         self.previous=FloorResult(captured,view,raw,mask,())

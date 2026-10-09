@@ -7645,5 +7645,367 @@
       "Boss avoidance outcomes and earliest flash timing await the current recording.",
       "Repeated stale capture reconnections remain unresolved and avoidance timing is unchanged."
     ]
+  },
+  "held_joystick_and_sveed_0.3.0rc33": {
+    "version": "0.3.0rc33",
+    "date": "2026-10-08",
+    "regression_tests": 448,
+    "regression_result": "PASS",
+    "ui_check": "PASS {\"window\": [600, 900], \"log_height\": 91} diagnostic routing, Clear and saved logs, no ADB.",
+    "changes": [
+      "Readable 600x900 initial window with 91-pixel main progress log.",
+      "Direct sustained joystick contact for fighting positions, escape and gathering; watchdog releases on pause, stop, expired route or connection loss.",
+      "Iron Arm saved fight position waits for boss engagement; a warning can redirect the held joystick immediately.",
+      "Native combat capture uses 20 fps; fishing settings unchanged.",
+      "Ed Van HUD recognizes the pointed bar end when gold decking obscures the crest.",
+      "Sveed faint yellow-floor tint and obscured fragments retain temporal/map checks, with fixed-edge and recent-clear-floor onset confirmation."
+    ],
+    "recorded_replays": [
+      {
+        "name": "sveed-1",
+        "first": 951.2339999999385,
+        "contacts": 2,
+        "inputs": 32,
+        "scanner": {
+          "frames": 93,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 1,
+            "fragment": 5
+          },
+          "map_frames": 90,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 10.2,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-2",
+        "first": 951.1720000000205,
+        "contacts": 2,
+        "inputs": 29,
+        "scanner": {
+          "frames": 90,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 2,
+            "fragment": 4
+          },
+          "map_frames": 86,
+          "map_rejections": {
+            "no-reference": 4
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 9.9,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-3",
+        "first": 952.1099999998696,
+        "contacts": 1,
+        "inputs": 32,
+        "scanner": {
+          "frames": 96,
+          "confirmed_frames": 10,
+          "confirmation_sources": {
+            "fragment": 10
+          },
+          "map_frames": 92,
+          "map_rejections": {
+            "no-reference": 4
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 10.6,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-no-warning",
+        "first": null,
+        "contacts": 0,
+        "inputs": 0,
+        "scanner": {
+          "frames": 122,
+          "confirmed_frames": 0,
+          "confirmation_sources": {},
+          "map_frames": 115,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 12.1,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-cast2-1",
+        "first": 976.688000000082,
+        "contacts": 1,
+        "inputs": 32,
+        "scanner": {
+          "frames": 87,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 2,
+            "fragment": 5
+          },
+          "map_frames": 80,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 10.8,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-cast2-2",
+        "first": 976.625,
+        "contacts": 1,
+        "inputs": 34,
+        "scanner": {
+          "frames": 91,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 1,
+            "onset": 1,
+            "fragment": 3
+          },
+          "map_frames": 84,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 11.2,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-cast2-3",
+        "first": 976.6400000001304,
+        "contacts": 1,
+        "inputs": 34,
+        "scanner": {
+          "frames": 90,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 2,
+            "fragment": 5
+          },
+          "map_frames": 83,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 11.1,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-cast3-1",
+        "first": 1001.375,
+        "contacts": 2,
+        "inputs": 35,
+        "scanner": {
+          "frames": 95,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 1,
+            "fragment": 4
+          },
+          "map_frames": 88,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 11.8,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-cast3-2",
+        "first": 1001.7819999998901,
+        "contacts": 1,
+        "inputs": 34,
+        "scanner": {
+          "frames": 97,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 4,
+            "fragment": 3
+          },
+          "map_frames": 90,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 12.0,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-cast3-3",
+        "first": 1001.3279999999795,
+        "contacts": 1,
+        "inputs": 31,
+        "scanner": {
+          "frames": 92,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 4,
+            "fragment": 1
+          },
+          "map_frames": 85,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 11.4,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "sveed-clear-long",
+        "first": null,
+        "contacts": 0,
+        "scanner": {
+          "frames": 220,
+          "confirmed_frames": 0,
+          "confirmation_sources": {},
+          "map_frames": 211,
+          "map_rejections": {
+            "no-reference": 9
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 12.2,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "elli-final",
+        "first": 84.03100000019185,
+        "contacts": 1,
+        "scanner": {
+          "frames": 92,
+          "confirmed_frames": 13,
+          "confirmation_sources": {
+            "ring": 12,
+            "floor": 1
+          },
+          "map_frames": 84,
+          "map_rejections": {
+            "no-reference": 8
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 9.1,
+          "error": null
+        },
+        "guards": 0
+      },
+      {
+        "name": "ed-van-final",
+        "first": 1482.405999999959,
+        "contacts": 2,
+        "scanner": {
+          "frames": 88,
+          "confirmed_frames": 15,
+          "confirmation_sources": {
+            "ring": 14,
+            "floor": 1
+          },
+          "map_frames": 85,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 10.9,
+          "error": null
+        },
+        "guards": 0
+      }
+    ],
+    "sveed_result": "All nine recorded cast trials dispatched input before impact; eight before full fill. One first-cast trial remained late at 952.110 seconds. No input in 10-second and 18-second clear intervals.",
+    "read_only_capture_comparison": {
+      "duration_seconds_each": 20,
+      "at_20_fps": {
+        "checks": 214,
+        "reconnects": 0
+      },
+      "at_30_fps": {
+        "checks": 93,
+        "reconnects": 3
+      },
+      "context": "Outside dungeon; not loaded-combat proof."
+    },
+    "packaging": {
+      "version": "0.3.0rc33",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1213,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc33",
+      "executable_sha256": "d53027c1c794479e744250cca65cf2167a7f8c051df26a2e4f299dcbc354e79c",
+      "archive_sha256": "258af88c0021b6324dc7af0a75b9a89a18b199a5a5a1903825ecd341f8cb361c"
+    },
+    "source_sha256": {
+      "app.py": "ec1731d021ed9bc58e2e4d9e3a0022b01dd5fb20cab6f06375048be679ce28d5",
+      "legion/engine.py": "57cfce50d4713e8444c84e5a87e392ab280a54b2228161eb3420243ad5270bfe",
+      "legion/capture.py": "e887f7fbb16a4ceade5aa1e80ed83c8a952fbbfa811b878c29c9007a5cdbe5ba",
+      "legion/held_joystick.py": "2875c6de50fab12138e251cb749c56f635e6335ed6af90bc68747a3e828f0c50",
+      "legion/avoidance.py": "d43e5f0421bbec7e192d9214b0b26a83141ed07afec52e66885e8298d1645b1f",
+      "legion/warning_scan.py": "f718ae8ee44d7c5b350d267f10b1128cb439a06951d51b5946930cee170787fa",
+      "legion/floor_scan.py": "95e8d5623d03fe1ad6f0665da5b7a3d5239c8fac86e09baf7d7382afaf04b0ee",
+      "legion/combat_panel.py": "e55d22de201ca24ca9f52379b4fb323e9edd2b448bc6cb6ae037b3f3e88865fe"
+    },
+    "limits": [
+      "Recorded input cannot establish actual movement or full-party escape.",
+      "Sveed first-flash timing remains inconsistent despite all latest trials reacting before impact.",
+      "Iron Arm continuous pull and live joystick control require supervised validation.",
+      "No dungeon entry or fishing attempt consumed by this verification."
+    ]
   }
 }

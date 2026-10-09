@@ -29,8 +29,8 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f'Mini Legion Runner {__version__}')
-        self.geometry('600x820')
-        self.minsize(560, 800)
+        self.geometry('600x900')
+        self.minsize(560, 880)
         self.configure(bg='#141b26')
         self.cfg = load()
         self.history=History(data_dir()/'run-history.json')
@@ -217,17 +217,17 @@ class App(tk.Tk):
         if self.preview_visible.get():
             self.control.preview.set()
             self.compact_height=self.winfo_height()
-            height=max(850,self.winfo_height())
+            height=max(900,self.winfo_height())
             self.control_panel.pack_configure(fill='y',expand=False,padx=(0,14))
             self.preview_panel.pack(side='right',fill='both',expand=True)
-            self.minsize(1040,850)
+            self.minsize(1040,880)
             self.geometry(f'1200x{height}')
         else:
             self.control.preview.clear()
             self.preview_panel.pack_forget()
             self.control_panel.pack_configure(fill='both',expand=True,padx=0)
-            height=max(800,getattr(self,'compact_height',820))
-            self.minsize(560,800)
+            height=max(900,getattr(self,'compact_height',900))
+            self.minsize(560,880)
             self.geometry(f'600x{height}')
         self.after_idle(self.render)
 
@@ -985,7 +985,7 @@ if __name__=='__main__':
         from legion.preclear import landmarks
         coordinate_templates();assert len(landmarks())==3
         from legion.combat_panel import template
-        for name in ('expand','collapse','leave','boss-frame','boss-percent','friendly-pet-paw','black-leopard-name'): template(name).load()
+        for name in ('expand','collapse','leave','boss-frame','boss-percent','boss-bar-end','friendly-pet-paw','black-leopard-name'): template(name).load()
         from legion.quests import template as quest_template
         for name in ('world','repeat','repeat-video','repeat-details','teleport','teleport-orb','teleport-prefix','complete','accept','gratz','confirm'): quest_template(name).load()
         from legion.fishing import template as fishing_template

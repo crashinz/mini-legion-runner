@@ -11,6 +11,27 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_direct_joystick_contact_packets_and_reconnect_guard(self):
+        import struct
+        from legion.capture import InputNotReady
+        capture=object.__new__(FastCapture)
+        capture.size=(900,1600);capture.joystick=True;capture.joystick_point=None
+        capture.lock=threading.Lock();capture.stopped=threading.Event()
+        capture.touch_connection=Mock();capture.frame=('fresh',10)
+        with patch('legion.capture.time.monotonic',return_value=10.1):
+            capture.joystick_touch(0,450,1115)
+            capture.joystick_touch(2,390,1075)
+            capture.joystick_touch(2,400,1060)
+            capture.joystick_touch(1,400,1060)
+            with self.assertRaises(InputNotReady):capture.joystick_touch(2,400,1060)
+            with self.assertRaises(DeviceError):capture.joystick_touch(0,750,900)
+        rows=[struct.unpack('>BBQiiHHHII',call.args[0]) for call in capture.touch_connection.sendall.call_args_list]
+        self.assertEqual([r[1] for r in rows],[0,2,2,1])
+        self.assertEqual([r[7] for r in rows],[65535,65535,65535,0])
+        self.assertTrue(all(r[5:7]==(900,1600) for r in rows))
+        with patch('legion.capture.time.monotonic',return_value=11):
+            with self.assertRaises(InputNotReady):capture.joystick_touch(0,450,1115)
+
     def test_fishing_startup_failure_reconnects_without_slow_fallback(self):
         calls=[];connected=threading.Event();release=threading.Event()
         def stream(capture):
@@ -194,7 +215,7 @@ class CaptureTests(unittest.TestCase):
         capture.frame = ('old', 0); capture.process = Mock(); capture.process.poll.return_value = 0
         capture.remote_pid = 1234; capture.scid = '0123abcd'; capture.port = 43210
         capture.log_thread = None; capture.adb = Mock()
-        capture.touch_connection=None
+        capture.touch_connection=None;capture.joystick_point=None
         capture._cleanup()
         self.assertIsNone(capture.connection); self.assertIsNone(capture.frame)
         connection.close.assert_called_once()

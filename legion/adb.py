@@ -75,6 +75,10 @@ class Adb:
         from .capture import FastCapture
         return FastCapture(self, size)
 
+    def start_combat_capture(self, size):
+        from .capture import FastCapture
+        return FastCapture(self, size, joystick=True)
+
     def tap(self, x, y):
         self.run("shell", "input", "tap", round(x), round(y))
 

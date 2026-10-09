@@ -59,7 +59,17 @@ def boss_bar(image):
         outlines=cv2.matchTemplate(edges(search),edges(template('boss-frame')),cv2.TM_CCOEFF_NORMED)
         outlines[scores<.55]=-1
         _,score,_,(_,y)=cv2.minMaxLoc(outlines)
-        if score<.74:return False
+        if score<.74:
+            # A gold deck can merge with the dragon crest. Require a second
+            # independent HUD feature before accepting its weaker outline:
+            # the pointed right end of the bar at the same vertical alignment.
+            # Percentage and both long borders are still required below.
+            if score<.55:return False
+            crest_y=top+y
+            end=rgb[crest_y+35:crest_y+80,503:543]
+            dark_end=(end.max(axis=2)<75).astype(np.uint8)*255
+            shape=(np.asarray(template('boss-bar-end')).max(axis=2)<75).astype(np.uint8)*255
+            if cv2.minMaxLoc(cv2.matchTemplate(dark_end,shape,cv2.TM_CCOEFF_NORMED))[1]<.88:return False
     # Align to the fixed dragon crest; names, portraits and HP digits vary.
     crest_y=top+y
     area=rgb[crest_y+45:crest_y+75,265:325]

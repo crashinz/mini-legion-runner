@@ -100,13 +100,20 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30):
+def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30,direct_hold=False):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     catalog=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))['dungeons']
     apply_catalog_roster(cfg,next(row for row in catalog if row['id']==catalog_id))
     cfg.update(avoidance_mode='Dodge',catalog_id=catalog_id,screen_ratio=1387/780)
     capture=ReplayCapture(path,crop,start,end,transform,max_fps);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
     runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
+    if direct_hold:
+        from legion.held_joystick import HeldJoystick
+        def contact(action,x,y):
+            device.inputs.append(dict(seconds=time.monotonic()-capture.started,x=x,y=y,
+                                      action=action,kind='joystick_contact'))
+        capture.joystick_touch=contact
+        runner.held_joystick=HeldJoystick(capture,runner.control)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
     runner.positioning.gather_enabled=True
     def record(image,plan,processing,sent):
@@ -135,6 +142,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
             runner.wait_combat_frame()
     except Stopped:pass
     finally:
+        if getattr(runner,'held_joystick',None):runner.held_joystick.close()
         runner.map_tracker.close();runner.warning_scanner.close();capture.close()
         # The recorder closure captures runner; retaining it on runner creates
         # a cycle holding the map and frame buffers after every replay. Break

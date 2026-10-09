@@ -373,7 +373,7 @@ class PartialWarnings:
         if view is None:
             self.history=[];return result
         scale=float(np.linalg.norm(view.screen_to_map[:,0]))
-        self.history=[(at,items) for at,items in self.history if 0<captured-at<=.45]
+        self.history=[(at,items) for at,items in self.history if 0<captured-at<=.6]
         current=[]
         contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
         for contour in contours:
@@ -381,7 +381,7 @@ class PartialWarnings:
             area=cv2.contourArea(polygon)
             if area<=0:continue
             centre=polygon.reshape(-1,2).mean(axis=0)
-            observations=[]
+            observations=[]; broad_fixed=False
             for at,items in self.history:
                 if captured-at<.04:continue
                 for old,old_area,old_centre in items:
@@ -389,15 +389,31 @@ class PartialWarnings:
                     # The centroid of the *visible* patch shifts when an actor
                     # covers one side. Containment below still bounds that shift.
                     max_shift=35 if ratio<.65 else 14
-                    if not .25<=ratio<=1.55 or np.linalg.norm(centre-old_centre)>max_shift*scale:continue
+                    if not .25<=ratio<=4:continue
+                    shift=np.linalg.norm(centre-old_centre)
                     overlap,_=cv2.intersectConvexConvex(polygon,old)
                     coverage=overlap/min(area,old_area)
+                    stable=np.linalg.norm(polygon.reshape(-1,1,2)-old.reshape(1,-1,2),axis=2).min(axis=1)<=4*scale
+                    vertices=polygon.reshape(-1,2)[stable]
+                    fixed_edge=len(vertices)>=2 and np.linalg.norm(np.ptp(vertices,axis=0))>=40*scale
+                    # The visible portion grows as a faint cone brightens or
+                    # an actor uncovers it. A broad, contained patch with an
+                    # unchanged outer edge can confirm on two fresh frames.
+                    # Translation, tiny patches and long gaps do not qualify.
+                    broad_fixed|=(min(area,old_area)>=4000*scale**2 and coverage>=.85 and
+                                  fixed_edge and shift<=35*scale and .06<=captured-at<=.22)
+                    if ratio>1.55:continue
+                    large_occluded=(min(area,old_area)>=6000*scale**2 and coverage>=.85 and
+                                    shift<=35*scale and fixed_edge)
+                    if shift>max_shift*scale and not large_occluded:continue
                     # Actors can cover most of an existing patch. Accept that
                     # contraction only when the smaller patch stays inside the
                     # old footprint; a sweeping slash cannot relocate evidence.
                     if coverage>=(.94 if ratio<.65 else .6):
                         observations.append(at);break
-            if len(observations)>=2 and captured-min(observations)>=.18:
+            consecutive=any(captured-first>=.18 and .04<=second-first<=.3 and .04<=captured-second<=.3
+                            for first in observations for second in observations)
+            if consecutive or broad_fixed:
                 cv2.drawContours(result,[contour],-1,255,cv2.FILLED)
             current.append((polygon,area,centre))
         # Repeated reads of one frame never contribute extra observations.
@@ -705,7 +721,8 @@ class FastWarningScanner:
                     native, captured = frame
                     full_scan=captured-last_full>=.15
                     if full_scan:last_full=captured
-                    floor_scan=full_scan
+                    # Offer each fresh frame; the floor worker keeps at most one job.
+                    floor_scan=True
                     image = normalized(native)
                     with self.lock:
                         detector,reference,memory=self.detector,self.reference,self.memory

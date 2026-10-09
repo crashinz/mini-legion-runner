@@ -143,6 +143,18 @@ class CombatPanelTests(unittest.TestCase):
         self.assertEqual(policy.update(False,6.91,boss=False),'expand')
         self.assertEqual(policy.diagnostic(6.91)['dodge_grace_seconds'],0)
 
+    def test_oct8_ed_van_bar_uses_arrow_when_deck_obscures_crest(self):
+        cases=Image.open(Path(__file__).parent/'fixtures'/'ed-van-oct8-hud.png')
+        for i,expected in enumerate((True,True,True,True,False,False)):
+            image=Image.new('RGB',(780,1387),(100,100,100))
+            image.paste(cases.crop((0,i*120,780,(i+1)*120)),(0,90))
+            with self.subTest(frame=i):self.assertEqual(boss_bar(image),expected)
+        image.paste(cases.crop((0,0,780,120)),(0,90))
+        no_arrow=image.copy();ImageDraw.Draw(no_arrow).rectangle((503,145,543,192),fill=(210,170,80))
+        self.assertFalse(boss_bar(no_arrow))
+        no_percent=image.copy();ImageDraw.Draw(no_percent).rectangle((265,156,325,187),fill=(210,170,80))
+        self.assertFalse(boss_bar(no_percent))
+
     def test_boss_return_during_dodge_grace_prevents_reopen(self):
         policy=PanelPolicy();policy.update(True,0,boss=True);policy.changed(True,0)
         policy.dodge_input(1)

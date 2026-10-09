@@ -1,4 +1,4 @@
-"""Local Android video; optional direct touch for time-sensitive fishing."""
+"""Local Android video; direct fishing taps and renewable combat joystick input."""
 from __future__ import annotations
 
 import hashlib
@@ -18,6 +18,7 @@ from .video_packets import VideoPackets,FrameClock
 
 SERVER_VERSION = '5.0'
 SERVER_SHA256 = '26cbc9ad0aced6c2282455bef4fb43462605c1f8758c74b4ab1dbf818c229daa'
+COMBAT_MAX_FPS = 20
 
 
 class DelayedVideo(DeviceError):
@@ -70,14 +71,17 @@ def server_file():
 class FastCapture:
     """No audio, clipboard, account access, or external server.
 
-    Touch control is disabled by default and enabled only by FishingRunner.
+    Touch is opt-in: fishing taps or combat joystick contact. Combat retains
+    native resolution; fishing uses its own reduced-size capture mode.
 
     Only the newest decoded image is published. Startup and cleanup belong to
     the worker, so stopping during an ADB operation cannot orphan a later socket.
     """
-    def __init__(self, adb, size, *, touch=False):
+    def __init__(self, adb, size, *, touch=False, joystick=False):
         self.adb, self.size = adb, size
         self.touch = touch
+        self.joystick = joystick
+        self.joystick_point = None
         self.touch_connection = None
         self.lock = threading.Lock()
         self.stopped = threading.Event()
@@ -148,9 +152,10 @@ class FastCapture:
         # interpolated. ADB path and device serial remain separate argv entries.
         command = (f'echo MINI_LEGION_VIDEO_PID=$$; CLASSPATH={remote} exec app_process / '
                    f'com.genymobile.scrcpy.Server {SERVER_VERSION} scid={self.scid} '
-                   f'tunnel_forward=true audio=false control={str(self.touch).lower()} clipboard_autosync=false '
+                   f'tunnel_forward=true audio=false control={str(self.touch or self.joystick).lower()} clipboard_autosync=false '
                    'cleanup=false power_on=false send_device_meta=false send_dummy_byte=false '
-                   'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 max_fps=30'
+                   'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 '
+                   + (f'max_fps={COMBAT_MAX_FPS}' if self.joystick else 'max_fps=30')
                    # Fishing needs a small, current feed more than native pixels.
                    + (' max_size=960' if self.touch else ''))
         self.process = subprocess.Popen(
@@ -171,7 +176,7 @@ class FastCapture:
                 continue
             with self.lock:
                 self.connection = connection
-            if self.touch:
+            if self.touch or self.joystick:
                 control = socket.create_connection(('127.0.0.1', self.port), timeout=.5)
                 control.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 with self.lock:self.touch_connection = control
@@ -260,8 +265,35 @@ class FastCapture:
                 # turn an uncertain delivery into an automatic duplicate Pull.
                 raise DeviceError(f'Fishing input delivery is unknown; stopped to avoid a duplicate tap: {exc}') from exc
 
+    def _joystick_packet(self, action, x, y):
+        width,height=self.size
+        self.touch_connection.sendall(struct.pack('>BBQiiHHHII',2,action,0xffffffffffffffff-1,
+            round(x),round(y),width,height,0 if action==1 else 65535,0,0))
+
+    def joystick_touch(self, action, x, y):
+        """Direct contact in the joystick area; MOVE retains the same finger."""
+        width,height=self.size
+        if action not in (0,1,2) or not (.38*width<=x<=.62*width and .63*height<=y<=.76*height):
+            raise DeviceError('Joystick input outside its control area.')
+        with self.lock:
+            if not self.joystick or self.touch_connection is None:
+                if action==1:return
+                raise InputNotReady('Joystick connection is not ready.')
+            if action!=1 and (self.stopped.is_set() or self.frame is None or time.monotonic()-self.frame[1]>.4):
+                raise InputNotReady('Joystick needs a fresh video frame.')
+            if action==2 and self.joystick_point is None:
+                raise InputNotReady('Joystick contact ended during reconnection.')
+            # Remember the point before sendall: partial delivery still needs UP.
+            if action!=1:self.joystick_point=(x,y)
+            self._joystick_packet(action,x,y)
+            if action==1:self.joystick_point=None
+
     def _cleanup(self):
         with self.lock:
+            if self.joystick_point is not None:
+                try:self._joystick_packet(1, *self.joystick_point)
+                except OSError:pass
+                self.joystick_point = None
             connection = self.connection
             control = self.touch_connection
             self.touch_connection = None
@@ -357,6 +389,10 @@ class FastCapture:
     def close(self):
         self.stopped.set()
         with self.lock:
+            if getattr(self,'joystick_point',None) is not None and self.touch_connection is not None:
+                try:self._joystick_packet(1,*self.joystick_point)
+                except OSError:pass
+                self.joystick_point=None
             connection, fallback = self.connection, self.fallback
             self.frame = None
         if connection is not None:

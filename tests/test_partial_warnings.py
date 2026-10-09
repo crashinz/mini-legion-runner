@@ -15,6 +15,54 @@ PANEL=(0.,.575,.455,.72)
 
 
 class PartialWarningTests(unittest.TestCase):
+    def test_faint_yellow_floor_flash_keeps_fragments_but_rejects_shadow_and_glow(self):
+        background=np.full((160,160,3),(204,145,33),np.uint8)
+        allowed=np.full((160,160),255,np.uint8)
+        for colour,expected in (((202,126,34),True),((182,134,41),False),
+                                ((200,143,38),False),((250,215,80),False)):
+            rgb=background.copy();rgb[60:105,50:90]=colour
+            result=partial_floor_regions(rgb,background,allowed,allowed,scale=.5)
+            self.assertEqual(bool(result.any()),expected,colour)
+
+    def test_broad_fixed_edge_confirms_two_frames_but_not_a_shift_or_old_frame(self):
+        view=SimpleNamespace(screen_to_map=np.float64([[1,0,0],[0,1,0]]))
+        first=np.zeros((300,400),np.uint8);first[100:170,100:180]=255
+        expanded=np.zeros_like(first);expanded[100:170,100:200]=255
+        moved=np.zeros_like(first);moved[100:170,115:195]=255
+        for second,gap,expected in ((expanded,.1,True),(moved,.1,False),
+                                    (expanded,.01,False),(expanded,.4,False)):
+            evidence=PartialWarnings()
+            self.assertFalse(evidence.observe(first,view,10).any())
+            self.assertEqual(bool(evidence.observe(second,view,10+gap).any()),expected)
+
+    def test_uneven_floor_cadence_can_confirm_without_accepting_a_long_gap(self):
+        view=SimpleNamespace(screen_to_map=np.float64([[1,0,0],[0,1,0]]))
+        mask=np.zeros((200,300),np.uint8);mask[70:120,110:160]=255
+        for times,expected in [((10,10.23,10.49),True),((10,10.1,10.5),False),((10,10,10.2),False)]:
+            evidence=PartialWarnings()
+            results=[bool(evidence.observe(mask,view,t).any()) for t in times]
+            self.assertEqual(results,[False,False,expected])
+
+    def test_large_moving_patch_does_not_use_the_actor_occlusion_exception(self):
+        view=SimpleNamespace(screen_to_map=np.float64([[1,0,0],[0,1,0]]))
+        evidence=PartialWarnings()
+        for at,x in ((10,60),(10.1,80),(10.2,100)):
+            mask=np.zeros((300,400),np.uint8);mask[80:180,x:x+150]=255
+            self.assertFalse(evidence.observe(mask,view,at).any())
+
+    def test_large_cone_with_a_party_shaped_hole_keeps_floor_evidence(self):
+        from pathlib import Path
+        from legion.avoidance import warning_regions
+        data=np.load(Path(__file__).parent/'fixtures'/'sveed-cone-floor.npz')
+        partials=[]
+        warning_regions(Image.fromarray(data['image']),data['allowed'],data['background'],
+                        data['walkable'],early=True,scale=.5,partials=partials)
+        self.assertGreater(np.count_nonzero(partials[0]),1500)
+        partials=[]
+        warning_regions(Image.fromarray(data['background']),data['allowed'],data['background'],
+                        data['walkable'],early=True,scale=.5,partials=partials)
+        self.assertFalse(partials[0].any())
+
     def fragment(self,colour=(200,80,90)):
         background=np.full((1387,780,3),(205,190,180),np.uint8)
         rgb=background.copy()

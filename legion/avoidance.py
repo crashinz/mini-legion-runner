@@ -61,7 +61,7 @@ def colour_distance(first,second):
     return cv2.max(cv2.max(r,g),b)
 
 
-def warm_floor_warning(current,normal):
+def warm_floor_warning(current,normal,*,faint=False):
     """A green-darkening red overlay on verified yellow floor.
 
     Dim Mine's deck has very little blue to begin with. Requiring pink pixels
@@ -70,9 +70,11 @@ def warm_floor_warning(current,normal):
     Geometry and independent temporal confirmation still apply to this mask.
     """
     r,g,b=current.transpose(2,0,1);br,bg,bb=normal.transpose(2,0,1)
-    return ne.evaluate('(bg>95)&(br-bg>25)&(bg>bb*2)&(r>br*.92)&(r<br*1.13)&'
+    chroma=.10 if faint else .18
+    red_floor=.95 if faint else .92
+    return ne.evaluate('(bg>95)&(br-bg>25)&(bg>bb*2)&(r>br*red_floor)&(r<br*1.13)&'
                        '(g<bg*.88)&(b>=bb*.40)&(b<=bb*1.3+8)&'
-                       '(b/where(bb>20,bb,20)-g/where(bg>1,bg,1)>.18)')
+                       '(b/where(bb>20,bb,20)-g/where(bg>1,bg,1)>chroma)')
 
 
 def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None,ring_anchor=None,ring_search=True,ring_arcs=None):
@@ -170,7 +172,9 @@ def partial_floor_regions(rgb,background,allowed,walkable,scale=1.):
     pixels=((alpha>.10)&(alpha<.85)&(error<22)&(g<bg*.94)&
             (b>g*.5)&(b<bb*1.2+8)&(r>br*.72)&(r>110)&
             ((r-g)-(br-bg)>20))
-    pixels|=warm_floor_warning(current,normal)
+    # A faint flash on yellow boards preserves red before green darkens fully.
+    # Keep this weaker tint in the separately verified fragment path only.
+    pixels|=warm_floor_warning(current,normal,faint=True)
     hot=(rgb[:,:,0]>235)&(rgb[:,:,1]>180)&(rgb[:,:,1]-background[:,:,1]>25)
     glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(9*scale)|1,)*2,np.uint8))
     pixels&=glow==0
@@ -462,6 +466,10 @@ def filled_regions(pixels,allowed,allow_clipped=False,min_area=2500,min_width=65
         if area/(w*h)<.46:
             clipped=boundary is not None and np.count_nonzero(boundary[points[:,1],points[:,0]])>=20*scale
             coherent=fragments and max(w,h)/min(w,h)<3 and area/max(1,cv2.contourArea(hull))>=.65
+            # Broad exposed cone sides can wrap around the party. Preserve
+            # large compact fragments for temporal checking despite the hole.
+            coherent|=(fragments and area>=3000*scale**2 and max(w,h)/min(w,h)<2.5 and
+                       area/(w*h)>=.25 and area/max(1,cv2.contourArea(hull))>=.55)
             if not coherent and (not clipped or area<5000*scale**2 or area/max(1,cv2.contourArea(hull))<.60): continue
         cv2.fillConvexPoly(result,hull,255)
     return result
@@ -797,7 +805,7 @@ class DodgeController:
         self.clear_frames=0
         self.purpose=None
 
-    def points(self,image,plan,now,captured_at):
+    def points(self,image,plan,now,captured_at,continuation=False):
         if plan.state=='clear':
             self.clear_frames+=1
             if self.clear_frames>=3: self.attempts=0
@@ -806,8 +814,8 @@ class DodgeController:
         if plan.state!='candidate' or not plan.destination or now-captured_at>.9:
             return []
         if self.purpose!=plan.purpose:
-            self.attempts=0;self.purpose=plan.purpose
-        if now-self.last_move<.45 or self.attempts>=8:
+            self.attempts=0;self.purpose=plan.purpose;self.last_move=-float('inf')
+        if not continuation and (now-self.last_move<.45 or self.attempts>=8):
             return []
         x,y=plan.destination
         if plan.purpose=='gather':
@@ -828,6 +836,7 @@ class DodgeController:
             if (x<11 or y<11 or x+11>=image.width or y+11>=image.height or
                     not plan.mapped_ground[y-11:y+12,x-11:x+12].all()):return []
         elif not plausible_ground(image,allowed)[y,x]: return []
-        self.last_move=now; self.attempts+=1
+        self.last_move=now
+        if not continuation:self.attempts+=1
         # The first ground click can be ignored during Auto; the second requests movement.
         return [(x,y),(x,y)]
