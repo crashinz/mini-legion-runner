@@ -103,7 +103,7 @@ class PanelPolicy:
         """Each successfully sent movement input renews the three-second grace."""
         self.reopen_after=max(self.reopen_after,now+3.)
 
-    def update(self,enemies,now,boss=None):
+    def update(self,enemies,now,boss=None,framed_enemies=False):
         if boss is not None:
             self.boss_seen=self.boss_seen or bool(boss)
             if boss:self.boss_absent_since=None
@@ -121,7 +121,7 @@ class PanelPolicy:
             # A missed/occluded top bar cannot trap a finished encounter behind
             # the list forever. With no observed boss, allow a slower inspection
             # despite ambiguous red objects; only skulls can advance the run.
-            if (self.hidden and not boss and self.boss_absent_since is not None and
+            if (self.hidden and not boss and not (framed_enemies and enemies and not self.boss_seen) and self.boss_absent_since is not None and
                     now-self.boss_absent_since >= (1.5 if self.boss_seen else 6.)):
                 return 'expand'
         if enemies:

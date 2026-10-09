@@ -8329,5 +8329,168 @@
       "No movement, dungeon entry or fishing attempt sent during validation.",
       "Live completion of the corrected mob-stop stage remains unverified."
     ]
+  },
+  "rc36_dungeon_dispatch_and_held_approach": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc36",
+    "regression_tests": 471,
+    "regression_result": "PASS",
+    "source_video": "Screen Recording 2026-10-09 011234.mp4",
+    "recorded_replays": [
+      {
+        "boss": "kaelthar",
+        "clip_start": 747,
+        "first_contact_video_seconds": 764.156,
+        "contacts": 1,
+        "renewals": 16,
+        "first_dispatch_age_seconds": 0.176,
+        "scanner": {
+          "frames": 296,
+          "confirmed_frames": 24,
+          "confirmation_sources": {
+            "floor": 19,
+            "ring": 2,
+            "onset": 1,
+            "fragment": 20
+          },
+          "map_frames": 293,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 64,
+          "checks_per_second": 14.1,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "zarcal",
+        "clip_start": 809,
+        "first_contact_video_seconds": 823.187,
+        "contacts": 1,
+        "renewals": 13,
+        "first_dispatch_age_seconds": 0.187,
+        "scanner": {
+          "frames": 243,
+          "confirmed_frames": 21,
+          "confirmation_sources": {
+            "fragment": 21,
+            "floor": 6
+          },
+          "map_frames": 240,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 52,
+          "checks_per_second": 14.1,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "saris",
+        "clip_start": 868,
+        "first_contact_video_seconds": 878.203,
+        "contacts": 1,
+        "renewals": 19,
+        "first_dispatch_age_seconds": 0.203,
+        "scanner": {
+          "frames": 259,
+          "confirmed_frames": 33,
+          "confirmation_sources": {
+            "ring": 23,
+            "floor": 19,
+            "fragment": 19
+          },
+          "map_frames": 256,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 54,
+          "checks_per_second": 14.2,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "ragmar",
+        "clip_start": 941,
+        "first_contact_video_seconds": 950.391,
+        "contacts": 2,
+        "renewals": 23,
+        "first_dispatch_age_seconds": 0.191,
+        "scanner": {
+          "frames": 362,
+          "confirmed_frames": 29,
+          "confirmation_sources": {
+            "ring": 24,
+            "floor": 14,
+            "fragment": 13
+          },
+          "map_frames": 356,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 3
+          },
+          "health_readable_frames": 79,
+          "checks_per_second": 13.9,
+          "error": null
+        },
+        "guards": []
+      }
+    ],
+    "packaging": {
+      "version": "0.3.0rc36",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1216,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc36",
+      "executable_sha256": "179e92c4b70a76730704eedb4f55ccbf9493d2d5cbaf012b157618f93e2d97a3",
+      "archive_sha256": "3b583827e8151bdabb068ea544e23a886bb1e3fbf91ff3bcf9dcb3a58af1069a"
+    },
+    "source_sha256": {
+      "legion/engine.py": "fb23fb6baf69edb4ff63912118a31a53f3701180397872c2278a36f07ead2119",
+      "legion/adb.py": "d71d1ed6ff5c49c5b512e29a227cd34c7fb5dfe5c5a70368ecaee9eb458d2072",
+      "legion/combat_panel.py": "de9ede16f2a3289a26fda16e3ac38efa1e33292ca1e944023984ffc89dac644e",
+      "legion/navigation.py": "dd18410687e018df97cac2f9baff22167b0b3560e276f3f3bdd56854600a4253",
+      "legion/warning_scan.py": "c98bedff3fceb6ae512b406d870c743cf22d539f536c8bcf6461a1d0342561a9",
+      "legion/log_view.py": "290bd6d6492596e3f2e786089d14134e5a43fa61bc12e697eefa48aee4bd895f",
+      "replay_reactions.py": "62ea2c57dba16100e31eaf8c1a8dd41217765d802c0e9be3e7b704a0d7154527"
+    },
+    "limits": [
+      "Replay records simulated joystick contacts; it cannot prove live movement or party escape.",
+      "No dungeon entry or gameplay input sent during validation.",
+      "Manual-combat panel and held mob-stop behavior have fixture and regression coverage; live confirmation remains pending."
+    ]
   }
 }

@@ -51,7 +51,7 @@ class SceneryReference:
         small_size=(round(image.width*.5),round(image.height*.5))
         self.gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),small_size,interpolation=cv2.INTER_AREA)
         agreement=colour_distance(np.asarray(image),view.background)<25
-        mask=registration_mask(image.size,panel)
+        mask=registration_mask(image.size,panel,image)
         mask[~agreement]=0
         mask=cv2.erode(mask,np.ones((5,5),np.uint8))
         mask=cv2.resize(mask,(self.gray.shape[1],self.gray.shape[0]),interpolation=cv2.INTER_AREA)
@@ -114,7 +114,7 @@ class SceneryReference:
             unchanged=(difference.max(axis=(1,2))<=3)&(difference.mean(axis=(1,2))<=.6)
             stationary[candidates]=unchanged
             full=source*np.array(self.size)/np.array([gray.shape[1],gray.shape[0]])
-            allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel)
+            allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel,image)
             locations=np.rint(full).astype(int)
             stationary[candidates]&=allowed[locations[candidates,1],locations[candidates,0]]>0
             selected=full[stationary]
@@ -137,7 +137,7 @@ class SceneryReference:
         xy=np.rint(points).astype(int);w,h=self.size
         inside=(xy[:,0]>=0)&(xy[:,0]<w)&(xy[:,1]>=0)&(xy[:,1]<h)
         good&=inside
-        allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel)
+        allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel,image)
         good[inside]&=allowed[xy[inside,1],xy[inside,0]]>0
         usual_support=good.sum()>=18 and good.sum()>=len(source)*.6
         # Occlusion is not disagreement: on the ship deck the surviving points
@@ -201,7 +201,7 @@ class SceneryReferences:
             candidates=newer+[self.rolling]+older
         prepared=(cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),
                   (round(image.width*.5),round(image.height*.5)),interpolation=cv2.INTER_AREA),
-                  registration_mask(image.size,panel))
+                  registration_mask(image.size,panel,image))
         for reference in candidates:
             origin=getattr(reference,'origin_at',reference.captured)
             if not 0<=captured-origin<=2:continue
@@ -808,7 +808,10 @@ class MapTracker:
         with self.lock:self.panel=panel;self.generation+=1
 
     def _run(self):
-        last=0.;generation=-1
+        # The caller may already have registered the Go/approach frame. Keep
+        # that search hint; every result still matches fresh scenery. A panel
+        # change, unlike initial startup, resets tracking below.
+        last=0.;generation=0
         try:
             while not self.stopped.is_set():
                 started=time.monotonic()

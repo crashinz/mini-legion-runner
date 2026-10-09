@@ -102,5 +102,33 @@ class HeldJoystickTests(unittest.TestCase):
             self.assertEqual(device.taps,[])
         finally:runner.held_joystick.close()
 
+    def test_rejected_stale_plan_is_not_logged_or_counted_as_delivered(self):
+        cfg=config();cfg.update(avoidance_mode='Dodge',avoidance_input='Joystick drag')
+        logs=[];runner=Runner(Device([]),cfg,FastControl(),lambda k,v:logs.append(v) if k=='log' else None)
+        image=Image.new('RGB',(780,1387));runner.native_size=image.size
+        ground=np.full((1387,780),255,np.uint8)
+        plan=DodgePlan('candidate',np.zeros_like(ground),(390,700),(500,500),mapped_ground=ground)
+        capture=SimpleNamespace(stopped=threading.Event(),joystick_touch=Mock())
+        runner.held_joystick=HeldJoystick(capture,runner.control,start_worker=False)
+        runner.avoidance.update=Mock(return_value=plan);runner.combat_checked_image=image
+        runner.record_warning=Mock();runner.show_plan=Mock()
+        try:
+            with patch('legion.engine.escape_gesture',return_value=(390,967,440,917,300)):
+                runner.capture_started=time.monotonic()-.5
+                runner.observe_warning(image)
+                capture.joystick_touch.assert_not_called()
+                self.assertIsNone(runner.first_warning_input_at)
+                self.assertEqual(runner.warning_drags,0)
+                self.assertEqual(runner.dodging.attempts,0)
+                self.assertTrue(any('input not sent' in s for s in logs))
+                self.assertFalse(any('Movement sent' in s for s in logs))
+                # A genuinely new frame can retry immediately, without the
+                # rejected attempt consuming its cooldown or eight-try budget.
+                runner.capture_started=time.monotonic()-.1
+                runner.observe_warning(image)
+                self.assertEqual(runner.warning_drags,1)
+                self.assertTrue(any('Movement sent' in s for s in logs))
+        finally:runner.held_joystick.close()
+
 
 if __name__=='__main__':unittest.main()

@@ -11,6 +11,13 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_travel_factory_enables_continuous_joystick_control(self):
+        from legion.adb import Adb
+        adb=Adb('adb.exe','device')
+        with patch('legion.capture.FastCapture') as capture:
+            adb.start_travel_capture((900,1600))
+            capture.assert_called_once_with(adb,(900,1600),max_fps=20,joystick=True)
+
     def test_travel_rate_does_not_enable_touch_or_change_fishing(self):
         adb=SimpleNamespace(executable='adb.exe',serial='device',run=Mock())
         adb.run.side_effect=lambda *args,**kw: b'1234' if args[0]=='forward' else b'100 20'

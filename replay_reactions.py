@@ -100,7 +100,7 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30,direct_hold=False):
+def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30,direct_hold=False,combat_loop=False,boss_index=0):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     catalog=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))['dungeons']
     apply_catalog_roster(cfg,next(row for row in catalog if row['id']==catalog_id))
@@ -130,17 +130,38 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
     runner.record_warning=record
     capture.thread.start();capture.ready.wait(5)
     if capture.error:raise RuntimeError(capture.error)
+    if combat_loop:
+        # Ordered runs learn these face patches before pressing Go. Reproduce
+        # that setup from the visible recorded list, not a catalog portrait.
+        snapshot=capture.latest()[0]
+        rows=runner.status_rows(snapshot)
+        if len(rows)<=boss_index:raise RuntimeError('Replay needs the selected boss row visible in its first frame.')
+        from legion.vision import pixel_box
+        left,*_=pixel_box(cfg['panel'],snapshot)
+        runner.portraits=[];cfg['roster']=[]
+        for _,_,center in rows:
+            runner.portraits.append(snapshot.crop((left+30,round(center-20),left+55,round(center-1))))
+            cfg['roster'].append(dict(name='Recorded boss',status_dy=10.5))
     runner.live_capture=capture;runner.in_combat=True
     runner.warning_scanner=FastWarningScanner(capture,cfg['panel'])
     runner.map_tracker=MapTracker(capture,runner.avoidance.navigator,runner.warning_scanner,cfg['panel'])
     guards=[]
+    if combat_loop:
+        original_check=runner.control.check
+        def check():
+            original_check()
+            if capture.done.is_set():raise Stopped()
+        runner.control.check=check
     try:
-        while not capture.done.is_set():
+        if combat_loop:
+            runner.wait_with_avoidance(boss_index)
+        while not combat_loop and not capture.done.is_set():
             image=runner.screen()
             try:runner.observe_warning(image)
             except RunError as exc:guards.append(dict(seconds=runner.capture_started-capture.started,reason=str(exc)))
             runner.wait_combat_frame()
     except Stopped:pass
+    except RunError as exc:guards.append(dict(seconds=runner.capture_started-capture.started,reason=str(exc)))
     finally:
         if getattr(runner,'held_joystick',None):runner.held_joystick.close()
         runner.map_tracker.close();runner.warning_scanner.close();capture.close()

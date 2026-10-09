@@ -27,11 +27,19 @@ class MapView:
     scenery_points: np.ndarray | None = None
 
 
-def registration_mask(size, panel):
+def registration_mask(size, panel, image=None):
     """Use scenery, including walls, while excluding moving interface elements."""
     w, h = size
     mask = np.zeros((h, w), np.uint8)
     mask[round(.16*h):round(.76*h), :] = 255
+    # Scenery above the boss HUD stays visible in flat arenas where the party
+    # and DG Goal cover most floor features. This strip excludes Leave, Team,
+    # the minimap and the entire large boss health display below it.
+    mask[:round(.07*h),round(.20*w):round(.66*w)] = 255
+    if image is not None:
+        from .combat_panel import boss_bar
+        if not boss_bar(image):
+            mask[:round(.16*h),round(.20*w):round(.66*w)] = 255
     mask[:round(.43*h), round(.66*w):] = 0
     mask[round(.43*h):round(.54*h), :round(.16*w)] = 0
     mask[round(.29*h):round(.41*h), round(.80*w):] = 0
@@ -152,7 +160,7 @@ class MapNavigator:
                 self.coordinate_proposal=proposal
         gray = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2GRAY)
         self.current_cell=cell
-        mask = registration_mask(image.size, panel)
+        mask = registration_mask(image.size, panel, image)
         tracked=self.track(gray,mask)
         if tracked is not None:
             # Renew map-asset anchors before the optical track expires. Waiting

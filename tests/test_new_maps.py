@@ -20,6 +20,42 @@ from test_joystick import scene
 
 
 class NewMapTests(unittest.TestCase):
+    def test_manual_rage_bars_detect_enemies_and_exclude_remaining_pet_after_defeat(self):
+        from legion.combat_panel import boss_bar
+        panel=(.01282,.56957,.46154,.72098)
+        for timestamp,minimum in ((755,1),(817,1),(770,0)):
+            im=Image.open(Path(__file__).parent/f'fixtures/rage-manual-{timestamp}.png')
+            self.assertFalse(boss_bar(im))
+            count=enemy_bars(im,panel)
+            if minimum:self.assertGreaterEqual(count,minimum)
+            else:self.assertEqual(count,0)
+
+    def test_staging_renews_one_held_contact_and_releases_at_stop(self):
+        import threading,time
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=.5;return self.elapsed
+        capture=SimpleNamespace(joystick=True,stopped=threading.Event(),status=None,
+            joystick_touch=Mock(),latest=lambda **kw:(scene(),time.monotonic()),close=Mock())
+        class VideoDevice(Device):
+            def start_capture(self,size):return capture
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=VideoDevice([scene()]);runner=Runner(device,cfg,Clock());runner.panel_policy.hidden=True
+        runner.ensure_combat_screen=lambda im:None
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        points=iter([(390,500),(390,570),(390,640),(390,750)])
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',side_effect=lambda *a:next(points,(390,750))),\
+             patch('legion.preclear.enemy_bars',return_value=0),patch('legion.preclear.near_staging',return_value=True):
+            self.assertTrue(runner.clear_approach(0))
+        actions=[c.args[0] for c in capture.joystick_touch.call_args_list]
+        self.assertEqual(actions[0],0);self.assertEqual(actions[-1],1)
+        self.assertEqual(actions.count(0),1);self.assertGreaterEqual(actions.count(2),3)
+        self.assertFalse(device.swipes or device.taps);self.assertIsNone(runner.held_joystick)
+
     def test_three_maps_and_hero_variants_select_distinct_assets(self):
         for family,expected in [('f1001',(7500,4000)),('f1002',None),('f1003',(12237,5788))]:
             for key in (family,'S_'+family):
@@ -28,6 +64,29 @@ class NewMapTests(unittest.TestCase):
                 if expected:self.assertEqual(tuple(nav.world_size),expected)
                 self.assertGreater(nav.grid.sum(),1000)
                 self.assertIsNone(navigator_for_config(dict(catalog_id=key,avoidance_mode='Off')))
+
+    def test_optional_stop_rejected_input_is_bounded_and_never_claims_clearance(self):
+        import threading,time
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=1;return self.elapsed
+        capture=SimpleNamespace(joystick=True,stopped=threading.Event(),status=None,
+            joystick_touch=Mock(),latest=lambda **kw:(scene(),time.monotonic()),close=Mock())
+        class VideoDevice(Device):
+            def start_capture(self,size):return capture
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=VideoDevice([scene()]);logs=[];runner=Runner(device,cfg,Clock(),lambda k,v:logs.append(v) if k=='log' else None)
+        runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',return_value=(390,750)),\
+             patch('legion.held_joystick.HeldJoystick.steer',return_value=False):
+            self.assertFalse(runner.clear_approach(0))
+        self.assertTrue(any('Mob clearance unverified' in s for s in logs))
+        capture.joystick_touch.assert_not_called();self.assertFalse(device.taps or device.swipes)
 
     def test_dim_scenery_matches_independent_user_coordinate_and_rejects_wrong_map(self):
         im=Image.open(Path(__file__).parent/'fixtures/dim-mine-clearing.png')

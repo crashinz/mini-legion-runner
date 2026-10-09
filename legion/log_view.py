@@ -9,7 +9,7 @@ DIAGNOSTIC_PREFIXES = (
     'Reverse route', 'Local avoidance snapshots', 'Fight ended before movement',
     'Waiting for a visible joystick', 'Mob stop:', 'Returning DG Goal',
     'Top confirmed;', 'Rechecking the previous skull', 'Row is moving;',
-    'Scroll jumped', 'Still locating the top',
+    'Scroll jumped', 'Still locating the top', 'Joystick input not sent:',
 )
 
 

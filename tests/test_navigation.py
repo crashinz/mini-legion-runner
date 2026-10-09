@@ -14,6 +14,25 @@ from test_runner import config, fixture, Device, FastControl
 
 
 class MapTests(unittest.TestCase):
+    def test_manual_ragmar_registers_upper_scenery_when_boss_hud_absent(self):
+        from legion.navigation import registration_mask
+        from legion.combat_panel import boss_bar
+        from pathlib import Path
+        image=Image.open(Path(__file__).parent/'fixtures/rage-manual-ragmar.png')
+        self.assertFalse(boss_bar(image))
+        mask=registration_mask(image.size,PANEL,image)
+        self.assertTrue(mask[150,350]);self.assertFalse(mask[50,50]);self.assertFalse(mask[150,650])
+        with patch('legion.combat_panel.boss_bar',return_value=True):
+            covered=registration_mask(image.size,PANEL,image)
+        self.assertFalse(covered[150,350])
+        nav=MapNavigator(assets()/'navigation/rageabyss.npz')
+        view=nav.locate(image,PANEL)
+        self.assertIsNotNone(view)
+        self.assertGreaterEqual(view.inliers,18)
+        position=(view.screen_to_map@np.array([390,735,1]))/60
+        self.assertLess(np.linalg.norm(position-[26.5,44.5]),1)
+        self.assertIsNone(MapNavigator(assets()/'navigation/dim-mine.npz').locate(image,PANEL))
+
     def test_failed_coordinate_proposal_does_not_postpone_global_recovery(self):
         nav=MapNavigator(assets()/'navigation'/'rageabyss.npz')
         nav.coordinate_reference=(np.array([25,41]),np.array([[.958,0,1179.117],[0,.958,1811.036]]))

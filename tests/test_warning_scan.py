@@ -431,6 +431,7 @@ class FastScanTests(unittest.TestCase):
         self.assertFalse(tracker.thread.is_alive());self.assertIsNone(tracker.error)
         self.assertGreater(tracker.matches,0)
         scanner.set_reference.assert_called()
+        navigator.reset.assert_not_called()  # Preserve the caller's verified approach hint.
 
     def reference_scene(self):
         noise=np.random.default_rng(12).integers(-25,26,(1387,780,1))

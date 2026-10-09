@@ -219,7 +219,7 @@ class Runner:
         if self.panel_policy.hidden:
             if not dungeon or expand is None:
                 raise RunError('Combat screen or collapsed DG Goal control is covered; waiting.')
-        else:self.ensure_dungeon_screen(image)
+        elif not dungeon or hit is None:self.ensure_dungeon_screen(image)
         self.combat_checked_image=image
 
     def log(self, text):
@@ -721,11 +721,7 @@ class Runner:
             if now-self.last_stale_warning_log>2:
                 self.log('Warning detected, but the image became too old to use. Refreshing before movement.')
                 self.last_stale_warning_log=now
-        if points and not (continuing and self.held_joystick.purpose==plan.purpose):
-            reaction=(f'; {time.monotonic()-self.warning_observed_at:.2f}s since confirmed flash' if self.warning_observed_at is not None else '')
-            self.log(f'Movement input ({plan.purpose}): {"joystick toward" if gesture else "ground"} {plan.destination}; {len(plan.party)} friendly positions visible; '+
-                     ('planned destination has estimated clearance' if plan.whole_party_clear else 'moving farther out')+
-                     f'; frame age {time.monotonic()-self.capture_started:.2f}s{reaction}. Input attempt; damage avoidance unverified.')
+        announce_input=bool(points and not (continuing and self.held_joystick.purpose==plan.purpose))
         sent=0
         self.first_warning_input_at=None
         self.last_input_kind=None
@@ -752,6 +748,14 @@ class Runner:
                     except InputNotReady:
                         self.held_joystick.release()
                     if not held:
+                        self.first_warning_input_at=self.last_input_started=None
+                        # Rejected plans must not consume the retry budget or
+                        # masquerade as delivered movement in the log.
+                        self.dodging.last_move=-float('inf')
+                        self.dodging.attempts=max(0,self.dodging.attempts-1)
+                        if now-self.last_stale_warning_log>2:
+                            self.log(f'Joystick input not sent: frame age {time.monotonic()-self.capture_started:.2f}s or control not ready; refreshing.')
+                            self.last_stale_warning_log=now
                         self.record_warning(image,plan,processing,0)
                         return plan
                 else:
@@ -789,6 +793,9 @@ class Runner:
             sent+=1
             self.warning_taps+=1
         if sent:
+            if announce_input:
+                reaction=(f'; {self.first_warning_input_at-self.warning_observed_at:.2f}s since confirmed flash' if self.warning_observed_at is not None else '')
+                self.log(f'Movement sent ({plan.purpose}): {"held joystick toward" if self.held_joystick and gesture else "joystick toward" if gesture else "ground"} {plan.destination}; frame age {self.first_warning_input_at-self.capture_started:.2f}s{reaction}. Damage avoidance unverified.')
             if self.movement.pending is None:self.last_movement_result=None
             self.movement.started(plan,self.first_warning_input_at)
         self.record_warning(image,plan,processing,sent)
@@ -855,6 +862,10 @@ class Runner:
                 self.control.wait(.25)
                 continue
             hidden=self.panel_policy.hidden
+            # Dispatch from this fresh frame before list/portrait matching.
+            # Matching every row first previously aged all warning plans past
+            # the direct joystick's 400ms input limit.
+            plan=self.observe_warning(image)
             visible={} if hidden else self.visible(image,only=index)
             defeated=index in visible and self.row_status(image,index,visible[index])[0]=='skull'
             consecutive=consecutive+1 if defeated else 0
@@ -864,8 +875,9 @@ class Runner:
             boss_visible=boss_bar(image)
             # Warning evaluation and movement own this frame before an optional
             # skull inspection can open a panel over the floor.
-            plan=self.observe_warning(image) if not defeated else None
-            action=self.panel_policy.update(boss_visible,time.monotonic(),boss=boss_visible)
+            from .preclear import enemy_bars
+            enemies=boss_visible or (enemy_bars(image,None if hidden else self.cfg['panel']) if not self.panel_policy.boss_seen else 0)
+            action=self.panel_policy.update(enemies,time.monotonic(),boss=boss_visible,framed_enemies=True)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
             warning_pending=getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
             if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and not warning_pending and self.fast_warning_mask is None:
@@ -1107,12 +1119,15 @@ class Runner:
         self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
         planned=False;go_started=False;go_travel=False;last_go_position=None;previous_go_cell=None
-        position_lost_at=None;lossless_position=False
+        position_lost_at=None;lossless_position=False;movement_wait_since=None
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
                 factory=getattr(self.adb,'start_travel_capture',self.adb.start_capture)
                 self.live_capture=factory(self.native_size);self.last_video_frame=0.
+                if getattr(self.live_capture,'joystick',False) is True:
+                    from .held_joystick import HeldJoystick
+                    self.held_joystick=HeldJoystick(self.live_capture,self.control)
             while True:
                 image=self.position_screen() if lossless_position else self.screen()
                 self.ensure_combat_screen(image)
@@ -1163,6 +1178,7 @@ class Runner:
                 reason=('waiting for visible scenery to match the dungeon map' if view is None else
                         'waiting for readable, consistent minimap coordinates on matched walkable ground' if anchor is None else None)
                 if world is None:
+                    if self.held_joystick:self.held_joystick.release()
                     if position_lost_at is None:position_lost_at=now
                     if now-position_lost_at>=15:
                         self.log(f'Boss {index+1}: mob-stop position still unverified after fresh screenshots; skipping this optional stop and continuing with Go. Mob clearance unverified.')
@@ -1203,6 +1219,8 @@ class Runner:
                 bar_details={}
                 enemies=enemy_bars(image,panel,details=bar_details)
                 phase=state.update(world,now,enemies)
+                if self.held_joystick and phase not in ('stop','return'):
+                    self.held_joystick.release()
                 if phase=='settle' and world is not None and now-last_status>=5:
                     self.log(f"Mob stop: waiting for trailing mobs; {enemies} enemy bar(s), "
                              f"{bar_details.get('friendly_pets',0)} recognized pet bar(s) ignored.")
@@ -1214,6 +1232,10 @@ class Runner:
                     self.log(f'Boss {index+1}: waited for trailing mobs and saw no framed enemy HP bars for three seconds; continuing to boss.')
                     return True
                 if phase in ('stop','return') and anchor is not None:
+                    if movement_wait_since is None:movement_wait_since=now
+                    if now-movement_wait_since>=15:
+                        self.log(f'Boss {index+1}: no fresh verified joystick input for the optional mob stop; continuing with Go. Mob clearance unverified.')
+                        return False
                     danger=np.zeros((image.height,image.width),np.uint8)
                     plan=DodgePlan('candidate',danger,anchor,mapped_ground=view.walkable,screen_to_map=view.screen_to_map,purpose='preclear')
                     result=waypoint(image,plan,view,nav,state.hold,panel,danger,joystick=True)
@@ -1227,6 +1249,7 @@ class Runner:
                         # selecting an actor or sending a ground tap.
                         if center is not None:gesture=(*center,*center,625)
                     if gesture is None:
+                        if self.held_joystick:self.held_joystick.release()
                         reason=('waiting for a visible walkable waypoint toward the mob stop' if not result and phase!='stop' else
                                 'waiting for the visible joystick and a straight walkable route')
                     if gesture and now-state.last_input>=.08:
@@ -1234,7 +1257,16 @@ class Runner:
                         self.control.check()
                         if time.monotonic()-self.capture_started<=.9:
                             x1,y1,x2,y2,ms=gesture;factor=self.native_size[0]/780
-                            self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
+                            if self.held_joystick:
+                                from .capture import InputNotReady
+                                try:sent=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,'preclear')
+                                except InputNotReady:
+                                    self.held_joystick.release();sent=False
+                                if not sent:
+                                    self.control.wait(.05);continue
+                                if phase=='stop':self.held_joystick.release()
+                            else:self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
+                            movement_wait_since=None
                             self.control.check();state.last_input=self.control.active_time()
                             if phase=='return' and state.last_input-last_travel_log>=5:
                                 cell=((world-30)/nav.cell_size).round(1).tolist()
@@ -1255,6 +1287,7 @@ class Runner:
                 self.control.wait(.05)
         finally:
             self.in_combat=False
+            if self.held_joystick:self.held_joystick.close();self.held_joystick=None
             if self.live_capture:self.live_capture.close();self.live_capture=None
 
     def run(self):

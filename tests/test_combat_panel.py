@@ -68,7 +68,7 @@ class CombatPanelTests(unittest.TestCase):
              patch('legion.engine.panel_control',return_value=object()) as locate:
             runner.ensure_combat_screen(image)
             self.assertEqual([call.args[2] for call in locate.call_args_list],['collapse'])
-            runner.ensure_dungeon_screen.assert_called_once_with(image)
+            runner.ensure_dungeon_screen.assert_not_called()
         with patch('legion.engine.dungeon_visible',return_value=True), \
              patch('legion.engine.panel_control',side_effect=[None,object()]) as locate:
             runner.ensure_combat_screen(image)
@@ -198,7 +198,28 @@ class CombatPanelTests(unittest.TestCase):
         with patch('legion.engine.boss_bar',return_value=False):runner.wait_with_avoidance(7)
         self.assertEqual(runner.visible.call_count,2)
         runner.toggle_boss_panel.assert_called_once()
-        runner.seek.assert_not_called();runner.observe_warning.assert_called_once()
+        runner.seek.assert_not_called();self.assertEqual(runner.observe_warning.call_count,3)
+
+    def test_manual_combat_uses_framed_enemy_bars_without_large_boss_hud(self):
+        p=PanelPolicy()
+        self.assertIsNone(p.update(1,0,boss=False,framed_enemies=True))
+        self.assertEqual(p.update(1,.1,boss=False,framed_enemies=True),'collapse')
+        p.changed(True,.1)
+        for t in (1,8,20,40):self.assertIsNone(p.update(1,t,boss=False,framed_enemies=True))
+        self.assertEqual(p.update(0,42,boss=False,framed_enemies=True),'expand')
+
+    def test_movement_dispatch_precedes_slow_list_matching(self):
+        from types import SimpleNamespace
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        runner=Runner(Device([scene()]),cfg,FastControl())
+        runner.ensure_combat_screen=Mock()
+        order=[]
+        runner.observe_warning=lambda image:order.append('movement') or SimpleNamespace(state='clear')
+        def visible(*args,**kwargs):
+            order.append('list');raise Stopped()
+        runner.visible=visible
+        with self.assertRaises(Stopped):runner.wait_with_avoidance(0)
+        self.assertEqual(order,['movement','list'])
 
     def test_warning_is_evaluated_before_panel_and_prevents_toggle(self):
         from types import SimpleNamespace
