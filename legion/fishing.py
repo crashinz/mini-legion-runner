@@ -11,7 +11,7 @@ from PIL import Image
 from .config import assets
 from .vision import normalized
 from .adb import DeviceError
-from .capture import FastCapture
+from .capture import FastCapture,InputNotReady
 
 
 @lru_cache(maxsize=16)
@@ -326,6 +326,7 @@ class FishingRunner:
         feed=FastCapture(self.adb,native.size,touch=True)
         vision=Vision();aim=Aim();stamp=0.;pending=None;reported=0;status=None;preview_at=0.;missing_at=time.monotonic();diagnostic_at=0.;seen=0;recognized=0
         self.emit('log','Fishing: direct video and fast Pull input. F8 pauses; F9 stops.')
+        connection_status=None;generation=feed.reconnections
         try:
             while not self.policy.done:
                 was_paused=self.control.paused.is_set();self.control.check()
@@ -333,9 +334,18 @@ class FishingRunner:
                 if self.policy.phase=='ready':self.control.check_boundary()
                 frame=feed.latest(after=stamp,max_age=.35)
                 if frame is None:
-                    if time.monotonic()-missing_at>12:
+                    if feed.error:raise DeviceError(str(feed.error))
+                    message=feed.status or 'Connecting fishing video and fast input...'
+                    if message!=connection_status:
+                        connection_status=message;status=None
+                        self.emit('stage',message);self.emit('log',message)
+                    if time.monotonic()-missing_at>30:
                         raise DeviceError('Fishing needs fresh direct video and fast input. '+str(feed.status or 'No fresh frames received.'))
                     self.control.wait(.01);continue
+                if generation!=feed.reconnections:
+                    generation=feed.reconnections;aim=Aim();pending=None;vision=Vision()
+                    self.emit('log','Fishing connection restored; checking the current screen before any input.')
+                connection_status=None
                 native,stamp=frame;missing_at=time.monotonic()
                 image=normalized(native);self.last_image=image;obs=vision.observe(image)
                 seen+=1;recognized+=int(obs.gauge is not None)
@@ -361,7 +371,11 @@ class FishingRunner:
                     if time.monotonic()-stamp>.25:pending=None;continue
                     if action[0]=='pull' and time.monotonic()-aim.decision_at>.015:
                         pending=None;continue
-                    x,y=action[1];feed.tap(x*native.width/780,y*native.height/image.height)
+                    x,y=action[1]
+                    try:feed.tap(x*native.width/780,y*native.height/image.height)
+                    except InputNotReady:
+                        aim=Aim();pending=None
+                        continue
                     self.policy.sent(action[0],self.control.active_time());pending=None
                     self.emit('log',f'Fishing action: {action[0]}; frame age {round((time.monotonic()-stamp)*1000)} ms.')
                     if action[0]=='pull':

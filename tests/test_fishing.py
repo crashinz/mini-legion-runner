@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from legion.fishing import Aim,BounceAim,Gauge,Policy,Screen,Vision,FishingRunner,reflected
-from legion.capture import FastCapture
+from legion.capture import FastCapture,InputNotReady
 from legion.adb import DeviceError
 from legion.session import Session
 
@@ -213,6 +213,10 @@ class FishingTests(unittest.TestCase):
         f.stopped.set()
         with self.assertRaises(DeviceError):f.tap(620,1030)
         f.touch_connection.sendall.assert_called_once()
+        f.stopped.clear();f.touch_connection.sendall.side_effect=OSError('write interrupted')
+        with self.assertRaisesRegex(DeviceError,'delivery is unknown') as error:f.tap(620,1030)
+        self.assertNotIsInstance(error.exception,InputNotReady)
+        self.assertEqual(f.touch_connection.sendall.call_count,2)
 
     def test_fishing_session_counts_and_persists_activity(self):
         session=Session({'activity':'Fishing'})
@@ -220,7 +224,7 @@ class FishingTests(unittest.TestCase):
         self.assertEqual(session.snapshot()['completed'],1)
         self.assertEqual(session.snapshot()['label'],'Fishing')
 
-    def _check_recorded_worker(self,result_fixture,delay_first_pull=False):
+    def _check_recorded_worker(self,result_fixture,delay_first_pull=False,disconnect=None):
         # Exercise the actual worker with recorded pixels, not precomputed detections.
         with np.load(FIXTURES/'b.npz') as data:
             frames=[]
@@ -230,13 +234,27 @@ class FishingTests(unittest.TestCase):
                 frames.append(Image.fromarray(rgb))
         reward=Image.open(FIXTURES/result_fixture);menu=Image.open(FIXTURES/'free.png')
         clock=SimpleNamespace(now=10.);calls=[];tap_times=[];feed=Mock();feed.index=0
+        feed.reconnections=0;feed.error=None;feed.status='Reconnecting fishing input'
+        recovery=SimpleNamespace(gap=6 if disconnect=='startup' else 0,triggered=False)
         def latest(**kwargs):
             clock.now+=1/30
             if clock.now>21:raise AssertionError('Fishing worker stalled')
+            if recovery.gap:
+                recovery.gap-=1
+                if not recovery.gap:
+                    feed.reconnections+=1
+                    # Supply a complete moving segment after recovery, rather
+                    # than running out of this short fixture and freezing it.
+                    if disconnect=='before_pull':feed.index=0
+                return None
             im=frames[min(feed.index,len(frames)-1)] if not calls else reward if len(calls)==1 else menu
             feed.index+=1
             return im,clock.now-.04
-        def tap(x,y):calls.append((x,y));tap_times.append(clock.now)
+        def tap(x,y):
+            if disconnect in ('before_pull','after_pull') and not recovery.triggered:
+                recovery.triggered=True;recovery.gap=6
+                if disconnect=='before_pull':raise InputNotReady('connection closed before sending')
+            calls.append((x,y));tap_times.append(clock.now)
         feed.latest.side_effect=latest;feed.tap.side_effect=tap
         original_next=Policy.next;delayed=[]
         def policy_next(policy,*args):
@@ -252,6 +270,9 @@ class FishingTests(unittest.TestCase):
             runner=FishingRunner(adb,{'fishing_runs':1},ctrl,lambda k,v:events.append((k,v)))
             runner.run()
         self.assertEqual(len(calls),2);self.assertEqual(runner.policy.pulls,1)
+        if disconnect:
+            self.assertEqual(feed.reconnections,1)
+            self.assertTrue(any('connection restored' in str(v) for k,v in events))
         if delay_first_pull:
             self.assertTrue(delayed);self.assertGreater(tap_times[0],delayed[0]+.030)
         self.assertGreaterEqual(tap_times[1]-tap_times[0],5)
@@ -270,6 +291,15 @@ class FishingTests(unittest.TestCase):
 
     def test_worker_discards_pull_delayed_after_prediction(self):
         self._check_recorded_worker('reward.png',delay_first_pull=True)
+
+    def test_worker_waits_for_startup_recovery(self):
+        self._check_recorded_worker('reward.png',disconnect='startup')
+
+    def test_worker_reobserves_after_disconnect_before_unsent_pull(self):
+        self._check_recorded_worker('reward.png',disconnect='before_pull')
+
+    def test_worker_preserves_sent_pull_across_reconnection(self):
+        self._check_recorded_worker('reward.png',disconnect='after_pull')
 
 
 if __name__=='__main__':unittest.main()

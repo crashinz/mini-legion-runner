@@ -24,6 +24,10 @@ class DelayedVideo(DeviceError):
     """A connected encoder is no longer delivering usable combat frames."""
 
 
+class InputNotReady(DeviceError):
+    """No touch bytes were sent; wait for a fresh connection and observation."""
+
+
 class FreshnessWatch:
     def __init__(self):
         self.delayed_since = None
@@ -98,6 +102,7 @@ class FastCapture:
     def latest(self, after=0., max_age=.4):
         with self.lock:
             frame, fallback = self.frame, self.fallback
+            if self.touch and self.touch_connection is None:return None
         if self.stopped.is_set():
             return None
         if fallback is not None:
@@ -246,11 +251,14 @@ class FastCapture:
         if not (0<=x<width and 0<=y<height):raise DeviceError('Touch outside the game.')
         with self.lock:
             if self.stopped.is_set() or self.touch_connection is None or self.frame is None:
-                raise DeviceError('Fast fishing input is not connected.')
+                raise InputNotReady('Fast fishing input is reconnecting; no tap was sent.')
             packets=b''.join(struct.pack('>BBQiiHHHII',2,action,0xffffffffffffffff-1,
                 round(x),round(y),width,height,65535 if action==0 else 0,0,0) for action in (0,1))
             try:self.touch_connection.sendall(packets)
-            except OSError as exc:raise DeviceError(f'Fast fishing input failed: {exc}') from exc
+            except OSError as exc:
+                # sendall may have delivered part or all of the click. Do not
+                # turn an uncertain delivery into an automatic duplicate Pull.
+                raise DeviceError(f'Fishing input delivery is unknown; stopped to avoid a duplicate tap: {exc}') from exc
 
     def _cleanup(self):
         with self.lock:
@@ -297,8 +305,10 @@ class FastCapture:
 
     def _run(self):
         failure = None
+        consecutive_failures = 0
         while not self.stopped.is_set():
             delayed = False
+            previous_frames = self.decoded_frames
             try:
                 self._stream()
             except DelayedVideo as exc:
@@ -308,15 +318,24 @@ class FastCapture:
                 failure = str(exc)
             finally:
                 self._cleanup()
-            if not delayed or self.stopped.is_set():
+            if self.stopped.is_set():break
+            if self.touch:
+                consecutive_failures = 1 if self.decoded_frames>previous_frames else consecutive_failures+1
+                if consecutive_failures>=3:
+                    self.error = f'Fishing connection failed after 3 consecutive attempts: {failure}'
+                    self.status = self.error
+                    return
+            elif not delayed:
                 break
-            # Retry our own video-only connection, never restart LDPlayer or
-            # reset the encounter. No stale image is relabeled as fresh.
+            # Retry only our helper connection, never LDPlayer or the game.
+            # No stale image is relabeled as fresh; fishing also needs a new
+            # control socket and never enters the video-only fallback below.
             self.reconnections += 1
             self.last_recovery = failure
-            self.status = ('Capture delayed: avoidance has no fresh video. '
-                           'Reconnecting the video feed automatically.')
-            if self.stopped.wait(.5):
+            self.status = (f'Fishing connection interrupted ({failure}); reconnecting automatically '
+                           f'({consecutive_failures}/2).' if self.touch else
+                           'Capture delayed: avoidance has no fresh video. Reconnecting the video feed automatically.')
+            if self.stopped.wait(.5*consecutive_failures if self.touch else .5):
                 return
             self.scid = f'{secrets.randbits(31):08x}'
             self.remote_pid = None
@@ -327,6 +346,7 @@ class FastCapture:
         with self.lock:
             if self.stopped.is_set():
                 return
+            if self.touch:return
             self.status = f'Capture: direct feed unavailable ({failure}); using slower screenrecord fallback.'
             try:
                 self.fallback = LiveCapture(self.adb.executable, self.adb.serial, self.size)

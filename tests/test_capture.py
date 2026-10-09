@@ -11,6 +11,39 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_fishing_startup_failure_reconnects_without_slow_fallback(self):
+        calls=[];connected=threading.Event();release=threading.Event()
+        def stream(capture):
+            calls.append(capture.scid)
+            if len(calls)==1:raise DeviceError('Direct video helper did not produce a stream.')
+            with capture.lock:
+                capture.touch_connection=Mock();capture.frame=('fresh',100)
+            connected.set();release.wait(2);capture.stopped.set()
+        with patch.object(FastCapture,'_stream',stream),patch.object(FastCapture,'_cleanup'),patch('legion.capture.LiveCapture') as fallback:
+            capture=FastCapture(SimpleNamespace(),(900,1600),touch=True)
+            try:
+                self.assertTrue(connected.wait(3));self.assertEqual(capture.reconnections,1)
+                self.assertNotEqual(calls[0],calls[1])
+                with patch('legion.capture.time.monotonic',return_value=100.1):
+                    self.assertEqual(capture.latest(),('fresh',100))
+            finally:release.set();capture.close()
+            fallback.assert_not_called()
+
+    def test_fishing_persistent_failure_is_bounded_and_never_uses_fallback(self):
+        with patch.object(FastCapture,'_stream',side_effect=DeviceError('no stream')) as stream,patch.object(FastCapture,'_cleanup'),patch('legion.capture.LiveCapture') as fallback:
+            capture=FastCapture(SimpleNamespace(),(900,1600),touch=True);capture.thread.join(4)
+            self.assertFalse(capture.thread.is_alive());self.assertEqual(stream.call_count,3)
+            self.assertEqual(capture.reconnections,2);self.assertIn('3 consecutive attempts',capture.error)
+            self.assertIsNone(capture.latest());fallback.assert_not_called();capture.close()
+
+    def test_stop_during_fishing_reconnect_cancels_retries(self):
+        failed=threading.Event()
+        def stream(capture):failed.set();raise DeviceError('no stream')
+        with patch.object(FastCapture,'_stream',stream),patch.object(FastCapture,'_cleanup'),patch('legion.capture.LiveCapture') as fallback:
+            capture=FastCapture(SimpleNamespace(),(900,1600),touch=True)
+            self.assertTrue(failed.wait(2));capture.close()
+            self.assertFalse(capture.thread.is_alive());fallback.assert_not_called()
+
     def test_queued_video_is_drained_without_waiting_or_unbounded_reads(self):
         connection=Mock();stop=threading.Event()
         connection.recv.side_effect=[b'next',b'newest']
@@ -105,6 +138,7 @@ class CaptureTests(unittest.TestCase):
         capture.lock = threading.Lock(); capture.stopped = threading.Event()
         capture.frame = (Image.new('RGB', (30, 40)), 10.)
         capture.fallback = None
+        capture.touch = False
         with patch('legion.capture.time.monotonic', return_value=10.2):
             self.assertIsNotNone(capture.latest(after=9))
             self.assertIsNone(capture.latest(after=10))

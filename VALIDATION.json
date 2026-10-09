@@ -7479,6 +7479,120 @@
       "archive_sha256": "63b0e02fb6aa73dcbd39e37d9c01f0050a776beeb76de261e626c903b90222cd"
     },
     "source_sha256": "f572ad0752deda93a4fe1cf02128aca080ced55ef0a41af7932beb865d5dc051",
-    "limitation": "No new live attempt consumed. Interpolated S timing is a replay estimate, not a live catch. The failed run did not log its prediction method, so the exact input error cannot be reconstructed; repeat live accuracy remains unverified."
+    "limitation": "No new live attempt consumed. Interpolated S timing is a replay estimate, not a live catch. The failed run did not log its prediction method, so the exact input error cannot be reconstructed; repeat live accuracy remains unverified.",
+    "subsequent_live_validation": {
+      "s_pond_successful_pulls": 6,
+      "s_pond_confirmed_catches": 6,
+      "startup_errors_before_pull": 1,
+      "confirmed_by": "Recordings and runner log; user confirmed manually closing some rewards and automatic confirmation working when left alone.",
+      "five_second_confirmation": "Confirmed in two untouched recorded results; accepted by user.",
+      "recording_times": [
+        "220153",
+        "220928",
+        "221015",
+        "221052",
+        "221124",
+        "221239"
+      ],
+      "scope": "Small sample of S Pond runs; does not establish all-pond or long-run accuracy."
+    }
+  },
+  "fishing_connection_recovery_0.3.0rc30": {
+    "version": "0.3.0rc30",
+    "date": "2026-10-08",
+    "tests": 37,
+    "result": "PASS",
+    "report": "test-output/rc30/tests.txt",
+    "changes": [
+      "Fishing reconnects its direct video and control sockets after transient startup or stream failures; no slower capture fallback.",
+      "Three consecutive connection failures and a 30-second no-fresh-video bound produce a visible error.",
+      "Fresh vision and motion tracking after recovery; an already sent Pull remains pending its result.",
+      "Known unsent input races reobserve before another action; uncertain socket-write delivery stops rather than replaying input.",
+      "Fishing timing and five-second reward pause unchanged."
+    ],
+    "live_startup_recovery": {
+      "result": "PASS",
+      "recovered_after_injected_startup_failure": true,
+      "opens": 2,
+      "new_session": true,
+      "input_connected": true,
+      "taps": 0,
+      "stats": {
+        "clock": "android-uptime estimate",
+        "clock_uncertainty_seconds": 0.0670000000204891,
+        "latest_source_age_seconds": 0.11,
+        "decoded_frames": 2,
+        "reconnections": 1,
+        "last_recovery": "Injected startup failure for read-only recovery check",
+        "fallback": false
+      },
+      "helper_closed": true
+    },
+    "live_stream_disconnect": {
+      "result": "PASS",
+      "fresh_frame": true,
+      "new_session": true,
+      "new_control": true,
+      "input_connected": true,
+      "taps": 0,
+      "stats": {
+        "clock": "android-uptime estimate",
+        "clock_uncertainty_seconds": 0.08200000015087426,
+        "latest_source_age_seconds": 0.114,
+        "decoded_frames": 5,
+        "reconnections": 1,
+        "last_recovery": "[WinError 10058] A request to send or receive data was disallowed because the socket had already been shut down in that direction with a previous shutdown call",
+        "fallback": false
+      },
+      "helper_closed": true,
+      "forward_removed": true
+    },
+    "packaging": {
+      "version": "0.3.0rc30",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1211,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc30",
+      "executable_sha256": "1bce42341e271a8927e90a20bc3f9c27586ca25c314621985ff3c24ea12b94de",
+      "archive_sha256": "bdde6a2e8b75775029f3912d2a41b979e59f6dc1d19fea0baaaf75d028a41b85"
+    },
+    "source_sha256": {
+      "legion/capture.py": "d93bfb7e9f3f9cc6b4cd35dea83b9edc47b08f06bade7b63c623bf0032c2340d",
+      "legion/fishing.py": "b339b0ddd68116253bb2422e7de1a3d1befae8fd95a4a2ab39fdb5f8233faa2e"
+    },
+    "limits": [
+      "No live fishing attempt or dungeon entry consumed.",
+      "Injected read-only connection faults verify recovery on LDPlayer; uncertain input delivery deliberately requires attention."
+    ]
   }
 }
