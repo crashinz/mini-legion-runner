@@ -1067,6 +1067,14 @@ class Runner:
                 self.log(f'Boss {index+1}: row changed before clicking; automatically finding and verifying it again ({attempt+1}/3).')
                 self.control.wait(.35)
 
+    def position_screen(self):
+        """Use the normal lossless screen path for a failed travel reading."""
+        was_in_combat=self.in_combat
+        try:
+            self.in_combat=False
+            return self.screen()
+        finally:self.in_combat=was_in_combat
+
     def clear_approach(self,index):
         """Move to a saved/route-derived staging point, then wait for mobs.
 
@@ -1099,13 +1107,15 @@ class Runner:
         self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
         planned=False;go_started=False;go_travel=False;last_go_position=None;previous_go_cell=None
+        position_lost_at=None;lossless_position=False
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
                 factory=getattr(self.adb,'start_travel_capture',self.adb.start_capture)
                 self.live_capture=factory(self.native_size);self.last_video_frame=0.
             while True:
-                image=self.screen();self.ensure_combat_screen(image)
+                image=self.position_screen() if lossless_position else self.screen()
+                self.ensure_combat_screen(image)
                 now=self.control.active_time()
                 if boss_bar(image):
                     self.log(f'Boss {index+1}: boss already engaged; ending the mob-clearing stage without claiming clearance.')
@@ -1151,7 +1161,17 @@ class Runner:
                 anchor=leader.locate(image,view,self.capture_started) if view is not None else None
                 world=view.screen_to_map@np.array([*anchor,1.]) if anchor is not None else None
                 reason=('waiting for visible scenery to match the dungeon map' if view is None else
-                        'waiting for two readable, consistent minimap coordinate readings' if anchor is None else None)
+                        'waiting for readable, consistent minimap coordinates on matched walkable ground' if anchor is None else None)
+                if world is None:
+                    if position_lost_at is None:position_lost_at=now
+                    if now-position_lost_at>=15:
+                        self.log(f'Boss {index+1}: mob-stop position still unverified after fresh screenshots; skipping this optional stop and continuing with Go. Mob clearance unverified.')
+                        return False
+                    if now-position_lost_at>=2 and not lossless_position:
+                        lossless_position=True;leader=LeaderPosition(max_gap=1.5)
+                        self.log(f'Boss {index+1}: video position unreadable; checking fresh lossless screenshots for the mob stop.')
+                        continue
+                else:position_lost_at=None
                 if world is not None and not planned:
                     if checkpoint is not None:
                         target=staging_point(nav,checkpoint)

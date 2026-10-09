@@ -83,6 +83,14 @@ class LeaderTests(unittest.TestCase):
             self.assertEqual(read_coordinates(self.image(label)),expected)
         self.assertIsNone(read_coordinates(Image.new('RGB',(780,1387))))
 
+    def test_live_rage_stop_coordinate_survives_video_compression(self):
+        for label in ('105-28-video','105-28-lossless'):
+            image=self.image(label)
+            self.assertEqual(read_coordinates(image),(105,28))
+            # A covered digit must not reuse the preceding cached reading.
+            ImageDraw.Draw(image).rectangle((636,280,646,313),fill='black')
+            self.assertIsNone(read_coordinates(image))
+
     def test_repeated_label_cache_does_not_reuse_a_changed_or_covered_coordinate(self):
         image=self.image('18-52')
         for _ in range(3):self.assertEqual(read_coordinates(image),(18,52))
@@ -346,6 +354,60 @@ class MobClearTests(unittest.TestCase):
         self.assertEqual(device.taps,[]);self.assertEqual(len(device.swipes),1)
         self.assertEqual(device.swipes[0][-1],625)
         self.assertFalse(runner.in_combat)
+
+    def test_unreadable_video_position_recovers_with_lossless_screens(self):
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=.5;return self.elapsed
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=Device([scene()]);logs=[]
+        runner=Runner(device,cfg,Clock(),lambda k,v:logs.append(v) if k=='log' else None)
+        runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
+        runner.start_encounter=Mock()
+        original=runner.position_screen;recovery=[]
+        def fresh():
+            recovery.append(1);return original()
+        runner.position_screen=fresh
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',side_effect=lambda *args:(390,750) if len(recovery)>=2 else None),\
+             patch('legion.preclear.enemy_bars',return_value=0):
+            self.assertTrue(runner.clear_approach(0))
+        self.assertGreaterEqual(len(recovery),2)
+        self.assertTrue(any('lossless' in text for text in logs))
+        runner.start_encounter.assert_not_called()
+        self.assertEqual(len(device.swipes),1);self.assertFalse(runner.in_combat)
+
+    def test_optional_stop_does_not_wait_forever_for_unverifiable_position(self):
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=1;return self.elapsed
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=Device([scene()]);logs=[];ctrl=Clock()
+        runner=Runner(device,cfg,ctrl,lambda k,v:logs.append(v) if k=='log' else None)
+        runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
+        nav=Mock();nav.locate.return_value=None
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False):
+            self.assertFalse(runner.clear_approach(0))
+        self.assertLess(ctrl.elapsed,20);self.assertFalse(device.swipes or device.taps)
+        self.assertTrue(any('Mob clearance unverified' in text for text in logs))
+        self.assertFalse(any('saw no framed enemy' in text for text in logs))
+
+    def test_position_screen_bypasses_video_and_restores_state_after_stop(self):
+        from legion.engine import Runner,Stopped
+        from test_runner import config,Device,FastControl
+        runner=Runner(Device([scene()]),config(),FastControl());runner.in_combat=True
+        runner.live_capture=Mock(status=None)
+        runner.position_screen();runner.live_capture.latest.assert_not_called()
+        self.assertTrue(runner.in_combat)
+        runner.control.stop.set()
+        with self.assertRaises(Stopped):runner.position_screen()
+        self.assertTrue(runner.in_combat)
 
     def test_runner_saved_skip_has_no_capture_or_input(self):
         from legion.engine import Runner

@@ -8222,5 +8222,112 @@
       "Eight successes across four ponds do not establish a long-run catch rate."
     ],
     "changes": "No code or timing settings changed; retain rc34."
+  },
+  "rage_approach_coordinate_recovery_0.3.0rc35": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc35",
+    "tests": {
+      "count": 463,
+      "result": "PASS",
+      "report": "test-output/rc35/tests.txt"
+    },
+    "observed_failure": {
+      "stage": "RageAbyss Hero first-boss optional mob stop",
+      "coordinates": [
+        105,
+        28
+      ],
+      "cause": "Compressed digit 1 scored 0.816 below unchanged 0.82 numeric confidence cutoff; normal lossless screenshot read it correctly.",
+      "read_only_video_diagnostic": {
+        "frames": 88,
+        "scenery_matches": 88,
+        "readable_coordinate_labels_before_fix": 0
+      }
+    },
+    "changes": [
+      "Added the independently checked compressed 1 glyph; numeric confidence and ambiguity margins unchanged.",
+      "After two seconds without a verified travel position, use fresh lossless screenshots through the rest of this optional stage.",
+      "After 15 seconds still unverified, return to ordinary Go without claiming mobs cleared.",
+      "Fishing, combat warning timing, reward handling and capture rates unchanged."
+    ],
+    "recorded_frame_checks": {
+      "coordinate_after_fix": [
+        105,
+        28
+      ],
+      "leader_anchor": [
+        368,
+        744
+      ],
+      "route_target_cells": [
+        97,
+        37
+      ],
+      "next_waypoint": [
+        331,
+        968
+      ],
+      "planned_joystick": [
+        390,
+        967,
+        379,
+        1036,
+        364
+      ],
+      "inputs_sent": 0
+    },
+    "targeted_tests": {
+      "count": 36,
+      "result": "PASS",
+      "report": "test-output/rage-rc34-fix-tests.txt"
+    },
+    "packaging": {
+      "version": "0.3.0rc35",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1216,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc35",
+      "executable_sha256": "8c9f078fabf9d9a8eda11af4d1e3215aee58f378ffff5c9a10b879f05ae66532",
+      "archive_sha256": "5d7329355df5049ec81d6816ba7e845143de07af7d53ffade840ff37ba773b0b"
+    },
+    "source_sha256": {
+      "legion/engine.py": "2fa27f1e4b0498396bf520b8d5f65c829e114a2a173af5fabe938c2ff737bddf",
+      "assets/navigation/coordinate-digits.npz": "396395e1dde89df0ec92f371c00827396667b0ed06cdf6c4ee5f1cbe15f7c88b",
+      "tests/test_new_maps.py": "1ac74cdb11a9327dac4447889b13bef0dd209280b8439f61a648fdbc33710244"
+    },
+    "limits": [
+      "No movement, dungeon entry or fishing attempt sent during validation.",
+      "Live completion of the corrected mob-stop stage remains unverified."
+    ]
   }
 }
