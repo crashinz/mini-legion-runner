@@ -140,7 +140,7 @@ class Session:
     def __init__(self,config,history=None,clock=time.monotonic,wall=None):
         self.lock=threading.RLock();self.clock=clock;self.history=history
         self.started=clock();self.ended=None;self.wall=wall or datetime.now()
-        self.activity=config['activity'];self.label=config.get('profile','Dungeon') if self.activity=='Dungeons' else 'Waiting for quest'
+        self.activity=config['activity'];self.label=config.get('profile','Dungeon') if self.activity=='Dungeons' else ('Fishing' if self.activity=='Fishing' else 'Waiting for quest')
         self.stop_behavior=config.get('stop_behavior','Finish current')
         if self.stop_behavior not in ('Finish current','Stop immediately'):raise ValueError('Invalid timed stop behavior.')
         seconds=timer_seconds(config,self.wall)
@@ -188,7 +188,7 @@ class Session:
                 self.quest_id=self.history.identify(value);self.label=self.history.quest(self.quest_id)['label']
             elif kind=='quest_rewards':
                 self.pending_rewards={key:value.get(key) for key in REWARDS}
-            elif kind in ('count','quest_count') and value>self.completed:
+            elif kind in ('count','quest_count','fishing_count') and value>self.completed:
                 active=self.times()[1]
                 cycle=None if self.last_complete is None else max(0,active-self.last_complete)
                 self.last_complete=active;self.completed=value

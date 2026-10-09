@@ -90,7 +90,7 @@ class App(tk.Tk):
         right = ttk.Frame(shell)
         self.control_panel, self.preview_panel = left, right
         ttk.Label(left, text='MINI LEGION RUNNER', font=('Segoe UI', 20, 'bold')).pack(anchor='w')
-        ttk.Label(left, text='Dungeon repeats • repeatable quests • verified progress', foreground='#9eafc6').pack(anchor='w', pady=(2, 12))
+        ttk.Label(left, text='Dungeons • quests • fishing', foreground='#9eafc6').pack(anchor='w', pady=(2, 12))
         toolbar=ttk.Frame(left); toolbar.pack(fill='x',pady=(0,10))
         self.guide_button=ttk.Button(toolbar,text='Open guide',command=self.guide)
         self.guide_button.pack(side='left')
@@ -123,10 +123,22 @@ class App(tk.Tk):
         ttk.Label(mode_line,text='Activity').pack(side='left')
         self.activity_var=tk.StringVar(value=self.cfg.get('activity','Dungeons'))
         self.activity_box=ttk.Combobox(mode_line,textvariable=self.activity_var,state='readonly',
-                                     values=['Dungeons','Repeatable quests'],width=24)
+                                     values=['Dungeons','Repeatable quests','Fishing'],width=24)
         self.activity_box.pack(side='left',padx=8)
         self.activity_box.bind('<<ComboboxSelected>>',lambda event:self.change_activity())
         self.dungeon_options=ttk.Frame(run)
+        self.fishing_options=ttk.Frame(run)
+        line=ttk.Frame(self.fishing_options);line.pack(fill='x')
+        ttk.Label(line,text='Fishing attempts').pack(side='left')
+        self.fishing_runs_var=tk.IntVar(value=self.cfg.get('fishing_runs',1))
+        ttk.Spinbox(line,textvariable=self.fishing_runs_var,from_=0,to=9999,width=6).pack(side='left',padx=8)
+        self.fishing_bait_var=tk.BooleanVar(value=self.cfg.get('fishing_bait',False))
+        ttk.Checkbutton(self.fishing_options,text='Use owned bait after free attempts',variable=self.fishing_bait_var).pack(anchor='w',pady=6)
+        ttk.Label(self.fishing_options,text='Open the pond you want and leave Raid unchecked.\nWaits for the fish near the middle of the green zone, pulls,\nconfirms the catch, then starts the next attempt.\n0 attempts = continue until stopped or free attempts run out.\nThe runner does not buy bait or change ponds.',wraplength=430).pack(anchor='w',pady=6)
+        line=ttk.Frame(self.fishing_options);line.pack(fill='x',pady=6)
+        ttk.Label(line,text='Input timing lead (ms)').pack(side='left')
+        self.fishing_lead_var=tk.IntVar(value=self.cfg.get('fishing_lead_ms',25))
+        ttk.Spinbox(line,textvariable=self.fishing_lead_var,from_=0,to=100,width=6).pack(side='left',padx=8)
         self.quest_options=ttk.Frame(run)
         line=ttk.Frame(self.quest_options);line.pack(fill='x')
         ttk.Label(line,text='Completed repeats').pack(side='left')
@@ -143,7 +155,7 @@ class App(tk.Tk):
         ttk.Spinbox(line,textvariable=self.quest_retry_var,from_=30,to=7200,width=7).pack(side='left',padx=8)
         ttk.Label(self.quest_options,text='Main quests are ignored. Counts advance after verified rewards.\nDungeon avoidance does not run in quest mode.',wraplength=430,foreground='#9eafc6').pack(anchor='w',pady=6)
         run=self.dungeon_options
-        (self.quest_options if self.activity_var.get()=='Repeatable quests' else self.dungeon_options).pack(fill='x')
+        {'Repeatable quests':self.quest_options,'Fishing':self.fishing_options}.get(self.activity_var.get(),self.dungeon_options).pack(fill='x')
         line = ttk.Frame(run); line.pack(fill='x')
         ttk.Label(line, text='Bosses').pack(side='left')
         self.boss_var = tk.IntVar(value=self.cfg['bosses'])
@@ -480,8 +492,8 @@ class App(tk.Tk):
 
     def change_activity(self):
         if self.running:return
-        self.dungeon_options.pack_forget();self.quest_options.pack_forget()
-        (self.quest_options if self.activity_var.get()=='Repeatable quests' else self.dungeon_options).pack(fill='x')
+        self.dungeon_options.pack_forget();self.quest_options.pack_forget();self.fishing_options.pack_forget()
+        {'Repeatable quests':self.quest_options,'Fishing':self.fishing_options}.get(self.activity_var.get(),self.dungeon_options).pack(fill='x')
         self.cfg['activity']=self.activity_var.get()
         save(self.cfg)
 
@@ -497,6 +509,11 @@ class App(tk.Tk):
         activity=self.activity_var.get()
         timer_seconds(self.cfg)
         self.cfg.update(activity=activity,adb=self.adb_var.get(),serial=self.device_var.get())
+        if activity=='Fishing':
+            count,lead=self.fishing_runs_var.get(),self.fishing_lead_var.get()
+            if not 0<=count<=9999 or not 0<=lead<=100:raise ValueError('Choose 0–9999 fishing attempts and 0–100 ms input lead.')
+            self.cfg.update(fishing_runs=count,fishing_bait=self.fishing_bait_var.get(),fishing_lead_ms=lead)
+            save(self.cfg);return
         if activity=='Repeatable quests':
             count,retry=self.quest_runs_var.get(),self.quest_retry_var.get()
             if not 0<=count<=9999 or not 30<=retry<=7200:
@@ -805,13 +822,16 @@ class App(tk.Tk):
         cfg=copy.deepcopy(self.cfg)
         def emit(kind,value):
             run_session.handle(kind,value)
-            if kind not in ('stage','quest_identity','quest_count','quest_rewards'):self.events.put((kind,value))
+            if kind not in ('stage','quest_identity','quest_count','quest_rewards','fishing_count'):self.events.put((kind,value))
         def work():
             runner=None;result='Requested run finished.'
             try:
                 if cfg['activity']=='Repeatable quests':
                     from legion.quests import QuestRunner
                     runner_type=QuestRunner
+                elif cfg['activity']=='Fishing':
+                    from legion.fishing import FishingRunner
+                    runner_type=FishingRunner
                 else:runner_type=Runner
                 runner=runner_type(adb,cfg,self.control,emit)
                 self.control.wait(3)
@@ -925,6 +945,8 @@ if __name__=='__main__':
         for name in ('expand','collapse','leave','boss-frame','boss-percent','friendly-pet-paw','black-leopard-name'): template(name).load()
         from legion.quests import template as quest_template
         for name in ('world','repeat','repeat-video','repeat-details','teleport','teleport-orb','teleport-prefix','complete','accept','gratz','confirm'): quest_template(name).load()
+        from legion.fishing import template as fishing_template
+        for name in ('fish','pull','start','free','drop','raid-off'):fishing_template(name)
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.solo_loot import template as solo_loot_template
         for name in ('title','free','open','world-side','world-lock'):solo_loot_template(name).load()

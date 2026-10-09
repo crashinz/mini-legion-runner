@@ -1,4 +1,4 @@
-"""Local, video-only Android capture with a bounded screenrecord fallback."""
+"""Local Android video; optional direct touch for time-sensitive fishing."""
 from __future__ import annotations
 
 import hashlib
@@ -6,6 +6,7 @@ import re
 import secrets
 import select
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -63,13 +64,17 @@ def server_file():
 
 
 class FastCapture:
-    """No audio, clipboard, control channel, account access, or external server.
+    """No audio, clipboard, account access, or external server.
+
+    Touch control is disabled by default and enabled only by FishingRunner.
 
     Only the newest decoded image is published. Startup and cleanup belong to
     the worker, so stopping during an ADB operation cannot orphan a later socket.
     """
-    def __init__(self, adb, size):
+    def __init__(self, adb, size, *, touch=False):
         self.adb, self.size = adb, size
+        self.touch = touch
+        self.touch_connection = None
         self.lock = threading.Lock()
         self.stopped = threading.Event()
         self.frame = None
@@ -138,7 +143,7 @@ class FastCapture:
         # interpolated. ADB path and device serial remain separate argv entries.
         command = (f'echo MINI_LEGION_VIDEO_PID=$$; CLASSPATH={remote} exec app_process / '
                    f'com.genymobile.scrcpy.Server {SERVER_VERSION} scid={self.scid} '
-                   'tunnel_forward=true audio=false control=false clipboard_autosync=false '
+                   f'tunnel_forward=true audio=false control={str(self.touch).lower()} clipboard_autosync=false '
                    'cleanup=false power_on=false send_device_meta=false send_dummy_byte=false '
                    'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 max_fps=30')
         self.process = subprocess.Popen(
@@ -159,6 +164,10 @@ class FastCapture:
                 continue
             with self.lock:
                 self.connection = connection
+            if self.touch:
+                control = socket.create_connection(('127.0.0.1', self.port), timeout=.5)
+                control.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                with self.lock:self.touch_connection = control
             # An ADB forward may connect before the remote listener is ready.
             # Once bytes arrive, retain this socket; encoder startup can take
             # longer than a short poll interval.
@@ -168,6 +177,8 @@ class FastCapture:
             connection.close()
             with self.lock:
                 self.connection = None
+                if self.touch_connection is not None:
+                    self.touch_connection.close();self.touch_connection = None
             if self.process.poll() is not None:
                 break
             self.stopped.wait(.05)
@@ -221,11 +232,30 @@ class FastCapture:
                         reconnections=self.reconnections,last_recovery=self.last_recovery,
                         fallback=self.fallback is not None)
 
+    def tap(self, x, y):
+        """Fishing-only direct touch; never silently fall back to slow input.
+
+        scrcpy v5.0 control_msg.c: 32-byte INJECT_TOUCH_EVENT, down then up.
+        https://github.com/Genymobile/scrcpy/blob/v5.0/app/src/control_msg.c
+        """
+        width,height=self.size
+        if not (0<=x<width and 0<=y<height):raise DeviceError('Touch outside the game.')
+        with self.lock:
+            if self.stopped.is_set() or self.touch_connection is None or self.frame is None:
+                raise DeviceError('Fast fishing input is not connected.')
+            packets=b''.join(struct.pack('>BBQiiHHHII',2,action,0xffffffffffffffff-1,
+                round(x),round(y),width,height,65535 if action==0 else 0,0,0) for action in (0,1))
+            try:self.touch_connection.sendall(packets)
+            except OSError as exc:raise DeviceError(f'Fast fishing input failed: {exc}') from exc
+
     def _cleanup(self):
         with self.lock:
             connection = self.connection
+            control = self.touch_connection
+            self.touch_connection = None
             self.connection = None
             self.frame = None
+        if control is not None:control.close()
         if connection is not None:
             try:
                 connection.shutdown(socket.SHUT_RDWR)

@@ -23,7 +23,7 @@ def data_dir():
 
 
 def defaults():
-    return {"adb": "", "serial": "", "activity":"Dungeons", "quest_runs":1, "quest_retry":90,"quest_teleport":True,
+    return {"adb": "", "serial": "", "activity":"Dungeons", "fishing_runs":1,"fishing_bait":False,"fishing_lead_ms":25, "quest_runs":1, "quest_retry":90,"quest_teleport":True,
             "stop_mode":"Off", "stop_minutes":60, "stop_clock":"23:00", "stop_behavior":"Finish current",
             "bosses": 4, "runs": 1, "mode": "Visual skull detection",
             "waits": [[90, 120] for _ in range(4)], "max_wait": 600, "panel": [12/900, 908/1600, 416/900, 1149/1600],

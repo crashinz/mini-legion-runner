@@ -160,6 +160,7 @@ class CaptureTests(unittest.TestCase):
         capture.frame = ('old', 0); capture.process = Mock(); capture.process.poll.return_value = 0
         capture.remote_pid = 1234; capture.scid = '0123abcd'; capture.port = 43210
         capture.log_thread = None; capture.adb = Mock()
+        capture.touch_connection=None
         capture._cleanup()
         self.assertIsNone(capture.connection); self.assertIsNone(capture.frame)
         connection.close.assert_called_once()

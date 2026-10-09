@@ -6973,5 +6973,111 @@
       "executable_sha256": "c0b209f0ea7de9b6e58f6fe7b4e869b8ccc5097d0bede052bbaabc00af92864b",
       "archive_sha256": "cff2c0edce123b14d236bfc18f529800ad38fd04cdde0ea5fe483f357b1bc201"
     }
+  },
+  "fishing_activity_0.3.0rc24": {
+    "date": "2026-10-08",
+    "version": "0.3.0rc24",
+    "full_suite": {
+      "tests": 404,
+      "result": "PASS",
+      "report": "test-output/rc24/unit-final.txt"
+    },
+    "final_freshness_gate": {
+      "tests": 19,
+      "result": "PASS",
+      "report": "test-output/rc24/final-freshness-tests.txt"
+    },
+    "fixture_privacy_check": {
+      "tests": 8,
+      "result": "PASS",
+      "report": "test-output/rc24/fixture-check.txt"
+    },
+    "recorded_ponds": [
+      {
+        "pond": "beginner",
+        "first_pull_seconds": 2.7,
+        "modeled_frame_age_ms": 40,
+        "input_lead_ms": 25,
+        "actual_recorded_center_error_pixels": 1.5,
+        "green_height_pixels": 58.0,
+        "vision_p95_ms": 12.83
+      },
+      {
+        "pond": "b",
+        "first_pull_seconds": 1.233,
+        "modeled_frame_age_ms": 40,
+        "input_lead_ms": 25,
+        "actual_recorded_center_error_pixels": 12.0,
+        "green_height_pixels": 57.0,
+        "vision_p95_ms": 12.08
+      },
+      {
+        "pond": "a",
+        "first_pull_seconds": 0.867,
+        "modeled_frame_age_ms": 40,
+        "input_lead_ms": 25,
+        "actual_recorded_center_error_pixels": 4.0,
+        "green_height_pixels": 57.0,
+        "vision_p95_ms": 19.34
+      },
+      {
+        "pond": "s",
+        "first_pull_seconds": 1.433,
+        "modeled_frame_age_ms": 40,
+        "input_lead_ms": 25,
+        "actual_recorded_center_error_pixels": 5.5,
+        "green_height_pixels": 54.0,
+        "vision_p95_ms": 20.03
+      }
+    ],
+    "live_validation": "Not yet run; first predicted pull per pond verified in recordings, with 40 ms frame age and 25 ms modeled input lead. Live emulator timing and catch success are unverified.",
+    "max_input_frame_age_ms": 80,
+    "packaging": {
+      "version": "0.3.0rc24",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1209,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc24",
+      "executable_sha256": "db099c70e0e9bb4e83768061cb727fc8b268a97ad5311d32a803450560f1e107",
+      "archive_sha256": "ea1f754ee849e31c4dd8e14bc8488a4bf9cbb44301f3c94058413b9913130517"
+    },
+    "source_sha256": {
+      "legion\\fishing.py": "a6a96a4cb50a8bdc9dd7620d2e7e3340f5ad36a7536f286c8c90a2ca57b76825",
+      "legion\\capture.py": "4c0285492d6d760a201b636fd70388a650fa3546e9874a2726eba682c7494ac9",
+      "app.py": "72f3dd4a9f01b52f6c0b1939be30a88e873c0d6cb1029991476932fc4ada49a6",
+      "legion\\session.py": "cf65c5fd4baf18bf6fc04884d5aa8d61fd94f02799cb6d71c3895711946d6ad7",
+      "legion\\config.py": "9b9cec37ff26ee68b8d0d4de7e5c4b3a4d5e4ca6d04d1a3ab9b5c641654fbcb5",
+      "tests\\test_fishing.py": "2b429631de8ea222091ee60b34dcd60e6b215dea5770bcac87dcd63cd61aa7cb"
+    }
   }
 }
