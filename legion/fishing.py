@@ -59,17 +59,21 @@ class Vision:
     def observe(self,image):
         rgb=np.asarray(image);h,w=rgb.shape[:2]
         if w!=780 or not 1350<=h<=1420:return Screen()
-        gratz=find(rgb,'gratz',(.18,.15,.83,.48))
-        if gratz:
-            confirm=find(rgb,'confirm',(.25,.48,.75,.75))
-            return Screen(reward=confirm)
-        start=find(rgb,'start',(.35,.65,.65,.75))
-        if start and find(rgb,'drop',(.3,.49,.7,.57)):
-            self.green_height=None
-            return Screen(start=start,free=find(rgb,'free',(.4,.63,.59,.68)) is not None,
-                          raid_off=find(rgb,'raid-off',(.40,.70,.51,.76),.93) is not None)
+        # The bright Pull control proves the active game is uncovered. Check it
+        # first; scanning large reward/menu regions on every moving frame added
+        # avoidable processing delay to the live feed.
         pull=find(rgb,'pull',(.70,.68,.92,.80),.80)
-        if pull is None:return Screen()
+        if pull is None:
+            gratz=find(rgb,'gratz',(.18,.15,.83,.48))
+            if gratz:
+                confirm=find(rgb,'confirm',(.25,.48,.75,.75))
+                return Screen(reward=confirm)
+            start=find(rgb,'start',(.35,.65,.65,.75))
+            if start and find(rgb,'drop',(.3,.49,.7,.57)):
+                self.green_height=None
+                return Screen(start=start,free=find(rgb,'free',(.4,.63,.59,.68)) is not None,
+                              raid_off=find(rgb,'raid-off',(.40,.70,.51,.76),.93) is not None)
+            return Screen()
         fish=find(rgb,'fish',(.54,.39,.65,.605),.73)
         if fish is None:return Screen()
         x,y=map(round,fish)
@@ -107,34 +111,44 @@ class Vision:
 
 
 class Aim:
-    def __init__(self):self.samples=deque(maxlen=5)
+    def __init__(self):self.samples=deque(maxlen=8);self.reason="Learning movement"
 
     def ready(self,gauge,stamp,now,lead=.025):
-        if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.15):
+        if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.18):
             self.samples.clear()
         self.samples.append((stamp,gauge))
-        if len(self.samples)<3 or not 0<=now-stamp<=.08:return False
-        samples=list(self.samples)[-3:];times=np.array([s[0] for s in samples]);times-=times[-1]
-        if not .04<=-times[0]<=.15:return False
-        velocities=[]
+        self.reason='Learning movement'
+        count=3 if now-stamp<=.08 else 5
+        if len(self.samples)<count:return False
+        if not 0<=now-stamp<=.25:
+            self.reason='Frame too old to predict safely';return False
+        samples=list(self.samples)[-count:];times=np.array([s[0] for s in samples]);times-=times[-1]
+        if not (.04 if count==3 else .09)<=-times[0]<=.30:return False
+        velocities=[];errors=[]
         for field in ('fish','green'):
             values=np.array([getattr(s[1],field) for s in samples])
             slope,offset=np.polyfit(times,values,1)
-            if np.max(np.abs(values-(times*slope+offset)))>3 or not 35<abs(slope)<950:return False
-            # A reversal in the observed samples needs fresh evidence.
+            residual=np.max(np.abs(values-(times*slope+offset)))
+            if residual>3 or not 35<abs(slope)<950:
+                self.reason='Waiting for steady movement';return False
             differences=np.diff(values)
-            if differences.min()<-2 and differences.max()>2:return False
-            velocities.append(slope)
+            if differences.min()<-2 and differences.max()>2:
+                self.reason='Waiting after direction change';return False
+            velocities.append(slope);errors.append(residual)
         horizon=now-stamp+lead
-        # Aim for the middle half throughout a small timing uncertainty window.
+        # Five agreeing positions are required before a longer prediction.
+        # Residual error grows with the distance extrapolated beyond the fit.
+        error=0 if count==3 else (sum(errors)+1)*(1+horizon/(-times[0]))
         for delay in (max(0,horizon-.025),horizon,horizon+.025):
             fish=gauge.fish+velocities[0]*delay
             green=gauge.green+velocities[1]*delay
-            # Turnarounds can pause for a rendered frame. Wait for an observed
-            # straight pass rather than extrapolating through uncertain bounces.
-            if not gauge.top+34<fish<gauge.bottom-34:return False
-            if not gauge.top+gauge.height/2+8<green<gauge.bottom-gauge.height/2-8:return False
-            if abs(fish-green)>gauge.height*.24:return False
+            if not gauge.top+34<fish<gauge.bottom-34:
+                self.reason='Waiting away from gauge ends';return False
+            if not gauge.top+gauge.height/2+8<green<gauge.bottom-gauge.height/2-8:
+                self.reason='Waiting away from gauge ends';return False
+            if abs(fish-green)+error>gauge.height*(.24 if count==3 else .30):
+                self.reason='Waiting for central overlap';return False
+        self.reason='Central overlap predicted'
         return True
 
 
@@ -190,22 +204,27 @@ class FishingRunner:
         cv2.setNumThreads(2)
         native=self.adb.screenshot();self.last_image=normalized(native)
         feed=FastCapture(self.adb,native.size,touch=True)
-        vision=Vision();aim=Aim();stamp=0.;pending=None;reported=0;status=None;preview_at=0.;missing_at=time.monotonic()
+        vision=Vision();aim=Aim();stamp=0.;pending=None;reported=0;status=None;preview_at=0.;missing_at=time.monotonic();diagnostic_at=0.;seen=0;recognized=0
         self.emit('log','Fishing: direct video and fast Pull input. F8 pauses; F9 stops.')
         try:
             while not self.policy.done:
                 was_paused=self.control.paused.is_set();self.control.check()
                 if was_paused:aim=Aim();pending=None;stamp=time.monotonic()
                 if self.policy.phase=='ready':self.control.check_boundary()
-                frame=feed.latest(after=stamp,max_age=.08)
+                frame=feed.latest(after=stamp,max_age=.35)
                 if frame is None:
                     if time.monotonic()-missing_at>12:
                         raise DeviceError('Fishing needs fresh direct video and fast input. '+str(feed.status or 'No fresh frames received.'))
                     self.control.wait(.01);continue
                 native,stamp=frame;missing_at=time.monotonic()
                 image=normalized(native);self.last_image=image;obs=vision.observe(image)
+                seen+=1;recognized+=int(obs.gauge is not None)
                 aligned=obs.gauge is not None and aim.ready(obs.gauge,stamp,time.monotonic(),self.cfg.get('fishing_lead_ms',25)/1000)
                 if obs.gauge is None:aim=Aim()
+                if time.monotonic()-diagnostic_at>=5:
+                    age=round((time.monotonic()-stamp)*1000)
+                    self.emit('log',f'Fishing checks: {recognized}/{seen} gauges; frame age {age} ms; {aim.reason if obs.gauge else "waiting for gauge or menu"}. Capture: {feed.status}')
+                    diagnostic_at=time.monotonic();seen=0;recognized=0
                 action=self.policy.next(obs,self.control.active_time(),aligned,self.control.finish_requested)
                 if self.policy.catches!=reported:
                     reported=self.policy.catches;self.emit('fishing_count',reported)
@@ -219,7 +238,7 @@ class FishingRunner:
                     if self.control.paused.is_set():pending=None;continue
                     self.control.check()
                     if action[0]=='start':self.control.check_boundary()
-                    if time.monotonic()-stamp>.08:pending=None;continue
+                    if time.monotonic()-stamp>.25:pending=None;continue
                     x,y=action[1];feed.tap(x*native.width/780,y*native.height/image.height)
                     self.policy.sent(action[0],self.control.active_time());pending=None
                     self.emit('log',f'Fishing action: {action[0]}; frame age {round((time.monotonic()-stamp)*1000)} ms.')

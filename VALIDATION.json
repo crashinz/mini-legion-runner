@@ -7079,5 +7079,73 @@
       "legion\\config.py": "9b9cec37ff26ee68b8d0d4de7e5c4b3a4d5e4ca6d04d1a3ab9b5c641654fbcb5",
       "tests\\test_fishing.py": "2b429631de8ea222091ee60b34dcd60e6b215dea5770bcac87dcd63cd61aa7cb"
     }
+  },
+  "fishing_live_delay_0.3.0rc25": {
+    "date": "2026-10-08",
+    "version": "0.3.0rc25",
+    "tests": 405,
+    "result": "PASS",
+    "regression_report": "test-output/rc25/unit.txt",
+    "live_capture_diagnosis": {
+      "frames": 441,
+      "source_plus_vision_age_p05_ms": 119.65,
+      "median_ms": 137.49,
+      "p95_ms": 166.86,
+      "rc24_input_gate_ms": 80,
+      "game_inputs_sent_during_diagnosis": 0
+    },
+    "live_trace_replay": {
+      "candidate_seconds": [
+        6.537,
+        6.572,
+        6.64
+      ],
+      "observed_future_center_errors_pixels": [
+        3.5,
+        6.5,
+        11.5
+      ]
+    },
+    "packaging": {
+      "version": "0.3.0rc25",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1209,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc25",
+      "executable_sha256": "b8b67ae4e2630679a7914cca3fda4f7c69dc55bde51fc88fcb4639da783b5aac",
+      "archive_sha256": "cfe4b960b6d6a36b4d7009a13b0e48073fc024aba8ed3d3a25798f6f1a1e6935"
+    },
+    "source_sha256": "07527cdd32d3599ed7c48e08e53892ca35a051353e054396670c349d9cefa8f5",
+    "live_catch_test": "Not yet completed: installed runner received fresh frames and correctly sent no Pull on the world combat screen. User asked to reopen B Pond. One-attempt limit preserved."
   }
 }

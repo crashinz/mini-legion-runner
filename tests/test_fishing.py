@@ -1,4 +1,5 @@
 import struct
+import json
 import threading
 import unittest
 from pathlib import Path
@@ -18,6 +19,19 @@ FIXTURES=Path(__file__).parent/'fixtures'/'fishing'
 
 
 class FishingTests(unittest.TestCase):
+    def test_measured_live_delay_finds_safe_pull_instead_of_starving(self):
+        rows=json.loads((FIXTURES/'live-b-timing.json').read_text())
+        aim=Aim();hits=[]
+        for index,row in enumerate(rows):
+            if row['fish'] is None:aim=Aim();continue
+            g=Gauge(row['fish'],row['green'],row['height'],row['top'],row['bottom'],(620,1030))
+            if aim.ready(g,row['stamp'],row['t']):
+                future=next((f for f in rows[index+1:] if f['stamp']>=row['t']+.025),None)
+                if future and future['fish'] is not None:
+                    hits.append(row['stamp'])
+                    self.assertLessEqual(abs(future['fish']-future['green']),future['height']*.25)
+        self.assertTrue(hits);self.assertLess(hits[0],8)
+
     def test_recorded_ponds_predict_middle_at_input_arrival(self):
         cv2.setNumThreads(2)
         for pond in ('beginner','b','a','s'):
