@@ -8161,5 +8161,66 @@
       "Four successes do not establish a long-run catch rate."
     ],
     "changes": "No code or timing settings changed; retain rc34."
+  },
+  "fishing_s_live_confirmation_0.3.0rc34": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc34",
+    "source": "Screen Recording 2026-10-09 003514.mp4",
+    "log_reference": "test-output/fishing-oct9-s.log",
+    "review": "Four visible S Pond reward dialogs matched to four logged Pull actions and four confirmed catches.",
+    "attempts": [
+      {
+        "pull_time": "00:34:30",
+        "catch_time": "00:34:32",
+        "result": "caught"
+      },
+      {
+        "pull_time": "00:34:48",
+        "catch_time": "00:34:49",
+        "result": "caught"
+      },
+      {
+        "pull_time": "00:35:00",
+        "catch_time": "00:35:01",
+        "result": "caught"
+      },
+      {
+        "pull_time": "00:35:11",
+        "catch_time": "00:35:12",
+        "result": "caught"
+      }
+    ],
+    "total_pulls": 4,
+    "confirmed_catches": 4,
+    "failed_attempts": 0,
+    "input_lead_ms": 25,
+    "logged_clock_uncertainty_ms": [
+      66,
+      67,
+      82
+    ],
+    "combined_latest_live_tests": {
+      "Beginner": {
+        "catches": 1,
+        "attempts": 1
+      },
+      "B": {
+        "catches": 2,
+        "attempts": 2
+      },
+      "A": {
+        "catches": 1,
+        "attempts": 1
+      },
+      "S": {
+        "catches": 4,
+        "attempts": 4
+      }
+    },
+    "limits": [
+      "Reward confirmations were manually handled; this recording confirms catch timing.",
+      "Eight successes across four ponds do not establish a long-run catch rate."
+    ],
+    "changes": "No code or timing settings changed; retain rc34."
   }
 }
