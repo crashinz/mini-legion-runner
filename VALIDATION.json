@@ -8109,5 +8109,57 @@
       "Recorded input cannot prove live full-party escape or successful catches.",
       "Ragmar automated clear-mobs approach still requires live confirmation."
     ]
+  },
+  "fishing_live_confirmation_0.3.0rc34": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc34",
+    "source": "Screen Recording 2026-10-09 003330.mp4",
+    "log_reference": "test-output/fishing-oct9-second.log",
+    "review": "Visible reward dialogs matched to four logged Pull actions and four confirmed catches.",
+    "attempts": [
+      {
+        "pond": "B",
+        "pull_time": "00:32:19",
+        "catch_time": "00:32:20",
+        "result": "caught",
+        "seconds_start_to_pull_approx": 4
+      },
+      {
+        "pond": "A",
+        "pull_time": "00:32:52",
+        "catch_time": "00:32:53",
+        "confirm_time": "00:32:58",
+        "result": "caught",
+        "seconds_start_to_pull_approx": 16
+      },
+      {
+        "pond": "B",
+        "pull_time": "00:33:13",
+        "catch_time": "00:33:14",
+        "result": "caught",
+        "seconds_start_to_pull_approx": 5
+      },
+      {
+        "pond": "Beginner",
+        "pull_time": "00:33:24",
+        "catch_time": "00:33:25",
+        "result": "caught",
+        "seconds_start_to_pull_approx": 1
+      }
+    ],
+    "total_pulls": 4,
+    "confirmed_catches": 4,
+    "failed_attempts": 0,
+    "input_lead_ms": 25,
+    "logged_clock_uncertainty_ms": [
+      66,
+      67
+    ],
+    "confirmation_scope": "A Pond completed automatic five-second reward hold and Confirm. Other runs ended during the reward hold, with rewards manually dismissed in the recording.",
+    "limits": [
+      "S Pond was not tested in this recording.",
+      "Four successes do not establish a long-run catch rate."
+    ],
+    "changes": "No code or timing settings changed; retain rc34."
   }
 }
