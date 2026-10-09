@@ -54,11 +54,34 @@ class Screen:
 
 
 class Vision:
-    def __init__(self):self.green_height=None
+    def __init__(self):
+        self.green_height=None;self.gauge_bounds=None;self.image_size=None
+
+    def bounds(self,rgb,x,y):
+        if self.gauge_bounds is not None:return self.gauge_bounds
+        h=rgb.shape[0]
+        # Learn the horizontal black borders while the fish cannot cover them.
+        # Dark lava scenery can extend past either end: thresholding every dark
+        # row incorrectly enlarged S Pond's gauge until it failed the size check.
+        upper=(round(h*.395),round(h*.42))
+        lower=(round(h*.575),round(h*.60))
+        if not upper[1]+26<y<lower[0]-26:return None
+        levels=rgb[:,x-8:x+9].max(axis=2).mean(axis=1)
+        edges=[]
+        for low,high in (upper,lower):
+            edge=low+int(np.argmin(levels[low:high]))
+            if levels[edge]>65 or max(levels[edge-4],levels[edge+4])-levels[edge]<8:return None
+            edges.append(edge)
+        top,bottom=float(edges[0]+3),float(edges[1]-3)
+        if not 230<bottom-top<275:return None
+        self.gauge_bounds=(top,bottom)
+        return self.gauge_bounds
 
     def observe(self,image):
         rgb=np.asarray(image);h,w=rgb.shape[:2]
         if w!=780 or not 1350<=h<=1420:return Screen()
+        if self.image_size!=(w,h):
+            self.green_height=None;self.gauge_bounds=None;self.image_size=(w,h)
         # The bright Pull control proves the active game is uncovered. Check it
         # first; scanning large reward/menu regions on every moving frame added
         # avoidable processing delay to the live feed.
@@ -70,20 +93,16 @@ class Vision:
                 return Screen(reward=confirm)
             start=find(rgb,'start',(.35,.65,.65,.75))
             if start and find(rgb,'drop',(.3,.49,.7,.57)):
-                self.green_height=None
+                self.green_height=None;self.gauge_bounds=None
                 return Screen(start=start,free=find(rgb,'free',(.4,.63,.59,.68)) is not None,
                               raid_off=find(rgb,'raid-off',(.40,.70,.51,.76),.93) is not None)
             return Screen()
         fish=find(rgb,'fish',(.54,.39,.65,.605),.73)
         if fish is None:return Screen()
         x,y=map(round,fish)
-        # The top and bottom edges of the narrow black gauge, not nearby foliage.
-        dark=(rgb[:,x-8:x+9].max(axis=2)<65).mean(axis=1)
-        tops=np.flatnonzero(dark[round(h*.395):round(h*.42)]>.85)+round(h*.395)
-        bottoms=np.flatnonzero(dark[round(h*.575):round(h*.60)]>.85)+round(h*.575)
-        if not len(tops) or not len(bottoms):return Screen()
-        top,bottom=float(tops.min()+3),float(bottoms.max()-3)
-        if not 230<bottom-top<275:return Screen()
+        bounds=self.bounds(rgb,x,y)
+        if bounds is None:return Screen()
+        top,bottom=bounds
         column=rgb[round(top):round(bottom)+1,x-6:x+7].astype(np.int16)
         r,g,b=column.transpose(2,0,1)
         mask=((g>205)&(g-r>60)&(g-b>70)).sum(axis=1)>=7

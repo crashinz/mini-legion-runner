@@ -19,6 +19,21 @@ FIXTURES=Path(__file__).parent/'fixtures'/'fishing'
 
 
 class FishingTests(unittest.TestCase):
+    def test_s_pond_dark_scenery_does_not_extend_gauge_borders(self):
+        vision=Vision();gauges=[]
+        with np.load(FIXTURES/'s-live.npz') as data:
+            for crop in np.cumsum(data['delta'],axis=0,dtype=np.uint8):
+                rgb=np.zeros((int(data['height']),780,3),np.uint8)
+                rgb[540:850,420:515]=crop;rgb[940:1120,550:710]=data['pull']
+                gauge=vision.observe(Image.fromarray(rgb)).gauge
+                if gauge:gauges.append(gauge)
+        self.assertGreaterEqual(len(gauges),40)
+        self.assertEqual({(g.top,g.bottom) for g in gauges},{(560.,810.)})
+        # A remembered border must not make a dimmed/covered game actionable.
+        self.assertIsNone(vision.observe(Image.fromarray((rgb*.5).astype(np.uint8))).gauge)
+        vision.observe(Image.open(FIXTURES/'free.png'))
+        self.assertIsNone(vision.gauge_bounds)
+
     def test_a_pond_live_delay_recovers_from_straight_prediction_starvation(self):
         rows=json.loads((FIXTURES/'live-a-timing.json').read_text())
         aim=Aim();straight=Aim();hits=[];old_hits=[]

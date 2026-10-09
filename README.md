@@ -2,7 +2,7 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
-Fishing uses a 960-pixel maximum video dimension to reduce capture delay, with touch coordinates mapped to the encoded frame size. A second predictor learns repeated gauge turns when the straight-motion check cannot find an opportunity. The A Pond regression uses a measured live trace: the previous predictor never pulled, while the revised predictor finds central overlaps without relaxing the stale-frame limit. This is replay evidence; the revised A Pond behavior still needs a live catch test.
+Fishing uses a 960-pixel maximum video dimension to reduce capture delay, with touch coordinates mapped to the encoded frame size. A second predictor learns repeated gauge turns when the straight-motion check cannot find an opportunity. Gauge borders are learned while the fish is clear of them, so S Pond's dark scenery cannot extend the detected bar. One A Pond catch was verified from both logs and recording. S Pond's border correction has read-only and recorded-frame coverage; a live S Pond catch remains unverified.
 
 ## Repeatable quests
 

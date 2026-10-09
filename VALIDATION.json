@@ -7285,5 +7285,84 @@
       "report": "test-output/rc26/recorded-a/runner-log.txt",
       "detail_image": "test-output/rc26/recorded-a/pull-detail-last.jpg"
     }
+  },
+  "fishing_s_pond_0.3.0rc27": {
+    "date": "2026-10-08",
+    "version": "0.3.0rc27",
+    "tests": 24,
+    "result": "PASS",
+    "report": "test-output/rc27/fishing-capture-tests.txt",
+    "problem": "Dark S Pond scenery was counted as gauge pixels, producing a 277-pixel bar rejected by the size check.",
+    "previous_read_only": {
+      "frames": 192,
+      "pull_recognized": 192,
+      "fish_recognized": 192,
+      "gauges_recognized": 0
+    },
+    "corrected_read_only": {
+      "frames": 589,
+      "gauges_recognized": 589,
+      "bounds": [
+        560,
+        810
+      ],
+      "game_inputs_sent": 0,
+      "candidates": 14,
+      "first_candidate_seconds": 3.049,
+      "first_estimated_arrival_center_distance": 11.72,
+      "first_next_frame_center_distance": 25.0,
+      "next_frame_lateness_ms": 57.12,
+      "interpolation_limit": "Estimate between recorded positions; not proof of live input handling or a successful catch.",
+      "capture": {
+        "clock": "android-uptime estimate",
+        "clock_uncertainty_seconds": 0.08200000015087426,
+        "latest_source_age_seconds": 0.08,
+        "decoded_frames": 872,
+        "reconnections": 0,
+        "last_recovery": null,
+        "fallback": false
+      }
+    },
+    "packaging": {
+      "version": "0.3.0rc27",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1209,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc27",
+      "executable_sha256": "776ce3a98f805d23f6fd3d62ea1604df9a180f16d9b449331a0240491089d4e7",
+      "archive_sha256": "79d68af148f3aa4cdc6558a1d0c2c239839094cbe531272d1fdec09794ce3719"
+    },
+    "source_sha256": "04c452c7745c2ebde9a0fab8fb2044b210706e0adb44ec22cdf9b7787e1a5bea",
+    "limitation": "S Pond live catch remains unverified. Recognition and no-input timing checks passed; repeated accuracy is not established."
   }
 }
