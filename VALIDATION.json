@@ -7265,6 +7265,25 @@
       "legion/fishing.py": "cc4a649675370cc842c9d0724a721b7db9acb4999bf556dd3581c57b1758f9e2",
       "legion/capture.py": "e70f34fb6dc8346179ca0b4f1f964e9107da6c76c1ac2d1f33ce15e7dc4726c8"
     },
-    "limitation": "A Pond live catch with the revised app is pending. Read-only candidates and replayed later frames do not prove a successful real Pull or reliability across all ponds."
+    "limitation": "One A Pond catch verified from both app logs and recording. Repeated consistency and S Pond live catches remain unverified.",
+    "live_catch_test": {
+      "result": "PASS - one app-controlled A Pond catch",
+      "date": "2026-10-08",
+      "started": "21:19:53",
+      "pull": "21:19:54",
+      "pull_frame_age_ms": 94,
+      "catch_verified": "21:19:55",
+      "confirm": "21:19:55",
+      "finished": "21:19:56",
+      "pull_attempts": 1,
+      "confirmed_catches": 1,
+      "additional_attempts_started": 0,
+      "recording": "Screen Recording 2026-10-08 212001.mp4",
+      "recording_fps": 30,
+      "last_visible_gauge_seconds": 12.466667,
+      "alignment": "Fish center approximately 4 pixels below green midpoint in last visible gauge frame; exact input handling instant is between recorded frames.",
+      "report": "test-output/rc26/recorded-a/runner-log.txt",
+      "detail_image": "test-output/rc26/recorded-a/pull-detail-last.jpg"
+    }
   }
 }
