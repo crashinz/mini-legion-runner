@@ -22,6 +22,7 @@ from legion.config import load, save, data_dir, template_path, STEPS, resolve_te
 from legion.engine import Runner, Control, Stopped, RunError
 from legion.vision import normalized, matches, pixel_box
 from legion.session import History,Session,duration,timer_seconds
+from legion.log_view import LogView
 
 
 class App(tk.Tk):
@@ -36,6 +37,7 @@ class App(tk.Tk):
         self.session=None;self.dashboard_window=None;self.last_dashboard_update=0.
         self.cfg['mode'] = 'Visual skull detection'
         self.setup_window = None
+        self.log_view=LogView();self.info_window=None;self.info_box=None
         self.events = queue.Queue()
         self.busy = False
         self.running = False
@@ -191,8 +193,11 @@ class App(tk.Tk):
         ttk.Label(left, textvariable=self.status, foreground='#8cc7ff', wraplength=450).pack(anchor='w')
         self.quick_stats=tk.StringVar(value='Dashboard: no run started yet')
         ttk.Label(left,textvariable=self.quick_stats,foreground='#9eafc6',font=('Segoe UI',9),wraplength=500).pack(anchor='w',pady=(4,0))
-        self.log_box = tk.Text(left, height=6, width=55, bg='#0d131d', fg='#becde0', font=('Consolas', 9), state='disabled', wrap='word')
-        self.log_box.pack(fill='both', expand=True, pady=(8, 0))
+        log_controls=ttk.Frame(left);log_controls.pack(fill='x',pady=(6,0))
+        ttk.Label(log_controls,text='Run progress').pack(side='left')
+        ttk.Button(log_controls,text='Clear',command=self.clear_log).pack(side='right')
+        ttk.Button(log_controls,text='More info',command=self.more_info).pack(side='right',padx=6)
+        self.log_box = self.make_log_box(left,height=5)
         self.instruction = tk.StringVar(value='Screenshot preview for calibration and recognition checks.\nIt is not a second game window. Dragging selects a region.')
         ttk.Label(right, textvariable=self.instruction, wraplength=480, foreground='#c2d4e9').pack(fill='x', pady=(0, 8))
         self.canvas = tk.Canvas(right, bg='#090e16', highlightthickness=1, highlightbackground='#35445b')
@@ -237,13 +242,49 @@ class App(tk.Tk):
             self.preview_visible.set(True)
             self.toggle_preview()
 
-    def log(self, value):
-        value = f'{time.strftime("%H:%M:%S")}  {value}'
-        self.log_box.configure(state='normal')
-        self.log_box.insert('end', value+'\n'); self.log_box.see('end')
-        self.log_box.configure(state='disabled')
+    def make_log_box(self,parent,height):
+        frame=ttk.Frame(parent);frame.pack(fill='both',expand=True,pady=(4,0))
+        box=tk.Text(frame,height=height,width=55,bg='#0d131d',fg='#becde0',font=('Consolas',9),state='disabled',wrap='word')
+        bar=ttk.Scrollbar(frame,command=box.yview);bar.pack(side='right',fill='y')
+        box.configure(yscrollcommand=bar.set);box.pack(fill='both',expand=True)
+        return box
+
+    def append_log_line(self,box,line,limit):
+        follow=box.yview()[1]>=.99
+        box.configure(state='normal');box.insert('end',line+'\n')
+        excess=int(box.index('end-1c').split('.')[0])-1-limit
+        if excess>0:box.delete('1.0',f'{excess+1}.0')
+        if follow:box.see('end')
+        box.configure(state='disabled')
+
+    def more_info(self):
+        if self.info_window is not None and self.info_window.winfo_exists():
+            self.info_window.lift();return
+        self.info_window=tk.Toplevel(self);self.info_window.title('More info — run diagnostics')
+        self.info_window.geometry('900x520');self.info_window.minsize(560,300)
+        controls=ttk.Frame(self.info_window,padding=8);controls.pack(fill='x')
+        ttk.Label(controls,text='Detailed checks and run messages. Clear empties the views; saved logs are kept.',wraplength=650).pack(side='left')
+        ttk.Button(controls,text='Clear',command=self.clear_log).pack(side='right')
+        self.info_box=self.make_log_box(self.info_window,height=20)
+        self.info_box.configure(state='normal')
+        self.info_box.insert('end','\n'.join(self.log_view.details)+'\n' if self.log_view.details else '')
+        self.info_box.see('end');self.info_box.configure(state='disabled')
+
+    def clear_log(self):
+        self.log_view.clear()
+        for box in (self.log_box,self.info_box):
+            if box is not None and box.winfo_exists():
+                box.configure(state='normal');box.delete('1.0','end');box.configure(state='disabled')
+
+    def log(self, value, important=False):
+        line=f'{time.strftime("%H:%M:%S")}  {value}'
+        visible=self.log_view.append(value,line,important)
+        if visible:self.append_log_line(self.log_box,line,500)
+        if self.info_box is not None and self.info_box.winfo_exists():
+            self.append_log_line(self.info_box,line,3000)
         with (data_dir()/'runner.log').open('a', encoding='utf-8') as f:
-            f.write(value+'\n')
+            f.write(line+'\n')
+        return visible
 
     def async_job(self, work, done=None):
         if self.busy or self.running:
@@ -822,7 +863,7 @@ class App(tk.Tk):
         cfg=copy.deepcopy(self.cfg)
         def emit(kind,value):
             run_session.handle(kind,value)
-            if kind not in ('stage','quest_identity','quest_count','quest_rewards','fishing_count'):self.events.put((kind,value))
+            if kind not in ('quest_identity','quest_count','quest_rewards','fishing_count'):self.events.put((kind,value))
         def work():
             runner=None;result='Requested run finished.'
             try:
@@ -858,7 +899,7 @@ class App(tk.Tk):
         self.status.set('Stop requested. Waiting for any active Android command to return.')
 
     def error(self, text):
-        self.status.set(text); self.log(text)
+        self.status.set(text); self.log(text,important=True)
 
     def poll(self):
         try:
@@ -870,16 +911,18 @@ class App(tk.Tk):
                     if callback: callback(result)
                 elif kind=='error': self.busy=False; self.error(value)
                 elif kind=='image': self.set_picture(value)
-                elif kind=='log': self.log(value); self.status.set(value)
+                elif kind=='stage': self.status.set(value)
+                elif kind=='log':
+                    if self.log(value):self.status.set(value)
                 elif kind=='count': self.log(f'Completed dungeons: {value}')
                 elif kind=='attention':
-                    self.pause_button.configure(text='Resume · F8'); self.status.set(value); self.log(value)
+                    self.pause_button.configure(text='Resume · F8'); self.status.set(value); self.log(value,important=True)
                 elif kind=='finished':
                     self.running=False; self.start_button.configure(state='normal'); self.pause_button.configure(text='Pause · F8')
                     self.avoid_check.configure(state='normal')
                     self.activity_box.configure(state='readonly')
                     self.quest_teleport_check.configure(state='normal')
-                    self.status.set(value); self.log(value)
+                    self.status.set(value); self.log(value,important=True)
         except queue.Empty: pass
         except Exception as exc: self.error(str(exc))
         if time.monotonic()-self.last_dashboard_update>=1:
@@ -949,7 +992,7 @@ if __name__=='__main__':
         for name in ('fish','pull','start','free','drop','raid-off'):fishing_template(name)
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.solo_loot import template as solo_loot_template
-        for name in ('title','free','open','world-side','world-lock'):solo_loot_template(name).load()
+        for name in ('title','free','open','world-side','world-lock','world-lid'):solo_loot_template(name).load()
         from legion.health import glyphs
         glyphs()
         # Exercise the compiled warning expressions in packaged builds too.

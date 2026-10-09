@@ -9,7 +9,7 @@ def solo_dungeon(config):
     return config.get('catalog_id') in ('f1001','f1002','f1003')
 
 
-@lru_cache(maxsize=5)
+@lru_cache(maxsize=6)
 def template(name):
     return Image.open(assets()/'solo-loot'/f'{name}.png').convert('RGB')
 
@@ -39,7 +39,7 @@ def world_chest(image,panel):
     from .avoidance import world_mask
     allowed=world_mask(image.size,panel)
     found=[]
-    for name in ('world-side','world-lock'):
+    for name in ('world-side','world-lock','world-lid'):
         for hit in matches(image,template(name),(.16,.27,.79,.76),.90,scales=(.95,1,1.05)):
             x,y=round(hit.x),round(hit.y)
             if allowed[y,x]:found.append(hit)

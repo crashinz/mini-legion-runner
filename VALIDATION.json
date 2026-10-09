@@ -7616,5 +7616,34 @@
       "Elli Red first flash onset needs recording comparison; log timestamps measure recognition, not the earliest visible frame.",
       "Repeated delayed capture reconnects observed in the live run; warning timing is unchanged by this release."
     ]
+  },
+  "progress_log_and_chest_0.3.0rc32": {
+    "version": "0.3.0rc32",
+    "date": "2026-10-08",
+    "regression_tests": 69,
+    "regression_result": "PASS",
+    "suites": [
+      "test_log_view",
+      "test_solo_loot",
+      "test_combat_panel",
+      "test_runner"
+    ],
+    "ui_check": "PASS: diagnostic routing, stage status, clear/reopen, persisted log retention and terminal errors; isolated data, no game connection.",
+    "changes": [
+      "Run progress stays in the main log; More info contains full diagnostics with scrollbars; Clear empties both views but retains the saved log.",
+      "Capture and avoidance diagnostic messages no longer replace the main stage/status.",
+      "Recognize the exposed chest lid in the live Harrfka frame despite party occlusion.",
+      "With clear-mobs enabled, resume skips a confirmed skull without seeking the same boss again."
+    ],
+    "live_evidence": [
+      "rc30 stalled after Harrfka because no supported chest patch was visible; manual chest collection and confirmation succeeded.",
+      "Iron Arm: five movement inputs toward its saved fight position. Sveed: zero dodge inputs. Harrfka: seven dodge inputs.",
+      "Resumed same dungeon after collecting Harrfka rewards; observed Ed Van in combat afterward."
+    ],
+    "limits": [
+      "Changes validated in regression/UI checks; changed automated chest flow still needs a live run.",
+      "Boss avoidance outcomes and earliest flash timing await the current recording.",
+      "Repeated stale capture reconnections remain unresolved and avoidance timing is unchanged."
+    ]
   }
 }

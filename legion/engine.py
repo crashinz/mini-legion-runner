@@ -1202,7 +1202,13 @@ class Runner:
                 self.emit('stage',f'Finding boss {index+1}/{self.cfg["bosses"]}')
                 if self.cfg.get('clear_mobs'):
                     kind,_=self.recover(lambda:self.seek_ordered(index) if self.skull_order else self.seek(index))
-                    if kind!='skull':self.recover(lambda:self.clear_approach(index))
+                    if kind=='skull':
+                        # seek already verified this skull on two stable frames.
+                        # Do not seek it a second time through start_encounter;
+                        # restarting mid-dungeon otherwise repeats list sweeps.
+                        self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
+                        continue
+                    self.recover(lambda:self.clear_approach(index))
                     self.recover(self.restore_boss_panel)
                 hit=self.recover(lambda:self.start_encounter(index))
                 if hit is None:

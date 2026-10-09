@@ -29,6 +29,12 @@ class SoloLootTests(unittest.TestCase):
         for stamp in (108,181,185):
             self.assertIsNone(world_chest(Image.open(ROOT/f'solo-loot-{stamp}.png'),PANEL))
 
+    def test_harrfka_chest_lid_visible_between_party_members(self):
+        image=Image.open(ROOT/'harrfka-chest-obscured.png')
+        hit=world_chest(image,None)
+        self.assertIsNotNone(hit)
+        self.assertTrue(350<hit.x<415 and 585<hit.y<630)
+
     def test_hero_and_unknown_catalogs_keep_shared_reward_flow(self):
         for key in ('f1001','f1002','f1003'):self.assertTrue(solo_dungeon({'catalog_id':key}))
         for key in ('S_f1003','','unknown'):self.assertFalse(solo_dungeon({'catalog_id':key}))
@@ -101,6 +107,18 @@ class SoloLootTests(unittest.TestCase):
         runner.recover=lambda fn:fn()
         runner.restart()
         self.assertEqual([call.args[0] for call in runner.restart_step.call_args_list],list(range(3,9)))
+
+    def test_resume_does_not_reseek_confirmed_skulls_for_mob_clearing(self):
+        runner=object.__new__(Runner)
+        runner.cfg={'runs':1,'bosses':2,'clear_mobs':True,'restart':[]}
+        runner.skull_order=False;runner.control=Mock();runner.emit=Mock();runner.log=Mock()
+        runner.seek=Mock(return_value=('skull',None));runner.start_encounter=Mock()
+        runner.clear_approach=Mock();runner.restore_boss_panel=Mock()
+        runner.recover=lambda fn:fn()
+        runner.run()
+        self.assertEqual([call.args[0] for call in runner.seek.call_args_list],[0,1])
+        runner.start_encounter.assert_not_called()
+        runner.clear_approach.assert_not_called()
 
 
 if __name__=='__main__':unittest.main()
