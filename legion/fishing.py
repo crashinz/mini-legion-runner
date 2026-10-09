@@ -51,6 +51,7 @@ class Screen:
     free: bool=False
     raid_off: bool=False
     reward: tuple=None
+    failure: tuple=None
 
 
 class Vision:
@@ -87,6 +88,8 @@ class Vision:
         # avoidable processing delay to the live feed.
         pull=find(rgb,'pull',(.70,.68,.92,.80),.80)
         if pull is None:
+            if find(rgb,'nothing-caught',(.20,.38,.80,.55),.90):
+                return Screen(failure=find(rgb,'failure-confirm',(.25,.48,.75,.65),.90))
             gratz=find(rgb,'gratz',(.18,.15,.83,.48))
             if gratz:
                 confirm=find(rgb,'confirm',(.25,.48,.75,.75))
@@ -141,7 +144,7 @@ class BounceAim:
     turning points depend on frame timing, so fit them from observed positions
     instead of assuming that the icon touches the black gauge border.
     """
-    def __init__(self):self.samples=deque(maxlen=85)
+    def __init__(self):self.samples=deque(maxlen=85);self.decision_at=None
 
     def observe(self,gauge,stamp):
         if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.18):
@@ -181,26 +184,35 @@ class BounceAim:
         # Include fitting time in the live prediction, not just video delay.
         if clock is not None:now=clock()
         if not 0<=now-stamp<=.25:return False
+        self.decision_at=now
         horizon=now-stamp+lead
+        # The client reverses BEFORE an end-crossing step. Its turning point
+        # varies with the game frame interval, unlike continuous reflection.
+        # Never pull near either learned turning point, even if the model says
+        # both objects overlap there. Leave a game-step margin at both ends.
         for delay in (max(0,horizon-.025),horizon,horizon+.025):
             f=reflected(gauge.fish+fish[3]*delay,fish[1],fish[2])
             g=reflected(gauge.green+green[3]*delay,green[1],green[2])
+            if not fish[1]+max(20,abs(fish[3])*.05)<f<fish[2]-max(20,abs(fish[3])*.05):return False
+            if not green[1]+max(15,abs(green[3])*.05)<g<green[2]-max(15,abs(green[3])*.05):return False
             if abs(f-g)+uncertainty>gauge.height*.28:return False
         return True
 
 
 class Aim:
     def __init__(self):
-        self.samples=deque(maxlen=8);self.reason="Learning movement";self.bounce=BounceAim()
+        self.samples=deque(maxlen=8);self.reason="Learning movement";self.bounce=BounceAim();self.decision_at=None
 
     def ready(self,gauge,stamp,now,lead=.025,clock=None):
         self.bounce.observe(gauge,stamp)
-        if self.straight_ready(gauge,stamp,now,lead):return True
+        self.decision_at=None
+        if self.straight_ready(gauge,stamp,now,lead,clock):return True
         if now-stamp>.08 and self.bounce.ready(gauge,stamp,now,lead,clock):
-            self.reason='Central overlap predicted through gauge turns';return True
+            self.decision_at=self.bounce.decision_at
+            self.reason='Central overlap predicted away from gauge turns';return True
         return False
 
-    def straight_ready(self,gauge,stamp,now,lead):
+    def straight_ready(self,gauge,stamp,now,lead,clock=None):
         if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.18):
             self.samples.clear()
         self.samples.append((stamp,gauge))
@@ -222,6 +234,8 @@ class Aim:
             if differences.min()<-2 and differences.max()>2:
                 self.reason='Waiting after direction change';return False
             velocities.append(slope);errors.append(residual)
+        if clock is not None:now=clock()
+        if not 0<=now-stamp<=.25:return False
         horizon=now-stamp+lead
         # Five agreeing positions are required before a longer prediction.
         # Residual error grows with the distance extrapolated beyond the fit.
@@ -236,17 +250,31 @@ class Aim:
             if abs(fish-green)+error>gauge.height*(.24 if count==3 else .30):
                 self.reason='Waiting for central overlap';return False
         self.reason='Central overlap predicted'
+        self.decision_at=now
         return True
 
 
 class Policy:
     def __init__(self,limit=1,bait=False):
         self.limit=limit;self.bait=bait;self.pulls=0;self.catches=0
+        self.failures=0
         self.phase='ready';self.sent_at=-100.;self.done=False;self.reward_at=None
         self.status='Open a fishing pond, with Raid unchecked.'
 
     def next(self,screen,now,aligned=False,finish=False):
         if self.done or now-self.sent_at<.3:return None
+        if screen.failure:
+            if self.phase=='ready':
+                self.phase='failure';self.reward_at=now
+                self.status='Previous failed result visible; closing it without adding a catch or attempt.'
+            if self.phase=='pulled':
+                self.failures+=1;self.phase='failure';self.reward_at=now
+                self.status='Nothing caught; this attempt failed. Showing result for 5 seconds.'
+            if self.phase=='failure' and now-self.reward_at<5:return None
+            if self.phase=='failure' or self.phase=='closing' and now-self.sent_at>1:
+                self.status='Closing the failed attempt.'
+                return 'confirm',screen.failure
+            return None
         if screen.reward:
             if self.phase=='pulled':
                 self.catches+=1;self.phase='reward';self.reward_at=now
@@ -259,7 +287,8 @@ class Policy:
         if self.phase=='closing':
             if screen.start:
                 self.phase='ready'
-                if finish or self.limit and self.pulls>=self.limit:self.done=True;return None
+                if finish or self.limit and self.pulls>=self.limit:
+                    self.done=True;self.status=f'Finished: {self.catches} catches, {self.failures} failed attempts.';return None
             else:return None
         if self.phase=='pulled':
             self.status='Pull sent; waiting for a confirmed catch. Unrecognized results need attention.'
@@ -330,9 +359,15 @@ class FishingRunner:
                     self.control.check()
                     if action[0]=='start':self.control.check_boundary()
                     if time.monotonic()-stamp>.25:pending=None;continue
+                    if action[0]=='pull' and time.monotonic()-aim.decision_at>.015:
+                        pending=None;continue
                     x,y=action[1];feed.tap(x*native.width/780,y*native.height/image.height)
                     self.policy.sent(action[0],self.control.active_time());pending=None
                     self.emit('log',f'Fishing action: {action[0]}; frame age {round((time.monotonic()-stamp)*1000)} ms.')
+                    if action[0]=='pull':
+                        g=obs.gauge
+                        trace='; '.join(f'{(t-stamp)*1000:.0f}ms {s.fish:.1f}/{s.green:.1f}' for t,s in aim.samples)
+                        self.emit('log',f'Fishing aim: {aim.reason}; fish/green {g.fish:.1f}/{g.green:.1f}, green height {g.height:.1f}, input lead {self.cfg.get("fishing_lead_ms",25)} ms. Recent fish/green: {trace}.')
                     if action[0]!='pull':aim=Aim()
                 else:pending=action
                 self.control.wait(.005)

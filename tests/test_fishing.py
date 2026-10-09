@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from legion.fishing import Aim,Gauge,Policy,Screen,Vision,FishingRunner
+from legion.fishing import Aim,BounceAim,Gauge,Policy,Screen,Vision,FishingRunner,reflected
 from legion.capture import FastCapture
 from legion.adb import DeviceError
 from legion.session import Session
@@ -19,6 +19,70 @@ FIXTURES=Path(__file__).parent/'fixtures'/'fishing'
 
 
 class FishingTests(unittest.TestCase):
+    def test_live_s_trace_keeps_middle_opportunities_away_from_turns(self):
+        rows=json.loads((FIXTURES/'live-s-timing.json').read_text());aim=Aim();hits=[]
+        for i,row in enumerate(rows):
+            if row['fish'] is None:aim=Aim();continue
+            g=Gauge(row['fish'],row['green'],row['height'],row['top'],row['bottom'],(620,1030))
+            if not aim.ready(g,row['stamp'],row['t']):continue
+            arrival=row['t']+.025
+            j=next(j for j in range(i+1,len(rows)) if rows[j]['stamp']>=arrival)
+            before,after=rows[j-1],rows[j]
+            # Interpolate between the frames bracketing arrival; the next frame
+            # alone can be another 77ms later on this saved direct-video trace.
+            self.assertLess(after['stamp']-before['stamp'],.08)
+            fraction=(arrival-before['stamp'])/(after['stamp']-before['stamp'])
+            error=(before['fish']-before['green'])*(1-fraction)+(after['fish']-after['green'])*fraction
+            self.assertLess(abs(error),g.height*.25)
+            hits.append(row['stamp'])
+        self.assertGreaterEqual(len(hits),3);self.assertLess(hits[0],8)
+
+    def test_learned_motion_rejects_overlap_at_turn_but_accepts_middle(self):
+        # These two motions have an accurate multi-turn fit. Both intersect at
+        # input arrival, but the first intersects at the uncertain reversal.
+        for phase,expected in ((734.5,False),(635.5,True)):
+            bounce=BounceAim()
+            for t in np.arange(-2.4,.001,1/30):
+                fish=reflected(phase+396*t,586,784)
+                green=reflected(685+(phase-685)*332/396+332*t,602,768)
+                gauge=Gauge(float(fish),float(green),60,560,810,(620,1030))
+                bounce.observe(gauge,float(t))
+            self.assertEqual(bounce.ready(gauge,0,.1,.025),expected)
+
+    def test_failed_popup_is_recognized_without_generic_confirm_clicking(self):
+        image=Image.open(FIXTURES/'failed.png').convert('RGB');vision=Vision()
+        observed=vision.observe(image)
+        self.assertIsNotNone(observed.failure);self.assertIsNone(observed.reward)
+        self.assertIsNone(observed.gauge)
+        self.assertIsNone(vision.observe(Image.fromarray((np.asarray(image)*.5).astype(np.uint8))).failure)
+        # A Confirm button alone is not permission to dismiss an unknown prompt.
+        rgb=np.asarray(image).copy();rgb[637:672,285:501]=220
+        self.assertIsNone(vision.observe(Image.fromarray(rgb)).failure)
+
+    def test_failure_counts_once_waits_and_obeys_attempt_limit(self):
+        p=Policy(1);p.sent('pull',0);failure=Screen(failure=(390,770))
+        self.assertIsNone(p.next(failure,1));self.assertEqual(p.failures,1)
+        for t in (2,5.999):self.assertIsNone(p.next(failure,t))
+        self.assertEqual(p.next(failure,6)[0],'confirm');p.sent('confirm',6)
+        self.assertIsNone(p.next(failure,6.5))
+        self.assertEqual(p.next(failure,8)[0],'confirm');p.sent('confirm',8)
+        self.assertIsNone(p.next(Screen(start=(390,970),free=True,raid_off=True),9))
+        self.assertTrue(p.done);self.assertEqual((p.pulls,p.catches,p.failures),(1,0,1))
+
+    def test_failure_continues_only_with_attempts_and_bait_permission(self):
+        for limit,bait,free,finish,expected in ((2,False,True,False,'start'),
+                (0,False,False,False,None),(0,True,False,False,'start'),
+                (0,True,True,True,None)):
+            p=Policy(limit,bait);p.sent('pull',0)
+            p.next(Screen(failure=(390,770)),1)
+            p.next(Screen(failure=(390,770)),6);p.sent('confirm',6)
+            result=p.next(Screen(start=(390,970),free=free,raid_off=True),7,finish=finish)
+            self.assertEqual(result[0] if result else None,expected)
+            self.assertEqual(p.catches,0);self.assertEqual(p.failures,1)
+        p=Policy(1);p.next(Screen(failure=(390,770)),0)
+        self.assertEqual(p.next(Screen(failure=(390,770)),5)[0],'confirm')
+        self.assertEqual((p.pulls,p.catches,p.failures),(0,0,0))
+
     def test_s_pond_dark_scenery_does_not_extend_gauge_borders(self):
         vision=Vision();gauges=[]
         with np.load(FIXTURES/'s-live.npz') as data:
@@ -156,7 +220,7 @@ class FishingTests(unittest.TestCase):
         self.assertEqual(session.snapshot()['completed'],1)
         self.assertEqual(session.snapshot()['label'],'Fishing')
 
-    def test_runner_dispatches_one_pull_confirms_and_closes_capture(self):
+    def _check_recorded_worker(self,result_fixture,delay_first_pull=False):
         # Exercise the actual worker with recorded pixels, not precomputed detections.
         with np.load(FIXTURES/'b.npz') as data:
             frames=[]
@@ -164,7 +228,7 @@ class FishingTests(unittest.TestCase):
                 rgb=np.zeros((int(data['height']),780,3),np.uint8)
                 rgb[540:850,420:515]=crop;rgb[940:1120,550:710]=data['pull']
                 frames.append(Image.fromarray(rgb))
-        reward=Image.open(FIXTURES/'reward.png');menu=Image.open(FIXTURES/'free.png')
+        reward=Image.open(FIXTURES/result_fixture);menu=Image.open(FIXTURES/'free.png')
         clock=SimpleNamespace(now=10.);calls=[];tap_times=[];feed=Mock();feed.index=0
         def latest(**kwargs):
             clock.now+=1/30
@@ -174,16 +238,38 @@ class FishingTests(unittest.TestCase):
             return im,clock.now-.04
         def tap(x,y):calls.append((x,y));tap_times.append(clock.now)
         feed.latest.side_effect=latest;feed.tap.side_effect=tap
+        original_next=Policy.next;delayed=[]
+        def policy_next(policy,*args):
+            result=original_next(policy,*args)
+            if delay_first_pull and result and result[0]=='pull' and not delayed:
+                # Simulate logging/UI work delaying dispatch after a safe aim.
+                delayed.append(clock.now);clock.now+=.030
+            return result
         ctrl=SimpleNamespace(paused=threading.Event(),preview=threading.Event(),check=lambda:None,
             check_boundary=lambda:None,wait=lambda _:None,active_time=lambda:clock.now,finish_requested=False)
         events=[];adb=Mock();adb.screenshot.return_value=frames[0]
-        with patch('legion.fishing.FastCapture',return_value=feed),patch('legion.fishing.time',SimpleNamespace(monotonic=lambda:clock.now)):
+        with patch('legion.fishing.FastCapture',return_value=feed),patch('legion.fishing.time',SimpleNamespace(monotonic=lambda:clock.now)),patch.object(Policy,'next',policy_next):
             runner=FishingRunner(adb,{'fishing_runs':1},ctrl,lambda k,v:events.append((k,v)))
             runner.run()
         self.assertEqual(len(calls),2);self.assertEqual(runner.policy.pulls,1)
+        if delay_first_pull:
+            self.assertTrue(delayed);self.assertGreater(tap_times[0],delayed[0]+.030)
         self.assertGreaterEqual(tap_times[1]-tap_times[0],5)
-        self.assertEqual(runner.policy.catches,1);self.assertIn(('fishing_count',1),events)
+        if result_fixture=='failed.png':
+            self.assertEqual((runner.policy.catches,runner.policy.failures),(0,1))
+            self.assertFalse(any(k=='fishing_count' for k,v in events))
+        else:
+            self.assertEqual(runner.policy.catches,1);self.assertIn(('fishing_count',1),events)
         feed.close.assert_called_once();adb.tap.assert_not_called()
+
+    def test_runner_dispatches_one_pull_confirms_and_closes_capture(self):
+        self._check_recorded_worker('reward.png')
+
+    def test_worker_dismisses_recorded_failure_without_an_extra_attempt(self):
+        self._check_recorded_worker('failed.png')
+
+    def test_worker_discards_pull_delayed_after_prediction(self):
+        self._check_recorded_worker('reward.png',delay_first_pull=True)
 
 
 if __name__=='__main__':unittest.main()

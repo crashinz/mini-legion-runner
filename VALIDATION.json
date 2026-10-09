@@ -7419,5 +7419,66 @@
     },
     "source_sha256": "ce8ec928848509971b9d582c740b86b242c224451ad54a0b3e8e5966fc502112",
     "limitation": "Reward delay verified with policy and recorded-pixel worker tests; no additional live fishing attempt was consumed."
+  },
+  "fishing_failure_and_turn_guard_0.3.0rc29": {
+    "date": "2026-10-08",
+    "version": "0.3.0rc29",
+    "tests": 31,
+    "result": "PASS",
+    "report": "test-output/rc29/fishing-capture-tests.txt",
+    "changes": [
+      "Reject learned-motion Pull predictions near the turning points using a speed-dependent margin.",
+      "Reject a Pull delayed over 15ms after its prediction; include fit time in straight prediction age.",
+      "Recognize Nothing caught, display for five seconds, confirm, and count the attempt without adding a catch.",
+      "Preserve limits, bait opt-in, Stop/Pause and five-second successful reward display.",
+      "Log method and recent fish/green positions after Pull dispatch."
+    ],
+    "evidence": [
+      "Recorded failed-result pixels verify recognition and failure worker completion without another Pull.",
+      "Modeled corner overlap rejected while central overlap remains accepted.",
+      "Replay tests cover Beginner, B, A, S and saved A/B/S direct-video timing.",
+      "Saved S trace retains five candidates with interpolated center error below one quarter green height."
+    ],
+    "packaging": {
+      "version": "0.3.0rc29",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1211,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc29",
+      "executable_sha256": "676afff1265fe8f473537339acb6bae6ce41aa4cfaa4225cc41e7053443df092",
+      "archive_sha256": "63b0e02fb6aa73dcbd39e37d9c01f0050a776beeb76de261e626c903b90222cd"
+    },
+    "source_sha256": "f572ad0752deda93a4fe1cf02128aca080ced55ef0a41af7932beb865d5dc051",
+    "limitation": "No new live attempt consumed. Interpolated S timing is a replay estimate, not a live catch. The failed run did not log its prediction method, so the exact input error cannot be reconstructed; repeat live accuracy remains unverified."
   }
 }
