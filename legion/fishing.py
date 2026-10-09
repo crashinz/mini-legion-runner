@@ -242,15 +242,19 @@ class Aim:
 class Policy:
     def __init__(self,limit=1,bait=False):
         self.limit=limit;self.bait=bait;self.pulls=0;self.catches=0
-        self.phase='ready';self.sent_at=-100.;self.done=False
+        self.phase='ready';self.sent_at=-100.;self.done=False;self.reward_at=None
         self.status='Open a fishing pond, with Raid unchecked.'
 
     def next(self,screen,now,aligned=False,finish=False):
         if self.done or now-self.sent_at<.3:return None
         if screen.reward:
             if self.phase=='pulled':
-                self.catches+=1;self.phase='reward'
-            if self.phase=='reward' or self.phase=='closing' and now-self.sent_at>1:return 'confirm',screen.reward
+                self.catches+=1;self.phase='reward';self.reward_at=now
+                self.status='Fish caught; showing reward for 5 seconds.'
+            if self.phase=='reward' and now-self.reward_at<5:return None
+            if self.phase=='reward' or self.phase=='closing' and now-self.sent_at>1:
+                self.status='Confirming catch reward.'
+                return 'confirm',screen.reward
             return None
         if self.phase=='closing':
             if screen.start:

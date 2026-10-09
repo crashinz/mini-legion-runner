@@ -113,11 +113,13 @@ class FishingTests(unittest.TestCase):
         for t in (1,5,10):self.assertIsNone(p.next(Screen(gauge=g),t,True))
         self.assertEqual(p.catches,0)
         reward=Screen(reward=(390,850))
-        self.assertEqual(p.next(reward,11)[0],'confirm');self.assertEqual(p.catches,1)
-        p.sent('confirm',11)
-        self.assertIsNone(p.next(reward,11.5));self.assertEqual(p.catches,1)
-        self.assertEqual(p.next(reward,13)[0],'confirm')
-        self.assertIsNone(p.next(Screen(start=(390,970),free=True,raid_off=True),14))
+        self.assertIsNone(p.next(reward,11));self.assertEqual(p.catches,1)
+        for t in (12,15,15.999):self.assertIsNone(p.next(reward,t))
+        self.assertEqual(p.next(reward,16)[0],'confirm')
+        p.sent('confirm',16)
+        self.assertIsNone(p.next(reward,16.5));self.assertEqual(p.catches,1)
+        self.assertEqual(p.next(reward,18)[0],'confirm')
+        self.assertIsNone(p.next(Screen(start=(390,970),free=True,raid_off=True),19))
         self.assertTrue(p.done)
 
     def test_start_is_not_repeated_and_raid_or_bait_require_opt_in(self):
@@ -163,14 +165,15 @@ class FishingTests(unittest.TestCase):
                 rgb[540:850,420:515]=crop;rgb[940:1120,550:710]=data['pull']
                 frames.append(Image.fromarray(rgb))
         reward=Image.open(FIXTURES/'reward.png');menu=Image.open(FIXTURES/'free.png')
-        clock=SimpleNamespace(now=10.);calls=[];feed=Mock();feed.index=0
+        clock=SimpleNamespace(now=10.);calls=[];tap_times=[];feed=Mock();feed.index=0
         def latest(**kwargs):
             clock.now+=1/30
-            if clock.now>16:raise AssertionError('Fishing worker stalled')
+            if clock.now>21:raise AssertionError('Fishing worker stalled')
             im=frames[min(feed.index,len(frames)-1)] if not calls else reward if len(calls)==1 else menu
             feed.index+=1
             return im,clock.now-.04
-        feed.latest.side_effect=latest;feed.tap.side_effect=lambda x,y:calls.append((x,y))
+        def tap(x,y):calls.append((x,y));tap_times.append(clock.now)
+        feed.latest.side_effect=latest;feed.tap.side_effect=tap
         ctrl=SimpleNamespace(paused=threading.Event(),preview=threading.Event(),check=lambda:None,
             check_boundary=lambda:None,wait=lambda _:None,active_time=lambda:clock.now,finish_requested=False)
         events=[];adb=Mock();adb.screenshot.return_value=frames[0]
@@ -178,6 +181,7 @@ class FishingTests(unittest.TestCase):
             runner=FishingRunner(adb,{'fishing_runs':1},ctrl,lambda k,v:events.append((k,v)))
             runner.run()
         self.assertEqual(len(calls),2);self.assertEqual(runner.policy.pulls,1)
+        self.assertGreaterEqual(tap_times[1]-tap_times[0],5)
         self.assertEqual(runner.policy.catches,1);self.assertIn(('fishing_count',1),events)
         feed.close.assert_called_once();adb.tap.assert_not_called()
 

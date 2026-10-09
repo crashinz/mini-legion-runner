@@ -7364,5 +7364,60 @@
     },
     "source_sha256": "04c452c7745c2ebde9a0fab8fb2044b210706e0adb44ec22cdf9b7787e1a5bea",
     "limitation": "S Pond live catch remains unverified. Recognition and no-input timing checks passed; repeated accuracy is not established."
+  },
+  "fishing_reward_pause_0.3.0rc28": {
+    "date": "2026-10-08",
+    "version": "0.3.0rc28",
+    "tests": 13,
+    "result": "PASS",
+    "report": "test-output/rc28/fishing-tests.txt",
+    "change": "Wait five seconds after recognizing a fishing reward before sending Confirm. The existing active-time clock and interruptible worker loop preserve Pause and Stop.",
+    "checks": [
+      "Reward counted once on recognition.",
+      "No Confirm before five seconds.",
+      "Confirm and retry after the delay.",
+      "Recorded-pixel worker sends one Pull and waits at least five seconds before Confirm."
+    ],
+    "packaging": {
+      "version": "0.3.0rc28",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1209,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc28",
+      "executable_sha256": "57d36f1a57d95ad9b0a97a3cfa991e0358b7ec8f74d3730bb1a4abf1edbafca3",
+      "archive_sha256": "0e5c1c571d9802f25ac0804710ab1b209bf025437d6522afe8401e1a928124a5"
+    },
+    "source_sha256": "ce8ec928848509971b9d582c740b86b242c224451ad54a0b3e8e5966fc502112",
+    "limitation": "Reward delay verified with policy and recorded-pixel worker tests; no additional live fishing attempt was consumed."
   }
 }
