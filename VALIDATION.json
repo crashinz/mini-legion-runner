@@ -7159,7 +7159,18 @@
       "confirmed_catches": 1,
       "additional_attempts_started": 0,
       "report": "test-output/rc25/recorded-live-success.txt",
-      "limitation": "One live catch verified from runner logs; recording alignment analysis pending."
+      "recording_review": {
+        "source": "Screen Recording 2026-10-08 204837.mp4",
+        "fps": 30,
+        "last_frozen_gauge_seconds": 16.9,
+        "fish_center_y_normalized": 639,
+        "green_center_y_normalized": 628.5,
+        "green_height_normalized": 52,
+        "alignment": "Inside the middle half of the green zone, slightly below center.",
+        "reward_and_stop": "Reward displayed and confirmed; next Start remained unpressed.",
+        "detail_image": "test-output/rc25/recorded-catch/pull-detail.png"
+      },
+      "limitation": "One live B Pond catch verified from logs and recording; 30 fps video cannot establish the exact input-handling instant. Consistency across repeated attempts and other ponds remains unverified."
     }
   }
 }
