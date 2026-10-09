@@ -7146,6 +7146,20 @@
       "archive_sha256": "cfe4b960b6d6a36b4d7009a13b0e48073fc024aba8ed3d3a25798f6f1a1e6935"
     },
     "source_sha256": "07527cdd32d3599ed7c48e08e53892ca35a051353e054396670c349d9cefa8f5",
-    "live_catch_test": "Not yet completed: installed runner received fresh frames and correctly sent no Pull on the world combat screen. User asked to reopen B Pond. One-attempt limit preserved."
+    "live_catch_test": {
+      "result": "PASS - one app-controlled B Pond catch",
+      "date": "2026-10-08",
+      "started": "20:48:01",
+      "pull": "20:48:06",
+      "pull_frame_age_ms": 172,
+      "catch_verified": "20:48:07",
+      "confirm": "20:48:08",
+      "finished": "20:48:08",
+      "pull_attempts": 1,
+      "confirmed_catches": 1,
+      "additional_attempts_started": 0,
+      "report": "test-output/rc25/recorded-live-success.txt",
+      "limitation": "One live catch verified from runner logs; recording alignment analysis pending."
+    }
   }
 }
