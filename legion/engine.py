@@ -901,15 +901,17 @@ class Runner:
     def collect_solo_chest(self,index):
         from .solo_loot import reward_action,world_chest
         self.emit('stage',f'Collecting solo boss {index+1} chest')
-        opened=False;confirmed=False;previous=None;last_click=-float('inf')
-        skull_verified=False
+        if not hasattr(self,'solo_loot_progress'):self.solo_loot_progress={}
+        progress=self.solo_loot_progress.setdefault(index,dict(opened=False,confirmed=False,
+            skull_verified=False,chest_clicked_at=-float('inf')))
+        previous=None;last_click=-float('inf')
         for _ in range(60):
             image=self.screen()
             action,hit=reward_action(image)
             if action=='not-free':
                 raise RunError(f'Boss {index+1}: chest is not visibly free. No paid opening sent; checking again.')
             if action is None:
-                if not skull_verified:
+                if not progress['skull_verified']:
                     # A retry may begin with the list hidden by the previous
                     # attempt. Establish defeat before hiding it for loot.
                     if panel_control(image,self.cfg['panel'],'expand') is not None:
@@ -922,14 +924,14 @@ class Runner:
                         self.seek(index);previous=None;continue
                     kind,skull=self.row_status(image,index,visible[index])
                     if kind!='skull':raise RunError('Solo loot needs the defeated boss skull before collecting.')
-                    skull_verified=True
+                    progress['skull_verified']=True
                 if not dungeon_visible(image):
                     previous=None;self.control.wait(.2);continue
-                if confirmed:
+                if progress['confirmed']:
                     self.restore_boss_panel()
                     self.log(f'Boss {index+1}: solo reward confirmation closed; continuing.')
                     return
-                if opened:
+                if progress['opened']:
                     # Wait for its rewards, rather than double-clicking Open.
                     self.control.wait(.2);continue
                 # DG Goal can cover the entire collectible chest. Its skull
@@ -942,6 +944,10 @@ class Runner:
                     previous=None;self.control.wait(.2);continue
                 action='chest';hit=world_chest(image,None)
             if hit is not None:
+                # Collection has an animation before GRATZ. A second chest tap
+                # during that transition can open the reward item's tooltip.
+                if action=='chest' and time.monotonic()-progress['chest_clicked_at']<5:
+                    previous=None;self.control.wait(.2);continue
                 stable=(previous is not None and previous[0]==action and
                         abs(previous[1].x-hit.x)<4 and abs(previous[1].y-hit.y)<4)
                 previous=(action,hit)
@@ -949,9 +955,12 @@ class Runner:
                     self.control.check()
                     self.tap(hit.x,hit.y)
                     last_click=time.monotonic();previous=None
-                    opened=opened or action=='open'
-                    confirmed=confirmed or action=='confirm'
-                    self.log(f'Boss {index+1}: solo chest {action}.')
+                    progress['opened']|=action=='open'
+                    progress['confirmed']|=action=='confirm'
+                    if action=='chest':progress['chest_clicked_at']=last_click
+                    label={'chest':'collecting world chest','open':'opening free chest',
+                           'confirm':'confirming rewards','dismiss-item':'closing reward item details'}[action]
+                    self.log(f'Boss {index+1}: {label}.')
             else:previous=None
             self.control.wait(.2)
         raise RunError(f'Boss {index+1}: solo chest sequence not verified; rechecking this boss before advancing.')
@@ -1093,7 +1102,8 @@ class Runner:
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
-                self.live_capture=self.adb.start_capture(self.native_size);self.last_video_frame=0.
+                factory=getattr(self.adb,'start_travel_capture',self.adb.start_capture)
+                self.live_capture=factory(self.native_size);self.last_video_frame=0.
             while True:
                 image=self.screen();self.ensure_combat_screen(image)
                 now=self.control.active_time()
@@ -1231,6 +1241,7 @@ class Runner:
         completed = 0
         while self.cfg["runs"] == 0 or completed < self.cfg["runs"]:
             self.control.check_boundary()
+            self.solo_loot_progress={}
             self.log(f"Dungeon {completed+1}: finding the first unfinished boss.")
             if self.skull_order:
                 self.recover(self.begin_ordered_list)

@@ -9,7 +9,7 @@ def solo_dungeon(config):
     return config.get('catalog_id') in ('f1001','f1002','f1003')
 
 
-@lru_cache(maxsize=6)
+@lru_cache(maxsize=9)
 def template(name):
     return Image.open(assets()/'solo-loot'/f'{name}.png').convert('RGB')
 
@@ -19,6 +19,12 @@ def reward_action(image):
     def find(target,box):
         hits=matches(image,target,box,.87,scales=(.95,1,1.05))
         return max(hits,key=lambda h:h.score) if hits else None
+    # The reward banner is intentionally dimmed behind the item modal; use
+    # its specific appearance only to authorize dismissing that modal.
+    if find(template('reward-behind-item'),(.22,.22,.76,.38)):
+        if find(template('item-type'),(.22,.38,.75,.63)):
+            close=find(template('tap-close'),(.28,.64,.73,.77))
+            if close:return 'dismiss-item',close
     if find(quest_template('gratz'),(.22,.22,.76,.38)):
         hit=find(quest_template('confirm'),(.30,.54,.68,.68))
         if hit:return 'confirm',hit

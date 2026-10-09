@@ -8007,5 +8007,107 @@
       "Iron Arm continuous pull and live joystick control require supervised validation.",
       "No dungeon entry or fishing attempt consumed by this verification."
     ]
+  },
+  "reward_recovery_and_fishing_timing_0.3.0rc34": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc34",
+    "tests": {
+      "count": 459,
+      "result": "PASS",
+      "report": "test-output/rc34/tests.txt"
+    },
+    "dungeon_rewards": [
+      "Both recorded Mana Shard tooltips recognized; banner, item label and close control required.",
+      "Confirmed reward checkpoint survives a failed DG Goal restore and automatic retry.",
+      "Five-second chest-click guard allows collection animation; new dungeon clears checkpoints."
+    ],
+    "rageabyss_recording": {
+      "observed_version": "0.3.0rc32",
+      "actual_avoidance_inputs": 0,
+      "finding": "Repeated stale-video recoveries; Saris confirmed reward progress lost on panel restore retry.",
+      "current_code_recorded_first_input_seconds": {
+        "Zarcal": 154.593,
+        "Saris": 271.172,
+        "Ragmar_with_approach": 404.641
+      },
+      "Ragmar_cold_start": "No input without approach map registration; approach-inclusive replay produced held input.",
+      "capture_change": "Clear-mobs travel uses 20 fps, matching combat; no touch enabled on travel feed."
+    },
+    "fishing": {
+      "observed_version": "0.3.0rc33",
+      "recorded_results": {
+        "A": "Pull sent; Nothing caught",
+        "B": "Pull sent; Nothing caught",
+        "S": "Caught",
+        "Beginner": "Caught"
+      },
+      "changes": [
+        "Cover Android clock-calibration uncertainty when predicting arrival, without changing freshness timestamps.",
+        "Wait for observed direction reversals; reject out-of-range periodic fits instead of folding positions into false alignment.",
+        "Suppress repeated healthy-capture and progress messages between video frames."
+      ],
+      "regressions": [
+        "Recorded A failed-pull samples rejected with clock uncertainty.",
+        "B out-of-range false reversal rejected.",
+        "New A/B video finds safe first openings at 100/140/180 ms simulated ages and 70 ms calibration uncertainty.",
+        "Earlier A/B/S timing traces remain actionable with uncertainty; original four-pond pixel fixtures pass.",
+        "Normal capture poll gaps do not repeat progress; five-second rewards and connection recovery retained."
+      ],
+      "new_a_b_replay": "test-output/fishing-oct9/replay-fixed.json",
+      "tradeoff": "Waiting for an observed turn may delay a pull; older exact-clock traces first accept A at 21.047s and S at 10.480s instead of earlier speculative reversals."
+    },
+    "packaging": {
+      "version": "0.3.0rc34",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1216,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc34",
+      "executable_sha256": "e0ca41ffd8e17d64d0e149ec1da6743f9948a7cfbd809c13a92cd818b6c0808f",
+      "archive_sha256": "9b35f033c96935f81a73c3b65b9aac1d0a9f64706e89a3c174ecf7aebf64e20b"
+    },
+    "source_sha256": {
+      "app.py": "a42c7d99073b8607d23ef26182df1675f051db894313233e4daa6d485e8123c8",
+      "legion/engine.py": "b95291f7c0db705806a5eb3659c1bf5cf86c4bc4ab9a500071e7f1ffc16b9a13",
+      "legion/capture.py": "1fc7769f526473d9bfc812e989b7b41695ff311e3967dd7579e28f9e89f79df9",
+      "legion/solo_loot.py": "35ab47647a9be95a22500bd180980c28ba982ab11b214ad3b2604ffe66e4ecbf",
+      "legion/fishing.py": "9e3a086bd021013fa1aeac718d5d3c15ffeaeb8ecf6c816302e75c99a02e5ae3",
+      "tests/test_fishing.py": "554c30f751369599123ee0e97fd949eab517167037195ea47f10f3d4e8a02b5d",
+      "tests/test_solo_loot.py": "86d2d197fc69a6165b78af3f218fcd2fb2427a3a6b93bb1d7175eec5b2d789f6"
+    },
+    "limits": [
+      "No game inputs or paid attempts used for these checks.",
+      "Recorded input cannot prove live full-party escape or successful catches.",
+      "Ragmar automated clear-mobs approach still requires live confirmation."
+    ]
   }
 }

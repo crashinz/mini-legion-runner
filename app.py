@@ -992,7 +992,7 @@ if __name__=='__main__':
         for name in ('fish','pull','start','free','drop','raid-off'):fishing_template(name)
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.solo_loot import template as solo_loot_template
-        for name in ('title','free','open','world-side','world-lock','world-lid'):solo_loot_template(name).load()
+        for name in ('title','free','open','world-side','world-lock','world-lid','item-type','tap-close','reward-behind-item'):solo_loot_template(name).load()
         from legion.health import glyphs
         glyphs()
         # Exercise the compiled warning expressions in packaged builds too.

@@ -77,10 +77,13 @@ class FastCapture:
     Only the newest decoded image is published. Startup and cleanup belong to
     the worker, so stopping during an ADB operation cannot orphan a later socket.
     """
-    def __init__(self, adb, size, *, touch=False, joystick=False):
+    def __init__(self, adb, size, *, touch=False, joystick=False, max_fps=None):
         self.adb, self.size = adb, size
         self.touch = touch
         self.joystick = joystick
+        self.max_fps=(COMBAT_MAX_FPS if joystick else 30) if max_fps is None else max_fps
+        if not isinstance(self.max_fps,int) or not 1<=self.max_fps<=60:
+            raise ValueError('Capture frame rate must be an integer from 1 to 60.')
         self.joystick_point = None
         self.touch_connection = None
         self.lock = threading.Lock()
@@ -155,7 +158,7 @@ class FastCapture:
                    f'tunnel_forward=true audio=false control={str(self.touch or self.joystick).lower()} clipboard_autosync=false '
                    'cleanup=false power_on=false send_device_meta=false send_dummy_byte=false '
                    'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 '
-                   + (f'max_fps={COMBAT_MAX_FPS}' if self.joystick else 'max_fps=30')
+                   + f'max_fps={self.max_fps}'
                    # Fishing needs a small, current feed more than native pixels.
                    + (' max_size=960' if self.touch else ''))
         self.process = subprocess.Popen(

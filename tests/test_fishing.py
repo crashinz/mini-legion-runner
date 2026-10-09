@@ -35,7 +35,9 @@ class FishingTests(unittest.TestCase):
             error=(before['fish']-before['green'])*(1-fraction)+(after['fish']-after['green'])*fraction
             self.assertLess(abs(error),g.height*.25)
             hits.append(row['stamp'])
-        self.assertGreaterEqual(len(hits),3);self.assertLess(hits[0],8)
+        # Observed turns replace speculative bounces; a later safe opening is
+        # preferable to guessing a reversal before the video shows it.
+        self.assertGreaterEqual(len(hits),3);self.assertLess(hits[0],15)
 
     def test_learned_motion_rejects_overlap_at_turn_but_accepts_middle(self):
         # These two motions have an accurate multi-turn fit. Both intersect at
@@ -106,12 +108,66 @@ class FishingTests(unittest.TestCase):
             g=Gauge(row['fish'],row['green'],row['height'],row['top'],row['bottom'],(620,1030))
             if straight.straight_ready(g,row['stamp'],row['t'],.025):old_hits.append(index)
             if aim.ready(g,row['stamp'],row['t']):
-                future=next((f for f in rows[index+1:] if f['stamp']>=row['t']+.025),None)
-                if future and future['fish'] is not None:
+                arrival=row['t']+.025
+                j=next((j for j in range(index+1,len(rows)) if rows[j]['stamp']>=arrival),None)
+                if j is not None and rows[j]['fish'] is not None and rows[j-1]['fish'] is not None:
+                    before,future=rows[j-1],rows[j]
+                    self.assertLess(future['stamp']-before['stamp'],.08)
+                    fraction=(arrival-before['stamp'])/(future['stamp']-before['stamp'])
+                    error=(before['fish']-before['green'])*(1-fraction)+(future['fish']-future['green'])*fraction
                     hits.append(row['stamp'])
-                    self.assertLessEqual(abs(future['fish']-future['green']),future['height']*.25)
+                    self.assertLessEqual(abs(error),future['height']*.25)
         self.assertFalse(old_hits)
-        self.assertTrue(hits);self.assertLess(hits[0],12)
+        self.assertTrue(hits);self.assertLess(hits[0],25)
+
+    def test_a_failed_pull_requires_overlap_across_clock_uncertainty(self):
+        # Actual last eight observations logged for the October 9 A Pond miss.
+        samples=[(-.241,775,626),(-.200,781,633),(-.166,770,637.5),
+                 (-.135,759,641),(-.101,749,646),(-.068,738,650),
+                 (-.035,727,655),(0,716,659)]
+        exact=Aim();bounded=Aim()
+        for stamp,fish,green in samples:
+            gauge=Gauge(fish,green,57,559,810,(620,1030))
+            old=exact.ready(gauge,stamp,stamp+.1)
+            safe=bounded.ready(gauge,stamp,stamp+.1,timing_uncertainty=.07)
+        self.assertTrue(old);self.assertFalse(safe)
+
+    def test_b_does_not_invent_a_turn_outside_learned_bounds(self):
+        aim=BounceAim();gauge=Gauge(715,776,57,559,810,(620,1030))
+        for stamp in np.linspace(-2,0,61):aim.observe(gauge,float(stamp))
+        with patch.object(aim,'fit',side_effect=[(1,585,785,250,715),(1,599,768,170,776)]):
+            self.assertFalse(aim.ready(gauge,0,.144,.025))
+
+    def test_new_a_b_recording_has_safe_first_pull_across_arrival_window(self):
+        recordings=json.loads((FIXTURES/'oct9-ab-timing.json').read_text())
+        for pond,rows in recordings.items():
+            for age in (.10,.14,.18):
+                with self.subTest(pond=pond,age=age):
+                    aim=Aim();hit=None
+                    for index,row in enumerate(rows):
+                        if row['fish'] is None:aim=Aim();continue
+                        gauge=Gauge(*[row[k] for k in ('fish','green','height','top','bottom')],(620,1030))
+                        if aim.ready(gauge,row['t'],row['t']+age,timing_uncertainty=.07):
+                            hit=index;break
+                    self.assertIsNotNone(hit)
+                    self.assertLess(rows[hit]['t']-rows[0]['t'],8)
+                    for delta in (age+.025-.07,age+.025,age+.05):
+                        arrival=rows[hit]['t']+delta
+                        j=next(j for j in range(hit+1,len(rows)) if rows[j]['t']>=arrival)
+                        before,after=rows[j-1],rows[j]
+                        fraction=(arrival-before['t'])/(after['t']-before['t'])
+                        error=(before['fish']-before['green'])*(1-fraction)+(after['fish']-after['green'])*fraction
+                        self.assertLessEqual(abs(error),gauge.height*.36)
+
+    def test_calibrated_timing_keeps_a_b_s_ponds_actionable(self):
+        for pond in ('a','b','s'):
+            rows=json.loads((FIXTURES/f'live-{pond}-timing.json').read_text());aim=Aim();hit=None
+            for row in rows:
+                if row['fish'] is None:aim=Aim();continue
+                gauge=Gauge(*[row[k] for k in ('fish','green','height','top','bottom')],(620,1030))
+                if aim.ready(gauge,row['stamp'],row['t'],timing_uncertainty=.07):
+                    hit=row['stamp'];break
+            self.assertIsNotNone(hit,pond);self.assertLess(hit,15,pond)
 
     def test_scaled_video_touch_uses_encoded_dimensions(self):
         f=FastCapture.__new__(FastCapture);f.size=(900,1600);f.input_size=(536,960)
@@ -224,7 +280,7 @@ class FishingTests(unittest.TestCase):
         self.assertEqual(session.snapshot()['completed'],1)
         self.assertEqual(session.snapshot()['label'],'Fishing')
 
-    def _check_recorded_worker(self,result_fixture,delay_first_pull=False,disconnect=None):
+    def _check_recorded_worker(self,result_fixture,delay_first_pull=False,disconnect=None,normal_gaps=False):
         # Exercise the actual worker with recorded pixels, not precomputed detections.
         with np.load(FIXTURES/'b.npz') as data:
             frames=[]
@@ -236,8 +292,13 @@ class FishingTests(unittest.TestCase):
         clock=SimpleNamespace(now=10.);calls=[];tap_times=[];feed=Mock();feed.index=0
         feed.reconnections=0;feed.error=None;feed.status='Reconnecting fishing input'
         recovery=SimpleNamespace(gap=6 if disconnect=='startup' else 0,triggered=False)
+        polls=[0]
         def latest(**kwargs):
             clock.now+=1/30
+            polls[0]+=1
+            if normal_gaps:
+                feed.status='Capture: direct framed LDPlayer video (android-uptime estimate).'
+                if polls[0]%7==0:return None
             if clock.now>21:raise AssertionError('Fishing worker stalled')
             if recovery.gap:
                 recovery.gap-=1
@@ -282,6 +343,12 @@ class FishingTests(unittest.TestCase):
         else:
             self.assertEqual(runner.policy.catches,1);self.assertIn(('fishing_count',1),events)
         feed.close.assert_called_once();adb.tap.assert_not_called()
+        if normal_gaps:
+            self.assertFalse(any(k=='log' and v==feed.status for k,v in events))
+            self.assertEqual(sum(k=='log' and v=='Tracking fish and green zone; waiting for the middle.' for k,v in events),1)
+
+    def test_normal_capture_poll_gaps_do_not_repeat_progress_messages(self):
+        self._check_recorded_worker('reward.png',normal_gaps=True)
 
     def test_runner_dispatches_one_pull_confirms_and_closes_capture(self):
         self._check_recorded_worker('reward.png')

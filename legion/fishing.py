@@ -137,6 +137,13 @@ def reflected(position,low,high):
     return low+width-np.abs((position-low)%(2*width)-width)
 
 
+def arrival_window(horizon,uncertainty):
+    # Aim at the middle of the calibration interval; its two ends must still
+    # leave the fish inside the green. Keep more clearance at the midpoint.
+    early=max(0,horizon-max(.025,uncertainty));late=horizon+.025
+    return ((early,.36),((early+late)/2,.24),(late,.36)) if uncertainty else ((early,.28),(horizon,.28),(late,.28))
+
+
 class BounceAim:
     """Learn the visible back-and-forth motion when a straight fit stalls.
 
@@ -160,7 +167,7 @@ class BounceAim:
         directions=np.sign(differences[np.abs(differences)>2])
         if np.count_nonzero(np.diff(directions))<2:return None
         speed=np.median(np.abs(differences[good]/intervals[good]))
-        direction=np.sign(np.sum(differences[-3:]))
+        direction=directions[-1]
         if not 50<speed<1000 or not direction:return None
         centers=np.arange((top+bottom)/2-6,(top+bottom)/2+7,3)
         radii=np.arange((bottom-top)/2-radius-15,(bottom-top)/2-radius+1,3)
@@ -173,7 +180,7 @@ class BounceAim:
         best=int(np.argmin(error))
         return error[best],low[best],high[best],velocity[best],values[-1]+offset[best]
 
-    def ready(self,gauge,stamp,now,lead,clock=None):
+    def ready(self,gauge,stamp,now,lead,clock=None,timing_uncertainty=0):
         if not 0<=now-stamp<=.25 or len(self.samples)<20:return False
         times=np.array([s[0] for s in self.samples]);times-=times[-1]
         if not 1.5<=-times[0]<=3:return False
@@ -181,6 +188,10 @@ class BounceAim:
         green=self.fit(times,np.array([s[1].green for s in self.samples]),gauge.top,gauge.bottom,gauge.height/2)
         if fish is None or green is None or fish[0]>8 or green[0]>5:return False
         uncertainty=np.hypot(fish[0],green[0])
+        # A periodic fit must not fold a currently out-of-range position back
+        # into its learned range and invent a reversal before it is observed.
+        for model,position in ((fish,gauge.fish),(green,gauge.green)):
+            if not model[1]<position<model[2]:return False
         # Include fitting time in the live prediction, not just video delay.
         if clock is not None:now=clock()
         if not 0<=now-stamp<=.25:return False
@@ -190,12 +201,14 @@ class BounceAim:
         # varies with the game frame interval, unlike continuous reflection.
         # Never pull near either learned turning point, even if the model says
         # both objects overlap there. Leave a game-step margin at both ends.
-        for delay in (max(0,horizon-.025),horizon,horizon+.025):
-            f=reflected(gauge.fish+fish[3]*delay,fish[1],fish[2])
-            g=reflected(gauge.green+green[3]*delay,green[1],green[2])
+        for delay,tolerance in arrival_window(horizon,timing_uncertainty):
+            # Only project the observed direction. Wait for new samples after
+            # a turn instead of using a guessed future reflected position.
+            f=gauge.fish+fish[3]*delay
+            g=gauge.green+green[3]*delay
             if not fish[1]+max(20,abs(fish[3])*.05)<f<fish[2]-max(20,abs(fish[3])*.05):return False
             if not green[1]+max(15,abs(green[3])*.05)<g<green[2]-max(15,abs(green[3])*.05):return False
-            if abs(f-g)+uncertainty>gauge.height*.28:return False
+            if abs(f-g)+uncertainty>gauge.height*tolerance:return False
         return True
 
 
@@ -203,16 +216,16 @@ class Aim:
     def __init__(self):
         self.samples=deque(maxlen=8);self.reason="Learning movement";self.bounce=BounceAim();self.decision_at=None
 
-    def ready(self,gauge,stamp,now,lead=.025,clock=None):
+    def ready(self,gauge,stamp,now,lead=.025,clock=None,timing_uncertainty=0):
         self.bounce.observe(gauge,stamp)
         self.decision_at=None
-        if self.straight_ready(gauge,stamp,now,lead,clock):return True
-        if now-stamp>.08 and self.bounce.ready(gauge,stamp,now,lead,clock):
+        if self.straight_ready(gauge,stamp,now,lead,clock,timing_uncertainty):return True
+        if now-stamp>.08 and self.bounce.ready(gauge,stamp,now,lead,clock,timing_uncertainty):
             self.decision_at=self.bounce.decision_at
             self.reason='Central overlap predicted away from gauge turns';return True
         return False
 
-    def straight_ready(self,gauge,stamp,now,lead,clock=None):
+    def straight_ready(self,gauge,stamp,now,lead,clock=None,timing_uncertainty=0):
         if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.18):
             self.samples.clear()
         self.samples.append((stamp,gauge))
@@ -240,14 +253,15 @@ class Aim:
         # Five agreeing positions are required before a longer prediction.
         # Residual error grows with the distance extrapolated beyond the fit.
         error=0 if count==3 else (sum(errors)+1)*(1+horizon/(-times[0]))
-        for delay in (max(0,horizon-.025),horizon,horizon+.025):
+        for delay,tolerance in arrival_window(horizon,timing_uncertainty):
             fish=gauge.fish+velocities[0]*delay
             green=gauge.green+velocities[1]*delay
             if not gauge.top+34<fish<gauge.bottom-34:
                 self.reason='Waiting away from gauge ends';return False
             if not gauge.top+gauge.height/2+8<green<gauge.bottom-gauge.height/2-8:
                 self.reason='Waiting away from gauge ends';return False
-            if abs(fish-green)+error>gauge.height*(.24 if count==3 else .30):
+            limit=tolerance if timing_uncertainty else (.24 if count==3 else .30)
+            if abs(fish-green)+error>gauge.height*limit:
                 self.reason='Waiting for central overlap';return False
         self.reason='Central overlap predicted'
         self.decision_at=now
@@ -336,7 +350,7 @@ class FishingRunner:
                 if frame is None:
                     if feed.error:raise DeviceError(str(feed.error))
                     message=feed.status or 'Connecting fishing video and fast input...'
-                    if message!=connection_status:
+                    if message!=connection_status and (feed.status is None or 'direct framed' not in message):
                         connection_status=message;status=None
                         self.emit('stage',message);self.emit('log',message)
                     if time.monotonic()-missing_at>30:
@@ -349,7 +363,12 @@ class FishingRunner:
                 native,stamp=frame;missing_at=time.monotonic()
                 image=normalized(native);self.last_image=image;obs=vision.observe(image)
                 seen+=1;recognized+=int(obs.gauge is not None)
-                aligned=obs.gauge is not None and aim.ready(obs.gauge,stamp,time.monotonic(),self.cfg.get('fishing_lead_ms',25)/1000,clock=time.monotonic)
+                # Source timestamps deliberately include the complete ADB clock
+                # calibration allowance for freshness. Aiming must cover that
+                # interval rather than assuming every millisecond is real lag.
+                calibration=getattr(getattr(feed,'clock',None),'uncertainty',None)
+                timing_uncertainty=calibration if isinstance(calibration,(int,float)) else 0
+                aligned=obs.gauge is not None and aim.ready(obs.gauge,stamp,time.monotonic(),self.cfg.get('fishing_lead_ms',25)/1000,clock=time.monotonic,timing_uncertainty=timing_uncertainty)
                 if obs.gauge is None:aim=Aim()
                 if time.monotonic()-diagnostic_at>=5:
                     age=round((time.monotonic()-stamp)*1000)
@@ -381,7 +400,7 @@ class FishingRunner:
                     if action[0]=='pull':
                         g=obs.gauge
                         trace='; '.join(f'{(t-stamp)*1000:.0f}ms {s.fish:.1f}/{s.green:.1f}' for t,s in aim.samples)
-                        self.emit('log',f'Fishing aim: {aim.reason}; fish/green {g.fish:.1f}/{g.green:.1f}, green height {g.height:.1f}, input lead {self.cfg.get("fishing_lead_ms",25)} ms. Recent fish/green: {trace}.')
+                        self.emit('log',f'Fishing aim: {aim.reason}; fish/green {g.fish:.1f}/{g.green:.1f}, green height {g.height:.1f}, input lead {self.cfg.get("fishing_lead_ms",25)} ms, clock uncertainty {timing_uncertainty*1000:.0f} ms. Recent fish/green: {trace}.')
                     if action[0]!='pull':aim=Aim()
                 else:pending=action
                 self.control.wait(.005)

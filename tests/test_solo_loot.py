@@ -12,6 +12,78 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_mana_shard_details_on_recorded_rewards_can_be_dismissed(self):
+        for stamp in (180,300):
+            image=Image.open(ROOT/f'mana-tooltip-{stamp}.png')
+            action,hit=reward_action(image)
+            self.assertEqual(action,'dismiss-item')
+            self.assertTrue(930<hit.y<1000)
+        for box in ((155,315,620,510),(280,620,410,710),(280,930,510,1000)):
+            image=Image.open(ROOT/'mana-tooltip-180.png').copy()
+            ImageDraw.Draw(image).rectangle(box,fill='black')
+            self.assertIsNone(reward_action(image)[0])
+
+    def test_new_dungeon_clears_previous_reward_checkpoints(self):
+        runner=self.loot_runner()
+        runner.cfg.update(runs=2,bosses=1,catalog_id='f1001',restart=[{}])
+        runner.skull_order=False;runner.avoidance_mode='Off';runner.control.finish_requested=False
+        runner.start_encounter=Mock(return_value=object());runner.wait_for_boss=Mock()
+        runner.restart=Mock();runner.recover=lambda fn:fn()
+        calls=[]
+        def collect(index):
+            self.assertEqual(runner.solo_loot_progress,{})
+            runner.solo_loot_progress[index]={'confirmed':True};calls.append(index)
+        runner.collect_solo_chest=collect
+        runner.run()
+        self.assertEqual(calls,[0,0])
+
+    def loot_runner(self):
+        runner=object.__new__(Runner);runner.cfg={'panel':PANEL}
+        runner.control=Mock();runner.emit=Mock();runner.log=Mock();runner.tap=Mock()
+        runner.ensure_dungeon_screen=Mock();runner.visible=Mock(return_value={0:None})
+        runner.row_status=Mock(return_value=('skull',None));runner.restore_boss_panel=Mock()
+        return runner
+
+    def test_confirmed_reward_survives_a_failed_panel_restore(self):
+        runner=self.loot_runner();runner.screen=Mock(side_effect=['reward','reward','world','world'])
+        runner.restore_boss_panel.side_effect=[RunError('toggle pending'),None]
+        hit=Mock(x=390,y=850)
+        with patch('legion.solo_loot.reward_action',side_effect=lambda im:('confirm',hit) if im=='reward' else (None,None)), \
+             patch('legion.engine.panel_control',return_value=None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.solo_loot.world_chest') as chest:
+            with self.assertRaises(RunError):runner.collect_solo_chest(0)
+            runner.collect_solo_chest(0)
+        self.assertEqual(runner.tap.call_count,1)
+        self.assertEqual(runner.restore_boss_panel.call_count,2)
+        chest.assert_not_called()
+
+    def test_tooltip_dismissal_is_followed_by_reward_confirmation(self):
+        runner=self.loot_runner();runner.screen=Mock(side_effect=['tooltip','tooltip','reward','reward','world'])
+        hit=Mock(x=390,y=970)
+        def action(im):return {'tooltip':('dismiss-item',hit),'reward':('confirm',hit)}.get(im,(None,None))
+        with patch('legion.solo_loot.reward_action',side_effect=action), \
+             patch('legion.engine.panel_control',return_value=None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.time.monotonic',side_effect=range(100,140)):
+            runner.collect_solo_chest(0)
+        self.assertEqual(runner.tap.call_count,2)
+        self.assertTrue(runner.solo_loot_progress[0]['confirmed'])
+
+    def test_collecting_animation_does_not_receive_a_second_chest_click(self):
+        runner=self.loot_runner()
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,chest_clicked_at=-float('inf'))}
+        now=[0.];frames=iter([(0,'world'),(.1,'world'),(.5,'world'),(1.5,'world'),(2.5,'world'),(3,'reward'),(3.2,'reward'),(3.5,'world')])
+        def screen():now[0],im=next(frames);return im
+        runner.screen=screen;hit=Mock(x=390,y=850)
+        with patch('legion.solo_loot.reward_action',side_effect=lambda im:('confirm',hit) if im=='reward' else (None,None)), \
+             patch('legion.engine.panel_control',side_effect=lambda im,p,kind:hit if kind=='expand' else None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.solo_loot.world_chest',return_value=hit), \
+             patch('legion.engine.time.monotonic',side_effect=lambda:now[0]):
+            runner.collect_solo_chest(0)
+        self.assertEqual(runner.tap.call_count,2)  # One chest, then Confirm.
+
     def test_recorded_free_open_and_reward_confirmation(self):
         for stamp,expected in ((102,None),(108,'open'),(181,'confirm'),(185,None)):
             self.assertEqual(reward_action(Image.open(ROOT/f'solo-loot-{stamp}.png'))[0],expected)

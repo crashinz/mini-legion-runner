@@ -11,6 +11,24 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_travel_rate_does_not_enable_touch_or_change_fishing(self):
+        adb=SimpleNamespace(executable='adb.exe',serial='device',run=Mock())
+        adb.run.side_effect=lambda *args,**kw: b'1234' if args[0]=='forward' else b'100 20'
+        for options,rate,control,reduced in (({'max_fps':20},20,False,False),
+                                              ({'joystick':True},20,True,False),
+                                              ({'touch':True},30,True,True)):
+            connection=Mock();connection.recv.return_value=b'video'
+            with patch('legion.capture.threading.Thread'), \
+                 patch('legion.capture.socket.create_connection',return_value=connection), \
+                 patch('legion.capture.subprocess.Popen') as process:
+                capture=FastCapture(adb,(900,1600),**options)
+                self.assertEqual(capture._open(),b'video')
+                command=process.call_args.args[0][-1]
+                self.assertIn(f'max_fps={rate}',command)
+                self.assertIn(f'control={str(control).lower()}',command)
+                self.assertEqual('max_size=960' in command,reduced)
+                capture.close()
+
     def test_direct_joystick_contact_packets_and_reconnect_guard(self):
         import struct
         from legion.capture import InputNotReady
