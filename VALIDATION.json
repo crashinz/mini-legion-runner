@@ -7172,5 +7172,99 @@
       },
       "limitation": "One live B Pond catch verified from logs and recording; 30 fps video cannot establish the exact input-handling instant. Consistency across repeated attempts and other ponds remains unverified."
     }
+  },
+  "fishing_a_pond_0.3.0rc26": {
+    "date": "2026-10-08",
+    "version": "0.3.0rc26",
+    "full_suite": {
+      "tests": 407,
+      "result": "PASS",
+      "report": "test-output/rc26/unit.txt",
+      "note": "Before the final fit-duration adjustment."
+    },
+    "final_focused_suite": {
+      "tests": 23,
+      "result": "PASS",
+      "report": "test-output/rc26/fishing-capture-tests.txt"
+    },
+    "live_read_only": {
+      "frames": 554,
+      "gauges": 552,
+      "age_ms_percentiles": {
+        "p05": 140.11,
+        "median": 164.04,
+        "p95": 189.31
+      },
+      "reconnections": 0,
+      "game_inputs_sent": 0,
+      "first_candidate": {
+        "seconds": 4.28,
+        "later_center_distance": 2.0
+      },
+      "candidate_count": 12,
+      "largest_later_center_distance": 22.0,
+      "report": "test-output/rc26/live-a-worker-timing.json"
+    },
+    "cold_start_replay": {
+      "starting_points": 5,
+      "first_pull_wait_seconds": [
+        11.07,
+        6.67,
+        2.46,
+        2.33,
+        6.21
+      ],
+      "later_center_distances": [
+        4.5,
+        4.5,
+        4.5,
+        12,
+        13
+      ]
+    },
+    "packaging": {
+      "version": "0.3.0rc26",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1209,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc26",
+      "executable_sha256": "b8243f5fe697617cb75437c0ff1a7cf555afcf35698c04fb072da493a1d6e5f0",
+      "archive_sha256": "8c40437e6d5b0bfc354df7d75d5050456f5aae0b65b7b27416c4e8a5c89d35bd"
+    },
+    "source_sha256": {
+      "legion/fishing.py": "cc4a649675370cc842c9d0724a721b7db9acb4999bf556dd3581c57b1758f9e2",
+      "legion/capture.py": "e70f34fb6dc8346179ca0b4f1f964e9107da6c76c1ac2d1f33ce15e7dc4726c8"
+    },
+    "limitation": "A Pond live catch with the revised app is pending. Read-only candidates and replayed later frames do not prove a successful real Pull or reliability across all ponds."
   }
 }

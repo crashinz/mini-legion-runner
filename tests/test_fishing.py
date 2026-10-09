@@ -19,6 +19,37 @@ FIXTURES=Path(__file__).parent/'fixtures'/'fishing'
 
 
 class FishingTests(unittest.TestCase):
+    def test_a_pond_live_delay_recovers_from_straight_prediction_starvation(self):
+        rows=json.loads((FIXTURES/'live-a-timing.json').read_text())
+        aim=Aim();straight=Aim();hits=[];old_hits=[]
+        for index,row in enumerate(rows):
+            if row['fish'] is None:aim=Aim();straight=Aim();continue
+            g=Gauge(row['fish'],row['green'],row['height'],row['top'],row['bottom'],(620,1030))
+            if straight.straight_ready(g,row['stamp'],row['t'],.025):old_hits.append(index)
+            if aim.ready(g,row['stamp'],row['t']):
+                future=next((f for f in rows[index+1:] if f['stamp']>=row['t']+.025),None)
+                if future and future['fish'] is not None:
+                    hits.append(row['stamp'])
+                    self.assertLessEqual(abs(future['fish']-future['green']),future['height']*.25)
+        self.assertFalse(old_hits)
+        self.assertTrue(hits);self.assertLess(hits[0],12)
+
+    def test_scaled_video_touch_uses_encoded_dimensions(self):
+        f=FastCapture.__new__(FastCapture);f.size=(900,1600);f.input_size=(536,960)
+        f.lock=threading.Lock();f.stopped=threading.Event();f.frame=(None,10)
+        f.touch_connection=Mock();f.tap(420,710)
+        down=struct.unpack('>BBQiiHHHII',f.touch_connection.sendall.call_args.args[0][:32])
+        self.assertEqual(down[3:7],(420,710,536,960))
+        with self.assertRaises(DeviceError):f.tap(700,1200)
+
+    def test_prediction_expiring_during_fit_never_pulls(self):
+        rows=json.loads((FIXTURES/'live-a-timing.json').read_text())
+        aim=Aim()
+        for row in rows[:300]:
+            if row['fish'] is None:aim=Aim();continue
+            g=Gauge(row['fish'],row['green'],row['height'],row['top'],row['bottom'],(620,1030))
+            self.assertFalse(aim.ready(g,row['stamp'],row['t'],clock=lambda:row['t']+.3))
+
     def test_measured_live_delay_finds_safe_pull_instead_of_starving(self):
         rows=json.loads((FIXTURES/'live-b-timing.json').read_text())
         aim=Aim();hits=[]

@@ -80,7 +80,7 @@ class CaptureTests(unittest.TestCase):
              struct.pack('>QI',KEY_FRAME|frame.pts,len(payload))+payload)
         capture=object.__new__(FastCapture)
         capture.lock=threading.Lock();capture.stopped=threading.Event()
-        capture.frame=None;capture.size=(32,48);capture.clock=FrameClock(100,.06)
+        capture.frame=None;capture.size=(32,48);capture.touch=False;capture.clock=FrameClock(100,.06)
         capture.decoded_frames=0;capture.connection=Mock()
         def receive(_):
             # A raw H264 parser can wait for the following picture boundary.

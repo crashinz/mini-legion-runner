@@ -110,10 +110,78 @@ class Vision:
 
 
 
-class Aim:
-    def __init__(self):self.samples=deque(maxlen=8);self.reason="Learning movement"
+def reflected(position,low,high):
+    width=high-low
+    return low+width-np.abs((position-low)%(2*width)-width)
 
-    def ready(self,gauge,stamp,now,lead=.025):
+
+class BounceAim:
+    """Learn the visible back-and-forth motion when a straight fit stalls.
+
+    The client reverses direction before stepping past either end. Its effective
+    turning points depend on frame timing, so fit them from observed positions
+    instead of assuming that the icon touches the black gauge border.
+    """
+    def __init__(self):self.samples=deque(maxlen=85)
+
+    def observe(self,gauge,stamp):
+        if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.18):
+            self.samples.clear()
+        self.samples.append((stamp,gauge))
+        while self.samples and stamp-self.samples[0][0]>2.8:self.samples.popleft()
+
+    @staticmethod
+    def fit(times,values,top,bottom,radius):
+        differences=np.diff(values);intervals=np.diff(times)
+        good=(np.abs(differences)>3)&(intervals>.015)&(intervals<.08)
+        if np.count_nonzero(good)<8:return None
+        directions=np.sign(differences[np.abs(differences)>2])
+        if np.count_nonzero(np.diff(directions))<2:return None
+        speed=np.median(np.abs(differences[good]/intervals[good]))
+        direction=np.sign(np.sum(differences[-3:]))
+        if not 50<speed<1000 or not direction:return None
+        centers=np.arange((top+bottom)/2-6,(top+bottom)/2+7,3)
+        radii=np.arange((bottom-top)/2-radius-15,(bottom-top)/2-radius+1,3)
+        speeds=np.linspace(speed*.75,speed*1.25,15)*direction
+        center,extent,velocity,offset=np.meshgrid(centers,radii,speeds,np.arange(-8,9,4),indexing='ij')
+        center,extent,velocity,offset=[x.ravel() for x in (center,extent,velocity,offset)]
+        low,high=center-extent,center+extent
+        predicted=reflected(values[-1]+offset[:,None]+velocity[:,None]*times,low[:,None],high[:,None])
+        error=np.sqrt(np.mean((predicted-values)**2,axis=1))
+        best=int(np.argmin(error))
+        return error[best],low[best],high[best],velocity[best],values[-1]+offset[best]
+
+    def ready(self,gauge,stamp,now,lead,clock=None):
+        if not 0<=now-stamp<=.25 or len(self.samples)<20:return False
+        times=np.array([s[0] for s in self.samples]);times-=times[-1]
+        if not 1.5<=-times[0]<=3:return False
+        fish=self.fit(times,np.array([s[1].fish for s in self.samples]),gauge.top,gauge.bottom,20)
+        green=self.fit(times,np.array([s[1].green for s in self.samples]),gauge.top,gauge.bottom,gauge.height/2)
+        if fish is None or green is None or fish[0]>8 or green[0]>5:return False
+        uncertainty=np.hypot(fish[0],green[0])
+        # Include fitting time in the live prediction, not just video delay.
+        if clock is not None:now=clock()
+        if not 0<=now-stamp<=.25:return False
+        horizon=now-stamp+lead
+        for delay in (max(0,horizon-.025),horizon,horizon+.025):
+            f=reflected(gauge.fish+fish[3]*delay,fish[1],fish[2])
+            g=reflected(gauge.green+green[3]*delay,green[1],green[2])
+            if abs(f-g)+uncertainty>gauge.height*.28:return False
+        return True
+
+
+class Aim:
+    def __init__(self):
+        self.samples=deque(maxlen=8);self.reason="Learning movement";self.bounce=BounceAim()
+
+    def ready(self,gauge,stamp,now,lead=.025,clock=None):
+        self.bounce.observe(gauge,stamp)
+        if self.straight_ready(gauge,stamp,now,lead):return True
+        if now-stamp>.08 and self.bounce.ready(gauge,stamp,now,lead,clock):
+            self.reason='Central overlap predicted through gauge turns';return True
+        return False
+
+    def straight_ready(self,gauge,stamp,now,lead):
         if self.samples and (stamp<=self.samples[-1][0] or stamp-self.samples[-1][0]>.18):
             self.samples.clear()
         self.samples.append((stamp,gauge))
@@ -219,7 +287,7 @@ class FishingRunner:
                 native,stamp=frame;missing_at=time.monotonic()
                 image=normalized(native);self.last_image=image;obs=vision.observe(image)
                 seen+=1;recognized+=int(obs.gauge is not None)
-                aligned=obs.gauge is not None and aim.ready(obs.gauge,stamp,time.monotonic(),self.cfg.get('fishing_lead_ms',25)/1000)
+                aligned=obs.gauge is not None and aim.ready(obs.gauge,stamp,time.monotonic(),self.cfg.get('fishing_lead_ms',25)/1000,clock=time.monotonic)
                 if obs.gauge is None:aim=Aim()
                 if time.monotonic()-diagnostic_at>=5:
                     age=round((time.monotonic()-stamp)*1000)

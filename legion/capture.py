@@ -145,7 +145,9 @@ class FastCapture:
                    f'com.genymobile.scrcpy.Server {SERVER_VERSION} scid={self.scid} '
                    f'tunnel_forward=true audio=false control={str(self.touch).lower()} clipboard_autosync=false '
                    'cleanup=false power_on=false send_device_meta=false send_dummy_byte=false '
-                   'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 max_fps=30')
+                   'send_stream_meta=false send_frame_meta=true video_bit_rate=6000000 max_fps=30'
+                   # Fishing needs a small, current feed more than native pixels.
+                   + (' max_size=960' if self.touch else ''))
         self.process = subprocess.Popen(
             [self.adb.executable, '-s', self.adb.serial, 'shell', command],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -214,7 +216,9 @@ class FastCapture:
             if newest is not None and received-last_conversion >= .03:
                 freshness.observe(captured,time.monotonic())
                 image = newest.to_image().convert('RGB')
-                if image.size != self.size:
+                if self.touch:
+                    with self.lock:self.input_size=image.size
+                elif image.size != self.size:
                     raise DeviceError('Direct video resolution differs from LDPlayer; using full-size capture.')
                 with self.lock:
                     self.frame = (image, captured)
@@ -238,7 +242,7 @@ class FastCapture:
         scrcpy v5.0 control_msg.c: 32-byte INJECT_TOUCH_EVENT, down then up.
         https://github.com/Genymobile/scrcpy/blob/v5.0/app/src/control_msg.c
         """
-        width,height=self.size
+        width,height=getattr(self,'input_size',self.size)
         if not (0<=x<width and 0<=y<height):raise DeviceError('Touch outside the game.')
         with self.lock:
             if self.stopped.is_set() or self.touch_connection is None or self.frame is None:

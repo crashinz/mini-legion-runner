@@ -2,6 +2,8 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Fishing uses a 960-pixel maximum video dimension to reduce capture delay, with touch coordinates mapped to the encoded frame size. A second predictor learns repeated gauge turns when the straight-motion check cannot find an opportunity. The A Pond regression uses a measured live trace: the previous predictor never pulled, while the revised predictor finds central overlaps without relaxing the stale-frame limit. This is replay evidence; the revised A Pond behavior still needs a live catch test.
+
 ## Repeatable quests
 
 Choose **Activity → Repeatable quests**, set **Completed repeats**, and press **Start** while one blue quest ending in **(Repeat)** is visible in the world tracker. Zero repeats continues until Stop. This mode has its own count and preserves dungeon settings.
