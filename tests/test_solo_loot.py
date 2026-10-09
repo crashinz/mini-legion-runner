@@ -41,10 +41,42 @@ class SoloLootTests(unittest.TestCase):
         runner.ensure_dungeon_screen=Mock();runner.visible=Mock(return_value={0:None})
         skull=matches(frames[102],Image.open(assets()/'skull.png'),PANEL,.84)[0]
         runner.row_status=Mock(return_value=('skull',skull))
-        with patch('legion.engine.time.monotonic',side_effect=range(100,150)):
+        runner.restore_boss_panel=Mock()
+        # This recorded sequence has an unobstructed chest. The list is open
+        # for initial skull verification and hidden for the subsequent search.
+        controls=iter([None,None,True,None,True])
+        with patch('legion.engine.time.monotonic',side_effect=range(100,150)), \
+                patch('legion.engine.dungeon_visible',return_value=True), \
+                patch('legion.engine.panel_control',side_effect=lambda *a:next(controls)):
             runner.collect_solo_chest(0)
         self.assertEqual(runner.tap.call_count,3)
         self.assertIn('confirmation closed',runner.log.call_args.args[0])
+
+    def test_obscured_chest_hides_panel_without_seeking_skull_again(self):
+        runner=object.__new__(Runner);runner.cfg={'panel':PANEL}
+        runner.control=Mock();runner.emit=Mock();runner.log=Mock();runner.tap=Mock()
+        runner.ensure_dungeon_screen=Mock();runner.visible=Mock(return_value={1:None})
+        runner.row_status=Mock(return_value=('skull',None));runner.seek=Mock()
+        runner.toggle_boss_panel=Mock(return_value=True);runner.restore_boss_panel=Mock()
+        runner.screen=Mock(side_effect=['covered','hidden','hidden','reward','reward','returned'])
+        hit=Mock(x=240,y=800)
+        def panel(image,box,kind):
+            return hit if (image=='covered' and kind=='collapse' or
+                           image=='hidden' and kind=='expand') else None
+        def reward(image):return ('confirm',hit) if image=='reward' else (None,None)
+        with patch('legion.engine.panel_control',side_effect=panel), \
+                patch('legion.engine.dungeon_visible',return_value=True), \
+                patch('legion.solo_loot.reward_action',side_effect=reward), \
+                patch('legion.solo_loot.world_chest',return_value=hit) as chest, \
+                patch('legion.engine.time.monotonic',side_effect=range(100,150)):
+            runner.collect_solo_chest(1)
+        runner.toggle_boss_panel.assert_called_once_with('covered','collapse')
+        self.assertEqual(runner.row_status.call_count,1)
+        runner.seek.assert_not_called()
+        self.assertEqual(runner.tap.call_count,2)
+        self.assertEqual(chest.call_count,2)
+        self.assertTrue(all(call.args[1] is None for call in chest.call_args_list))
+        runner.restore_boss_panel.assert_called_once()
 
     def test_live_boss_never_gets_a_chest_click(self):
         runner=object.__new__(Runner);runner.cfg={'panel':PANEL}

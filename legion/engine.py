@@ -866,27 +866,45 @@ class Runner:
         from .solo_loot import reward_action,world_chest
         self.emit('stage',f'Collecting solo boss {index+1} chest')
         opened=False;confirmed=False;previous=None;last_click=-float('inf')
+        skull_verified=False
         for _ in range(60):
             image=self.screen()
             action,hit=reward_action(image)
             if action=='not-free':
                 raise RunError(f'Boss {index+1}: chest is not visibly free. No paid opening sent; checking again.')
             if action is None:
-                try:self.ensure_dungeon_screen(image)
-                except RunError:
+                if not skull_verified:
+                    # A retry may begin with the list hidden by the previous
+                    # attempt. Establish defeat before hiding it for loot.
+                    if panel_control(image,self.cfg['panel'],'expand') is not None:
+                        self.restore_boss_panel();previous=None;continue
+                    try:self.ensure_dungeon_screen(image)
+                    except RunError:
+                        previous=None;self.control.wait(.2);continue
+                    visible=self.visible(image)
+                    if index not in visible:
+                        self.seek(index);previous=None;continue
+                    kind,skull=self.row_status(image,index,visible[index])
+                    if kind!='skull':raise RunError('Solo loot needs the defeated boss skull before collecting.')
+                    skull_verified=True
+                if not dungeon_visible(image):
                     previous=None;self.control.wait(.2);continue
-                visible=self.visible(image)
-                if index not in visible:
-                    self.seek(index);previous=None;continue
-                kind,skull=self.row_status(image,index,visible[index])
-                if kind!='skull':raise RunError('Solo loot needs the defeated boss skull before collecting.')
                 if confirmed:
+                    self.restore_boss_panel()
                     self.log(f'Boss {index+1}: solo reward confirmation closed; continuing.')
                     return
                 if opened:
                     # Wait for its rewards, rather than double-clicking Open.
                     self.control.wait(.2);continue
-                action='chest';hit=world_chest(image,self.cfg['panel'])
+                # DG Goal can cover the entire collectible chest. Its skull
+                # remains verified while we expose and collect the world loot;
+                # seeking the row again here would immediately cover it again.
+                if panel_control(image,self.cfg['panel'],'collapse') is not None:
+                    self.toggle_boss_panel(image,'collapse')
+                    previous=None;continue
+                if panel_control(image,self.cfg['panel'],'expand') is None:
+                    previous=None;self.control.wait(.2);continue
+                action='chest';hit=world_chest(image,None)
             if hit is not None:
                 stable=(previous is not None and previous[0]==action and
                         abs(previous[1].x-hit.x)<4 and abs(previous[1].y-hit.y)<4)

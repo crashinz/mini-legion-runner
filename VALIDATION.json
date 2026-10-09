@@ -7594,5 +7594,27 @@
       "No live fishing attempt or dungeon entry consumed.",
       "Injected read-only connection faults verify recovery on LDPlayer; uncertain input delivery deliberately requires attention."
     ]
+  },
+  "boss_chest_visibility_0.3.0rc31": {
+    "version": "0.3.0rc31",
+    "date": "2026-10-08",
+    "regression_tests": 64,
+    "regression_result": "PASS",
+    "suites": [
+      "test_solo_loot",
+      "test_combat_panel",
+      "test_runner"
+    ],
+    "live_evidence": [
+      "Marned skull confirmed at 22:27:35; repeated world chest recognition retries followed.",
+      "Collapsing DG Goal exposed the chest; manual click and Confirm collected rewards.",
+      "Existing rc30 resumed the same dungeon and subsequently confirmed Maltag defeated."
+    ],
+    "change": "Verify skull, collapse DG Goal for world chest search with the panel exclusion removed, restore list after rewards.",
+    "limits": [
+      "Automated changed chest sequence has regression coverage; live validation pending.",
+      "Elli Red first flash onset needs recording comparison; log timestamps measure recognition, not the earliest visible frame.",
+      "Repeated delayed capture reconnects observed in the live run; warning timing is unchanged by this release."
+    ]
   }
 }
