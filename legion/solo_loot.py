@@ -49,8 +49,10 @@ def world_chest(image,panel):
     from .avoidance import world_mask
     allowed=world_mask(image.size,panel)
     found=[]
-    for name in ('world-side','world-lock','world-lid','world-right','world-left'):
-        threshold=.94 if name=='world-left' else .90
+    # Snakebog's rounded chest has different artwork from the other solo
+    # chests. Its lower gold-rimmed front stays exposed beneath party bars.
+    for name in ('world-side','world-lock','world-lid','world-right','world-left','world-front'):
+        threshold=.94 if name in ('world-left','world-front') else .90
         for hit in matches(image,template(name),(.16,.27,.79,.76),threshold,scales=(.95,1,1.05)):
             x,y=round(hit.x),round(hit.y)
             if allowed[y,x]:found.append(hit)

@@ -12,6 +12,21 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_snakebog_chest_front_below_overlapping_health_bar(self):
+        image=Image.open(ROOT/'snakebog-chest-health-overlap.png')
+        hit=world_chest(image,None)
+        self.assertIsNotNone(hit)
+        self.assertTrue(321<hit.x<430 and 576<hit.y<608)
+        # Keep the overlapping health bar and lid: these alone must not
+        # authorize tapping the player or an unrelated world object.
+        ImageDraw.Draw(image).rectangle((315,575,445,612),fill='black')
+        self.assertIsNone(world_chest(image,None))
+
+    def test_two_snakebog_chests_are_not_chosen_arbitrarily(self):
+        image=Image.open(ROOT/'snakebog-chest-health-overlap.png')
+        image.paste(image.crop((315,508,445,612)),(140,750))
+        self.assertIsNone(world_chest(image,None))
+
     def test_ragmar_chest_behind_warrior_uses_exposed_left_lid(self):
         image=Image.open(ROOT/'ragmar-chest-behind-warrior.png')
         hit=world_chest(image,None)

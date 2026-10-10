@@ -9570,5 +9570,65 @@
       "Ordinary weapon effects can still cause extra retreats, including pre-warning responses in Ragmar and Saris replays. Only inputs after the separately identified actual-warning onset count toward the warning-response gate.",
       "Tested recordings do not cover every encounter, party, camera or warning shape."
     ]
+  },
+  "rc41_snakebog_solo_chest": {
+    "version": "0.3.0rc41",
+    "date": "2026-10-09",
+    "regression_tests": 509,
+    "regression_result": "PASS",
+    "packaging": {
+      "version": "0.3.0rc41",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1223,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc41",
+      "executable_sha256": "edf40c71209a8a39f63660d957610a9e5272bed760e4214e1080c11cfc13f4dc",
+      "archive_sha256": "fce3e4a8a0ac49273634894d7c4f62e55b91a7b3bd45d4e91d68ec83f2bf01fe"
+    },
+    "failure": "Live solo Snakebog stalled after boss 1 because a party health bar covered the collectible chest and existing templates did not match its exposed front.",
+    "fix": "Recognize the exposed gold-rimmed lower front at 0.94 correlation. Retain defeated skull, HUD exclusion, competing chest rejection and visible free-opening checks.",
+    "targeted_tests": 21,
+    "live_recovery": "One manual world-chest click allowed rc40 to verify the free opening, confirm rewards and progress. Bosses 2 and 3 subsequently completed without intervention. rc41 was installed alongside the active app, not injected into the live process.",
+    "limits": [
+      "Regression verifies the captured failure and rejected obscured or ambiguous candidates; rc41 automatic collection has not been exercised in a live run.",
+      "Avoidance is unchanged; movement commands and health observations do not prove full-party damage avoidance."
+    ],
+    "source_sha256": {
+      "legion/solo_loot.py": "73954290ce88e2b1d1352aa4d682992173100c506b307e9521a69e63012eea9b",
+      "legion/__init__.py": "e7323e086103831840446279dc6969154bb09bc76c7ab39a631da43c8e212036",
+      "assets/solo-loot/world-front.png": "f34910009befc2e8d422734c470f1f6cec194a1f259e499a95d8c3c020b58354",
+      "tests/test_solo_loot.py": "9ae85febe577c67056ec3b79824a1247d402b60bd212ebb1e4a78d3464f91a51",
+      "tests/fixtures/snakebog-chest-health-overlap.png": "611787171861712980dacf8507204edcdeec2236196b168c5c33f86b4150a8a8"
+    }
   }
 }

@@ -2,6 +2,8 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc41 recognizes the exposed lower front of Snakebog's solo chest when a party health bar covers its lid and lock. This fixes the observed first-boss reward stall. Defeated-skull verification, HUD exclusion, ambiguous-chest rejection, and free-opening verification remain required. Avoidance behavior is unchanged from rc40; recording tests do not establish end-to-end live reliability.
+
 Version 0.3.0rc40 keeps the map search hint when DG Goal opens or closes, recognizes the boss HUD against bright lava, recovers larger camera moves when entering a flat arena, and shares normalized video frames between recognition workers. If planning has aged a warning frame, it registers newer scenery and rechecks the retreat against those newer pixels before steering. The 400 ms input limit and independent Stop/Pause/stale-frame release remain in force.
 
 An active joystick hold now keeps its original floating base when the warning covers the control graphic. It still requires fresh terrain and the verified dungeon screen. Once released, another hold requires recognizing the joystick again; an expired contact cannot silently restart. These changes target missed inputs and short stop-start dodges. Delayed native-resolution recording replays include production diagnostics and report actual delivery age. They verify simulated steering, not Android movement or full-party damage avoidance; weapon effects can still cause extra retreats. See `VALIDATION.json` for the tested recordings and results.
