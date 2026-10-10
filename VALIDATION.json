@@ -11455,5 +11455,306 @@
       "executable_sha256": "a04bed2413440c60a0de966b07b310ee2060f24f3d35fba2830c8ee2aea2b8ab",
       "archive_sha256": "26ea012b0b41d23fc6f9114a53f5a8ca8300bfd5a9f8e99890c65b1362dcc74e"
     }
+  },
+  "reliability_update_0.3.0rc50": {
+    "date": "2026-10-10",
+    "version": "0.3.0rc50",
+    "regression": {
+      "full_suite_tests": 566,
+      "initial_passed": 565,
+      "initial_error": "Replay lifetime test mock did not signal readiness after the harness startup check became strict.",
+      "repair": "Mock now signals ready; application implementation unchanged.",
+      "affected_suite_retest": {
+        "tests": 13,
+        "result": "PASS"
+      },
+      "final_result": "PASS after affected-suite retest"
+    },
+    "changes": [
+      "45px additional retreat safety margin for leader and visible followers",
+      "Party foot estimate below overhead HP bars",
+      "Keep verified fallback escape and release learned retreat after observed quiet ground",
+      "Exclude target marker pixels from fill and fragment proposals",
+      "Recognize machinery-faded Dim Mine chest",
+      "Minimap thin commas; reject missing internal digits",
+      "Retry optional mob approach after revival",
+      "Vexis mob stop (97,26); Korsen direct approach; preserve saved overrides",
+      "Recent mapped Go travel prevents premature idle retry"
+    ],
+    "recorded_replays": [
+      {
+        "name": "vorgath-first",
+        "inputs": [
+          [
+            728.547,
+            729.828
+          ],
+          [
+            730.156,
+            730.828
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 75,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 8
+          },
+          "map_frames": 70,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 2
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 6.7,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 166,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.013140700000803918,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "algar-first",
+        "inputs": [
+          [
+            1227.609,
+            1228.265
+          ],
+          [
+            1229.296,
+            1229.562
+          ],
+          [
+            1229.843,
+            1230.171
+          ],
+          [
+            1230.468,
+            1231.531
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 72,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 6,
+            "floor": 2
+          },
+          "map_frames": 66,
+          "map_rejections": {
+            "no-reference": 6
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 6.5,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 166,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.01339757489040494,
+          "p95_delivery_age": 0.19300000020302832
+        }
+      },
+      {
+        "name": "saris-first",
+        "inputs": [
+          [
+            228.812,
+            229.359
+          ],
+          [
+            229.687,
+            230.312
+          ],
+          [
+            230.515,
+            230.765
+          ],
+          [
+            231.109,
+            231.593
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 95,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 7
+          },
+          "map_frames": 90,
+          "map_rejections": {
+            "no-reference": 5
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 7.2,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.013185424904804677,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "zarcal-quiet",
+        "inputs": [
+          [
+            125.687,
+            125.969
+          ],
+          [
+            126.14,
+            126.39
+          ],
+          [
+            127.25,
+            127.531
+          ],
+          [
+            127.797,
+            128.344
+          ],
+          [
+            128.578,
+            131.672
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 190,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 7,
+            "floor": 1
+          },
+          "map_frames": 152,
+          "map_rejections": {
+            "no-reference": 6,
+            "expired-reference": 32
+          },
+          "health_readable_frames": 0,
+          "checks_per_second": 7.9,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 361,
+          "max_delivery_age": 0.19466666667722166,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014212199952453375,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "ed-second",
+        "inputs": [
+          [
+            837.171,
+            837.781
+          ],
+          [
+            838.203,
+            838.796
+          ],
+          [
+            838.937,
+            843.484
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 93,
+          "confirmed_frames": 4,
+          "confirmation_sources": {
+            "ring": 3,
+            "floor": 1
+          },
+          "map_frames": 81,
+          "map_rejections": {
+            "no-reference": 11,
+            "scenery-track-lost": 1
+          },
+          "health_readable_frames": 27,
+          "checks_per_second": 8.4,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 166,
+          "max_delivery_age": 0.1976666667032987,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014387425093445927,
+          "p95_delivery_age": 0.19233333319425583
+        }
+      }
+    ],
+    "replay_notes": [
+      "Native 900x1600 delivery with 180ms source delay. All reported final runs had zero late frame skips and no guard failures.",
+      "Ed Van recording aligned against fixed UI: 199 inliers; first directional input 837.171s before the 838s solid-fill frame.",
+      "Zarcal clip includes a real warning near 125s; last directional input ends 131.672s, with no further movement through 148s. It is not an all-quiet clip.",
+      "Earlier compressed-feed trials dropped frames and were excluded from timing claims. Initial unaligned Ed Van trial was late and excluded after verifying video scale.",
+      "Replay inputs cannot change the recorded scene. They verify dispatch timing and route decisions, not actual clearance or damage avoidance."
+    ],
+    "live_evidence": [
+      "Dim Mine machinery-faded chest was manually located with the new match and opened; log verified rewards at 13:31:17 and continued to boss 4.",
+      "Existing rc49 run confirmed Ed Van reward at 13:39:12 and completed one dungeon. This was assisted at the earlier chest.",
+      "Ed Van second warning logged main-character health 46% to minimum 26%; damage source and other characters remain unverified."
+    ],
+    "not_yet_verified": [
+      "Live whole-party clearance with the added retreat margin",
+      "Unaided full dungeon on rc50"
+    ],
+    "packaging": {
+      "version": "0.3.0rc50",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1228,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc50",
+      "executable_sha256": "b260cf360503303b2a1d1776e8c45f752c84a41d2e73180a674e90367b3690b9",
+      "archive_sha256": "2678fcb274fbe8f2d150c1ce8676f656d56f5dc18b884bcf8cc1ac1434908809"
+    }
   }
 }

@@ -34,6 +34,26 @@ def scene(shape=None,ground=(180,180,185)):
 
 
 class WarningTests(unittest.TestCase):
+    def test_escape_requires_margin_beyond_nominal_clearance(self):
+        from legion.avoidance import mapped_destination
+        safe=np.ones((300,300),bool);clearance=np.full((300,300),10,np.float32)
+        points=np.array([[150,260]]);distances=np.array([110])
+        clearance[260,150]=160
+        target,complete=mapped_destination(safe,clearance,(150,150),(),140,None,(points,distances))
+        self.assertEqual(target,(150,260));self.assertFalse(complete)
+        clearance[260,150]=190
+        _,complete=mapped_destination(safe,clearance,(150,150),(),140,None,(points,distances))
+        self.assertTrue(complete)
+
+    def test_recorded_zarcal_target_marker_is_not_filled_warning(self):
+        from legion.navigation import navigator_for_config
+        image=Image.open('tests/fixtures/zarcal-target-oval.png')
+        nav=navigator_for_config({'catalog_id':'f1001','avoidance_mode':'Dodge'})
+        view=nav.locate(image,None);self.assertIsNotNone(view)
+        partials=[]
+        danger=warning_regions(image,world_mask(image.size,None),view.background,view.walkable,early=True,partials=partials)
+        self.assertFalse(danger.any());self.assertFalse(partials[0].any())
+
     def test_partial_retreat_keeps_progress_instead_of_changing_direction(self):
         from legion.avoidance import mapped_destination
         safe=np.ones((300,300),bool);clearance=np.full((300,300),10,np.float32)
@@ -201,8 +221,8 @@ class WarningTests(unittest.TestCase):
 
     def test_far_away_healer_does_not_hide_threatened_ally(self):
         image=scene('circle');draw=ImageDraw.Draw(image)
-        # Friendly green health bar: feet estimated 65 px below it.
-        draw.rectangle((350,675,425,680),fill=(40,230,60))
+        # Friendly green health bar: feet estimated 170 px below it.
+        draw.rectangle((350,570,425,575),fill=(40,230,60))
         observer=AvoidanceObserver(PANEL,anchor=(.5,.34),party_radius=100)
         observer.update(scene(),0)
         plan=observer.update(image,.4)

@@ -20,9 +20,30 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_learned_escape_releases_to_auto_when_old_floor_is_visibly_quiet(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        controller=PositionController(None,nav,{'fight':[390,735],'escape':[500,450],'source':'Go-route'})
+        controller.update(image,DodgePlan('candidate',danger,(390,735),(500,450)),view,0,warning_seen=0)
+        clear=DodgePlan('clear',np.zeros_like(danger),(500,450))
+        for t in (1.,1.5,2.,2.5):controller.update(image,clear,view,t)
+        self.assertEqual(controller.phase,'escape')
+        result=controller.update(image,clear,view,3.1)
+        self.assertEqual(controller.phase,'idle');self.assertIsNone(result.destination)
+
+    def test_fallback_does_not_reverse_back_to_preferred_route_mid_warning(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[650:800,300:450]=255
+        controller=PositionController(None,nav,{'fight':[390,735],'escape':[500,450]})
+        base=DodgePlan('candidate',danger,(390,735),(550,600))
+        with patch('legion.positions.waypoint',return_value=None):controller.update(image,base,view,0)
+        clear=DodgePlan('clear',np.zeros_like(danger),(420,700))
+        with patch('legion.positions.waypoint',return_value=((550,600),view.walkable)) as route:
+            result=controller.update(image,clear,view,.6)
+        np.testing.assert_array_equal(route.call_args.args[4],[550,600])
+        self.assertEqual(result.destination,(550,600))
+
     def test_clear_formation_finishes_retreat_without_chasing_old_destination(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
-        for follower,verified,settles in [((220,600),True,True),((390,600),True,False),((220,600),False,False)]:
+        for follower,verified,settles in [((200,600),True,True),((220,600),True,False),((390,600),True,False),((200,600),False,False)]:
             controller=PositionController(None,nav,{'fight':[500,600],'escape':[100,500]})
             controller.update(image,DodgePlan('candidate',danger,(500,600),(100,500)),view,0)
             clear=DodgePlan('clear',np.zeros_like(danger),(200,600),party=(follower,),leader_verified=verified)
@@ -276,10 +297,20 @@ class PositionTests(unittest.TestCase):
     def test_warning_inside_recorded_retreat_uses_farther_back_point(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[550:780,350:500]=255
         controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,520],
-            'route':[[500,400],[500,450],[500,520],[390,735]],'source':'Go-route'})
+            'route':[[500,350],[500,400],[500,450],[500,520],[390,735]],'source':'Go-route'})
         plan=DodgePlan('candidate',danger,(390,735),(200,500))
         p=controller.update(image,plan,view,0)
-        self.assertEqual(p.destination,(500,400))
+        self.assertEqual(p.destination[0],500)
+        self.assertLess(p.destination[1],400)  # Continue past the old nominal safe point.
+
+    def test_go_travel_requires_recent_meaningful_movement(self):
+        trail=GoTrail()
+        self.assertFalse(trail.moving(10))
+        trail.samples=[(8.,np.array([0.,0.])),(9.5,np.array([75.,0.]))]
+        self.assertTrue(trail.moving(10))
+        self.assertFalse(trail.moving(11))
+        trail.samples=[(9.,np.array([70.,0.])),(9.5,np.array([75.,0.]))]
+        self.assertFalse(trail.moving(10))
 
 
 if __name__=='__main__':unittest.main()

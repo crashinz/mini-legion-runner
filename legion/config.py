@@ -65,6 +65,18 @@ def load():
             rows.setdefault(str(i),point)
         config['dim_mob_stops_added']=True
         save(config)
+    if not config.get('snake_korsen_direct_added'):
+        # The recorded Vexis-to-Korsen approach has no intervening pack.
+        # Preserve any explicitly saved stop, including a custom coordinate.
+        config.setdefault('mob_stops',{}).setdefault('f1002',{}).setdefault('6',None)
+        config['snake_korsen_direct_added']=True
+        save(config)
+    if not config.get('snake_vexis_stop_added'):
+        # Recorded approach: the bridge stop (102,18) precedes the pack.
+        # The walkable bend at (97,26) reaches it before Vexis at (107,29).
+        config.setdefault('mob_stops',{}).setdefault('f1002',{}).setdefault('5',[97,26])
+        config['snake_vexis_stop_added']=True
+        save(config)
     return config
 
 

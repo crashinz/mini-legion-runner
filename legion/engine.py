@@ -957,6 +957,10 @@ class Runner:
         if health is None or health<=0:raise RunError('Waiting to verify health after revival.')
         if not dungeon_visible(image):raise RunError('Waiting for the dungeon after revival.')
         self.restore_boss_panel()
+        if self.cfg.get('clear_mobs',False):
+            self.log(f'Boss {index+1}: retrying the optional mob approach after revival.')
+            self.clear_approach(index)
+            self.restore_boss_panel()
         self.start_encounter(index)
         self.defeat_pending=False
         self.log(f'Boss {index+1}: revived; resuming this boss without repeating cleared bosses.')
@@ -1025,7 +1029,8 @@ class Runner:
             # row after sustained inactivity, never during enemies or a retreat.
             approach_idle=(not self.panel_policy.boss_seen and not enemies and not hidden
                 and not defeated and index in visible and not recent_warning and not warning_pending
-                and self.fast_warning_mask is None and time.monotonic()>=self.panel_policy.reopen_after)
+                and self.fast_warning_mask is None and time.monotonic()>=self.panel_policy.reopen_after
+                and not (self.positioning and self.positioning.trail.moving(time.monotonic())))
             if approach_idle:
                 if approach_idle_since is None:approach_idle_since=self.control.active_time()
                 elif self.control.active_time()-approach_idle_since>=15:

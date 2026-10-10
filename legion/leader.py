@@ -18,11 +18,20 @@ def coordinate_parts(image):
     bodies=[s for s in bodies if abs(s[2]+s[4]-baseline)<=2]
     if not 5<=len(bodies)<=9:return []
     left=min(s[1] for s in bodies);right=max(s[1]+s[3] for s in bodies)
+    # Compression can leave just two white pixels in the comma. Require its
+    # baseline and position BETWEEN numeric groups, rather than accepting a
+    # brighter speck beside a parenthesis as the separator.
     commas=[(i,*s) for i,s in enumerate(stats[1:],1) if 1<=s[2]<=4 and 2<=s[3]<=5 and
-            left<s[0]<right and abs(s[1]+s[3]-baseline)<=3 and s[4]>=3]
+            left<s[0]<right and abs(s[1]+s[3]-baseline)<=2 and s[4]>=2 and
+            2<=sum(x+w<=s[0] for _,x,y,w,h,a in bodies)<=4 and
+            2<=sum(x>=s[0]+s[2] for _,x,y,w,h,a in bodies)<=4]
     if len(commas)!=1:return []
+    ordered=sorted(bodies+commas,key=lambda s:s[1])
+    # A missing digit leaves a wide gap. Do not silently read (105,28) as
+    # (15,28) when the zero is covered or removed.
+    if any(b[1]-(a[1]+a[3])>6 for a,b in zip(ordered,ordered[1:])):return []
     result=[]
-    for i,x,y,w,h,_ in sorted(bodies+commas,key=lambda s:s[1]):
+    for i,x,y,w,h,_ in ordered:
         part=(labels[y:y+h,x:x+w]==i).astype(np.uint8)*255
         result.append((part,w/h))
     return result

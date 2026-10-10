@@ -66,7 +66,7 @@ class ReplayGateTests(unittest.TestCase):
             def __init__(self,*a):
                 self.avoidance=SimpleNamespace(navigator=None)
                 refs.append(weakref.ref(self))
-        capture=SimpleNamespace(thread=SimpleNamespace(start=lambda:None),ready=SimpleNamespace(wait=lambda t:None),
+        capture=SimpleNamespace(thread=SimpleNamespace(start=lambda:None),ready=SimpleNamespace(wait=lambda t:True),
             done=SimpleNamespace(is_set=lambda:True),error=None,started=0.,close=lambda:None,stats=lambda:{})
         scanner=SimpleNamespace(close=lambda:None,stats=lambda:{},events=lambda:[])
         tracker=SimpleNamespace(close=lambda:None,stats=lambda:{})

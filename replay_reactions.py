@@ -64,7 +64,8 @@ class ReplayCapture:
                 if self.native_size:image=image.resize(self.native_size,Image.Resampling.LANCZOS)
                 prepared=normalized(image)
                 offset=self.spool.tell()
-                packed=zlib.compress(image.tobytes()+prepared.tobytes(),1)
+                pixels=image.tobytes()+prepared.tobytes()
+                packed=pixels if getattr(self,'raw_spool',False) else zlib.compress(pixels,1)
                 self.spool.write(packed)
                 self.prepared.append((t,offset,len(packed),image.size,prepared.size))
         self.spool.flush()
@@ -76,7 +77,9 @@ class ReplayCapture:
                 if self.stopped.is_set():break
                 read_started=time.perf_counter()
                 self.spool.seek(offset)
-                pixels=zlib.decompress(self.spool.read(length));split=size[0]*size[1]*3
+                packed=self.spool.read(length)
+                pixels=packed if getattr(self,'raw_spool',False) else zlib.decompress(packed)
+                split=size[0]*size[1]*3
                 image=Image.frombytes('RGB',size,pixels[:split])
                 image._legion_normalized_frame=Image.frombytes('RGB',normal_size,pixels[split:])
                 self.prefetch_seconds.append(time.perf_counter()-read_started)
@@ -240,7 +243,13 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         frames.append(image if save_frames and (sent or changed) else None)
     runner.record_warning=record
     if native_size:capture.prepare()
-    capture.thread.start();capture.ready.wait(5)
+    capture.thread.start()
+    # Native-frame disk prefetch happens before the source clock starts.
+    # A slow cold read must not start the two-second live starvation check
+    # before the prepared feed has published its first frame.
+    if not capture.ready.wait(30):
+        capture.close()
+        raise RuntimeError('Prepared recording did not become ready; replay incomplete')
     if capture.error:raise RuntimeError(capture.error)
     if combat_loop:
         # Ordered runs learn these face patches before pressing Go. Reproduce

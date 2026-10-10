@@ -89,8 +89,10 @@ def world_chest(image,panel,candidate_index=None):
     found=[]
     # Snakebog's rounded chest has different artwork from the other solo
     # chests. Its lower gold-rimmed front stays exposed beneath party bars.
-    for name in ('world-side','world-lock','world-lid','world-right','world-left','world-front','world-snake-lock'):
-        threshold=.94 if name in ('world-left','world-front','world-snake-lock') else .90
+    for name in ('world-side','world-lock','world-lid','world-right','world-left','world-front','world-snake-lock','world-faded'):
+        # Dim Mine's foreground machine makes the chest translucent. Match
+        # its complete exposed front, keeping ordinary patch thresholds intact.
+        threshold=.94 if name in ('world-left','world-front','world-snake-lock','world-faded') else .90
         for hit in matches(image,template(name),(.16,.14,.79,.76),threshold,scales=(.95,1,1.05)):
             x,y=round(hit.x),round(hit.y)
             if allowed[y,x]:found.append(hit)

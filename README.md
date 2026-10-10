@@ -2,6 +2,12 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc50 repairs thin minimap comma recognition without accepting missing digits. The optional mob approach is retried after safe revival; Vexis now uses the recorded bend at (97,26), while Korsen skips the empty approach. Saved custom stops are preserved. Recent mapped Go travel prevents a premature idle retry before reaching the boss. Dim Mine chests made translucent by foreground machinery have an additional recognition sample.
+
+Avoidance requires 45 additional normalized pixels beyond its former safety margin and estimates party feet below their overhead health bars, keeps a verified fallback escape instead of switching back to an unavailable preferred route, and releases learned retreat positioning to existing Auto after the former warning area is visibly quiet. Explicit saved fight positions retain their return behavior. Permanent red target markers are excluded from filled-warning and fragment detection as well as ring proposals. These changes still require live confirmation of whole-party damage avoidance; completed dungeons alone do not establish that.
+
+Recorded rc50 dispatch checks started movement during the Vorgath, Algar, Saris and Ed Van warning sequences. The aligned Ed Van second-warning replay starts directional input at 837.171 seconds, before the solid-fill frame at 838 seconds. The Zarcal sequence stops directional retreat at 131.672 seconds and produces no further movement through 148 seconds. These results use recorded scenes, so the added distance still requires live confirmation.
+
 Version 0.3.0rc49 automatically scrolls the main boss progress log to each new message. More info retains its scroll position while you read older diagnostics.
 
 The warning scan reads the exposed battlefield above the left reward chest when checking warnings, and retains small expanding circles aimed at followers. The fast scan no longer clips those circles to the lead character's surroundings. Clickable areas, independent warning confirmation, and input freshness limits remain unchanged. Three native-resolution timed replays of Ragmar's second warning began directional input at 364.828-364.968 seconds in the recording, before its roughly 366-second fill, compared with 366.641 seconds for rc48. The ordinary-combat comparison produced no inputs. These are simulated inputs against recorded video, not proof of live whole-party avoidance.

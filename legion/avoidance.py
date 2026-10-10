@@ -111,7 +111,11 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
             if rings is not None and walkable is not None:
                 rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets,ring_anchor,ring_search,ring_arcs))
             return np.zeros_like(allowed)
-        filtered=rgb.copy();filtered[glow]=background[glow]
+        # The boss's permanent oval can cover more than the filled-warning
+        # minimum area when it moves into exposed floor. Exclude the same
+        # compact target-marker pixels from fill/fragment detection as rings.
+        marker=target_marker_pixels(rgb,scale)
+        filtered=rgb.copy();filtered[glow|marker]=background[glow|marker]
         current=cv2.GaussianBlur(filtered,(5,5),0)
         normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
         r,g,b=current[:,:,0],current[:,:,1],current[:,:,2]
@@ -178,6 +182,7 @@ def partial_floor_regions(rgb,background,allowed,walkable,scale=1.):
     hot=(rgb[:,:,0]>235)&(rgb[:,:,1]>180)&(rgb[:,:,1]-background[:,:,1]>25)
     glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(9*scale)|1,)*2,np.uint8))
     pixels&=glow==0
+    pixels&=~target_marker_pixels(rgb,scale)
     if walkable is not None:pixels&=walkable>0
     return filled_regions(pixels.astype(np.uint8)*255,allowed,allow_clipped=True,
                           min_area=1200,min_width=30,fragments=True,scale=scale,opening=3)
@@ -539,7 +544,8 @@ def party_positions(image,allowed,anchor):
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box
-        return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y)))
+        return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y))
+                     if 0<=px+x<image.width and 0<=py+y<image.height)
     rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
     r,g,b=cv2.split(rgb)
     green=((g>155)&(g-r>45)&(g-b>35)&(allowed>0)).astype(np.uint8)*255
@@ -548,7 +554,11 @@ def party_positions(image,allowed,anchor):
     points=[]
     for x,y,w,h,area in stats[1:]:
         if 32<=w<=135 and 2<=h<=12:
-            p=(int(x+w/2),int(y+65))
+            # At the normalized 780px width the floating party bars sit about
+            # 170px above the feet (including the name/icon overhead). The
+            # former 65px offset placed followers near their own HP labels,
+            # underestimating clearance on the lower side of a warning.
+            p=(int(x+w/2),int(y+170))
             if math.dist(p,anchor)<330 and all(math.dist(p,q)>25 for q in points): points.append(p)
     return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
 
@@ -587,15 +597,16 @@ def mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes
     points,distances=points[take],distances[take]
     if not len(points):return None,False
     h,w=safe.shape;ax,ay=anchor
-    formation=clearance[points[:,1],points[:,0]]-party_radius
-    current=float(clearance[ay,ax])-party_radius
+    # Allow for arrival tolerance and follower lag beyond nominal safe ground.
+    formation=clearance[points[:,1],points[:,0]]-(party_radius+45)
+    current=float(clearance[ay,ax])-(party_radius+45)
     for px,py in tuple(party)+(anchor,):
         shifted=points+np.array([px-ax,py-ay])
         inside=(shifted[:,0]>=0)&(shifted[:,0]<w)&(shifted[:,1]>=0)&(shifted[:,1]<h)
         values=np.full(len(points),-np.inf)
-        values[inside]=clearance[shifted[inside,1],shifted[inside,0]]-35
+        values[inside]=clearance[shifted[inside,1],shifted[inside,0]]-80
         formation=np.minimum(formation,values)
-        current=min(current,float(clearance[py,px])-35)
+        current=min(current,float(clearance[py,px])-80)
     penalty=np.zeros(len(points))
     if preferred is not None and math.dist(preferred,anchor)>60:
         direction=np.array(preferred)-anchor
@@ -656,9 +667,9 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
         for px,py in observed:
             tx=px+x-ax;ty=py+y-ay
             if not (0<=tx<image.width and 0<=ty<image.height): return -float('inf')
-            values.append(float(clearance[ty,tx])-35)
+            values.append(float(clearance[ty,tx])-80)
         # Occluded health bars must not shrink the clearance to the healer alone.
-        values.append(float(clearance[y,x])-party_radius)
+        values.append(float(clearance[y,x])-(party_radius+45))
         return min(values)
     current=formation_clearance(ax,ay)
     for distance in range(160,401,16):

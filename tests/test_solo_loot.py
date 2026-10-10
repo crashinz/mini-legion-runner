@@ -12,6 +12,13 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_translucent_dim_chest_front_is_recognized_without_clicking_machine(self):
+        image=Image.open(ROOT/'dim-faded-chest.png')
+        hit=world_chest(image,None,0)
+        self.assertIsNotNone(hit);self.assertTrue(445<hit.x<558 and 690<hit.y<783)
+        self.assertIsNone(world_chest(image,(.01,.50,.75,.74),0))
+        self.assertIsNone(world_chest(Image.open(ROOT/'dim-machine-empty.png'),None,0))
+
     def test_eldrin_chest_at_camera_edge_is_found_above_normal_combat_region(self):
         image=Image.open(ROOT/'eldrin-chest-upper-screen.png')
         hit=world_chest(image,None,0)

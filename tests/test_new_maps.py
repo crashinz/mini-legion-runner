@@ -181,6 +181,39 @@ class NewMapTests(unittest.TestCase):
 
 
 class LeaderTests(unittest.TestCase):
+    def test_recorded_bridge_position_and_follower_feet(self):
+        from legion.avoidance import party_positions,world_mask
+        image=Image.open(Path(__file__).parent/'fixtures/snake-vexis-bridge.png')
+        nav=navigator_for_config({'catalog_id':'f1002','avoidance_mode':'Dodge'})
+        view=nav.locate(image,None);self.assertIsNotNone(view)
+        leader=LeaderPosition();leader.locate(image,view,0)
+        point=leader.locate(image,view,.1);self.assertIsNotNone(point)
+        self.assertLess(np.linalg.norm(np.array(point)-(395,735)),40)
+        party=party_positions(image,world_mask(image.size,None),point)
+        self.assertEqual(len(party),2)
+        self.assertTrue(any(np.linalg.norm(np.array(p)-(485,650))<35 for p in party))
+
+    def test_snake_stop_defaults_preserve_saved_choices(self):
+        for overrides in ({},{'5':[99,22],'6':[103,38]}):
+            with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'MINILEGION_DATA':folder}):
+                save({'catalog_id':'S_f1002','mob_stops':{'f1002':overrides}})
+                cfg=load();rows=cfg['mob_stops']['f1002']
+                self.assertEqual(rows['5'],overrides.get('5',[97,26]))
+                self.assertEqual(rows['6'],overrides.get('6'))
+                rows['5']=None;save(cfg)
+                self.assertIsNone(load()['mob_stops']['f1002']['5'])
+
+    def test_thin_commas_and_parenthesis_specks_do_not_hide_recorded_coordinates(self):
+        for label,expected in [('96-11-thin',(96,11)),('100-15-thin',(100,15)),('105-37-noisy',(105,37))]:
+            image=self.image(label)
+            self.assertEqual(read_coordinates(image),expected)
+            # Remove the actual numeric separator. A nearby small white
+            # fragment must not stand in for it or concatenate the digits.
+            rgb=np.asarray(image).copy()
+            x=661 if expected!=(100,15) else 665
+            rgb[300:305,x:x+4]=0
+            self.assertIsNone(read_coordinates(Image.fromarray(rgb)))
+
     def image(self,label):
         im=Image.new('RGB',(780,1387));im.paste(Image.open(Path(__file__).parent/f'fixtures/minimap-{label}.png'),(580,280));return im
 

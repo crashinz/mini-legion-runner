@@ -118,6 +118,7 @@ class PositionController:
         self.phase='fight' if profile else 'idle'
         self.warning_at=None;self.hazard=None;self.hazard_matrix=None
         self.auto_goal=None;self.arrived_at=None;self.phase_at=None
+        self.escape_fallback=False
         self.trail=GoTrail()
         self.route_checked=False
         self.route_note=None
@@ -214,6 +215,7 @@ class PositionController:
             self.return_clear_since=None
             if self.phase!='escape' or self.retreat_expired(now):
                 self.phase_at=now;self.arrived_at=None;self.gather_at=None
+                self.escape_fallback=False;self.auto_goal=None
             self.phase='escape'
             # Retained flicker evidence may steer through a brief off phase,
             # but must not restart the follower hold on every remembered frame.
@@ -223,25 +225,31 @@ class PositionController:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
             gathering=self.gather(plan,view,plan.danger,now)
             if gathering is not None:return gathering
-            if not self.profile and plan.destination is not None:
+            if (not self.profile or self.escape_fallback) and plan.destination is not None:
                 # The automatic planner has already verified this frame's terrain,
                 # visible floor and party clearance. Re-running A* toward the same
                 # destination delays the first input without adding evidence.
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 return plan
         elif self.phase=='escape':
-            eligible_return=now-self.warning_at>=2.5 and now-self.phase_at>=6.
+            learned=not self.profile or self.profile.get('source')=='Go-route'
+            eligible_return=now-self.warning_at>=2.5 and now-self.phase_at>=(3. if learned else 6.)
             # During the mandatory retreat, comparing the whole former hazard
             # with the floor cannot permit a return. Keep that work out of the
             # movement deadline during its first seconds. Start confirmation
             # early enough to preserve the existing six-second return minimum.
-            if now-self.phase_at>=3.5:
+            if now-self.phase_at>=(1. if learned else 3.5):
                 quiet=self.return_area_clear(image,view,observed_warning if observed_warning is not None else plan.danger,now)
             else:
                 self.return_clear_since=None;self.return_checked_at=now;quiet=False
             if quiet and eligible_return:
-                self.phase='fight' if self.profile else 'idle'
+                # A learned approach supplies an escape preference, not an
+                # instruction to drag the party back to its old fighting spot.
+                # Release to existing Auto once the former hazard is visibly
+                # quiet; explicit saved fight positions keep their behavior.
+                self.phase='idle' if learned else 'fight'
                 self.phase_at=now;self.arrived_at=None;self.auto_goal=None
+                self.escape_fallback=False
                 self.fight_input_seconds=0.
         settled=(self.phase=='escape' and self.arrived_at is not None and now-self.arrived_at>1.2)
         if not confirmed and (settled or self.retreat_expired(now)):
@@ -256,7 +264,7 @@ class PositionController:
                         'Old retreat ended; movement released to existing Auto. Forced return remains unverified.'),
                 party=plan.party,screen_to_map=view.screen_to_map,purpose='wait')
         if self.phase=='idle' or (self.phase=='fight' and plan.state!='clear'):return plan
-        goal=(self.profile.get(self.phase) if self.profile else self.auto_goal)
+        goal=(self.profile.get(self.phase) if self.profile and not self.escape_fallback else self.auto_goal)
         if goal is None:return plan
         if self.phase_at is None:self.phase_at=now
         danger=plan.danger.copy()
@@ -274,15 +282,15 @@ class PositionController:
                 # visible follower against the reprojected, expanded hazard.
                 clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
                 x,y=plan.anchor
-                clear=(view.walkable[y,x] and clearance[y,x]>=self.party_radius and
-                       all(clearance[py,px]>=max(90,self.party_radius) for px,py in plan.party))
+                clear=(view.walkable[y,x] and clearance[y,x]>=self.party_radius+45 and
+                       all(clearance[py,px]>=max(90,self.party_radius)+45 for px,py in plan.party))
                 if clear and self.arrived_at is None:self.arrived_at=now
         gathering=self.gather(plan,view,danger,now)
         if gathering is not None:return gathering
         inverse=cv2.invertAffineTransform(view.screen_to_map)
         if self.phase=='escape':
             options=[goal]
-            if self.profile and self.profile.get('route'):
+            if self.profile and self.profile.get('route') and not self.escape_fallback:
                 route=self.profile['route']
                 at=min(range(len(route)),key=lambda i:math.dist(goal,route[i]))
                 options+=list(reversed(route[:at]))
@@ -290,10 +298,16 @@ class PositionController:
             goal=None
             for option in options:
                 x,y=np.rint(inverse@np.array([*option,1.])).astype(int)
-                if not (0<=x<image.width and 0<=y<image.height) or clearance[y,x]>=self.party_radius:
+                inside=0<=x<image.width and 0<=y<image.height
+                progressing=(inside and self.escape_fallback and math.dist((x,y),plan.anchor)>=60 and
+                             clearance[y,x]>=clearance[plan.anchor[1],plan.anchor[0]]+40)
+                if not inside or clearance[y,x]>=self.party_radius+45 or progressing:
                     goal=option;break
             if goal is None:
                 # A recorded point is only a preference, not a safety certificate.
+                if confirmed and plan.destination is not None:
+                    self.escape_fallback=True
+                    self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 return plan if confirmed else DodgePlan('blocked',danger,plan.anchor,reason='Retreat positions remain too close to the warning; awaiting a verified escape.',party=plan.party,screen_to_map=view.screen_to_map)
         target=inverse@np.array([*goal,1.])
         distance=math.dist(target,plan.anchor)
@@ -307,10 +321,11 @@ class PositionController:
         # verified map/route for every additional input.
         exhausted=(self.fight_input_seconds>=6 if self.gather_enabled else now-self.phase_at>6)
         if self.phase=='fight' and exhausted and not confirmed:return plan
-        recorded=self.profile.get('route') if self.profile and self.phase=='escape' else None
+        recorded=self.profile.get('route') if self.profile and self.phase=='escape' and not self.escape_fallback else None
         result=waypoint(image,plan,view,self.navigator,goal,self.panel,danger,recorded,joystick=self.gather_enabled)
         if result is None:
             if self.phase=='escape' and plan.state=='candidate' and plan.destination is not None:
+                self.escape_fallback=True
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 plan.reason='Preferred retreat is not visible; using the verified automatic escape. '+plan.reason
                 return plan
@@ -333,6 +348,12 @@ class PositionController:
 class GoTrail:
     """Learn a retreat from observed camera travel, not from screen coordinates."""
     def __init__(self):self.samples=[];self.scale=1.
+
+    def moving(self,now):
+        """Recent mapped travel means Go is working, even before a boss HUD."""
+        recent=[p for t,p in self.samples if 0<=now-t<=3.]
+        return bool(len(recent)>=2 and now-self.samples[-1][0]<=1. and
+                    any(math.dist(p,recent[-1])>=60*self.scale for p in recent[:-1]))
 
     def observe(self,view,anchor,now):
         point=view.screen_to_map@np.array([*anchor,1.])

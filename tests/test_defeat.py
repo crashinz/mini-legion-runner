@@ -7,6 +7,18 @@ from test_runner import fixture,config,Device,FastControl
 
 
 class DefeatTests(unittest.TestCase):
+    def test_revival_retries_enabled_mob_stop_before_same_boss(self):
+        for enabled in (False,True):
+            cfg=config();cfg['clear_mobs']=enabled
+            runner=Runner(Device([fixture('ragmar-revived')]),cfg,FastControl())
+            runner.defeat_pending=True;order=[]
+            runner.restore_boss_panel=Mock(side_effect=lambda:order.append('panel'))
+            runner.clear_approach=Mock(side_effect=lambda i:order.append(('clear',i)))
+            runner.start_encounter=Mock(side_effect=lambda i:order.append(('go',i)))
+            with patch('legion.engine.read_health',return_value=100):runner.resume_after_defeat(4)
+            self.assertEqual(order,['panel',('clear',4),'panel',('go',4)] if enabled else ['panel',('go',4)])
+            self.assertFalse(runner.defeat_pending)
+
     def test_safe_button_requires_enabled_left_button_and_safe_label(self):
         ready=fixture('defeat-ready')
         self.assertTrue(defeat_screen(ready))
