@@ -100,6 +100,8 @@ class FastCapture:
         self.clock=FrameClock()
         self.source_age=None
         self.decoded_frames=0
+        self.usable_frames=0
+        self.stale_conversions_skipped=0
         self.reconnections=0
         self.last_recovery=None
         self.scid = f'{secrets.randbits(31):08x}'
@@ -228,6 +230,14 @@ class FastCapture:
                     self.decoded_frames+=1
             if newest is not None and received-last_conversion >= .03:
                 freshness.observe(captured,time.monotonic())
+                # Decode reference frames, but do not spend more CPU converting
+                # an image that every consumer must reject. Drain toward the
+                # newest source timestamp without making old pixels look fresh.
+                if self.joystick and time.monotonic()-captured>.4:
+                    self.stale_conversions_skipped+=1
+                    if ended:break
+                    chunk=self.connection.recv(65536)
+                    continue
                 image = newest.to_image().convert('RGB')
                 if self.touch:
                     with self.lock:self.input_size=image.size
@@ -239,6 +249,7 @@ class FastCapture:
                 with self.lock:
                     self.frame = (image, captured)
                     self.source_age=round(time.monotonic()-captured,3)
+                    if self.source_age<=.4:self.usable_frames=getattr(self,'usable_frames',0)+1
                     self.status = f'Capture: direct framed LDPlayer video ({self.clock.mode}).'
                 last_conversion = received
             if ended:break
@@ -250,6 +261,7 @@ class FastCapture:
             return dict(clock=self.clock.mode,clock_uncertainty_seconds=self.clock.uncertainty,
                         latest_source_age_seconds=self.source_age,decoded_frames=self.decoded_frames,
                         reconnections=self.reconnections,last_recovery=self.last_recovery,
+                        usable_frames=self.usable_frames,stale_conversions_skipped=self.stale_conversions_skipped,
                         fallback=self.fallback is not None)
 
     def tap(self, x, y):
@@ -346,7 +358,7 @@ class FastCapture:
         consecutive_failures = 0
         while not self.stopped.is_set():
             delayed = False
-            previous_frames = self.decoded_frames
+            previous_usable = self.usable_frames
             try:
                 self._stream()
             except DelayedVideo as exc:
@@ -358,7 +370,9 @@ class FastCapture:
                 self._cleanup()
             if self.stopped.is_set():break
             if self.touch or self.joystick:
-                consecutive_failures = 1 if self.decoded_frames>previous_frames else consecutive_failures+1
+                # A stream of stale decoded frames is not a successful recovery.
+                # Require a useful run of fresh frames before resetting retries.
+                consecutive_failures = 1 if self.usable_frames-previous_usable>=20 else consecutive_failures+1
                 if consecutive_failures>=3:
                     activity='Fishing' if self.touch else 'Joystick'
                     self.error = f'{activity} connection failed after 3 consecutive attempts: {failure}'

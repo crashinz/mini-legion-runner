@@ -20,6 +20,45 @@ from test_joystick import scene
 
 
 class NewMapTests(unittest.TestCase):
+    def test_optional_stop_skips_missing_routes_instead_of_retrying_forever(self):
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        for saved in (True,False):
+            with self.subTest(saved_stop=saved):
+                cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}} if saved else {})
+                device=Device([scene()]);logs=[]
+                runner=Runner(device,cfg,FastControl(),lambda k,v:logs.append(v) if k=='log' else None)
+                runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
+                nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+                with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False), \
+                     patch('legion.leader.LeaderPosition.locate',return_value=(390,500)), \
+                     patch('legion.preclear.staging_point',return_value=np.array([390,750])), \
+                     patch('legion.positions.grid_route',return_value=None):
+                    self.assertFalse(runner.clear_approach(0))
+                self.assertTrue(any('Mob clearance unverified' in s for s in logs))
+                self.assertFalse(device.taps or device.swipes)
+
+    def test_optional_stop_movement_that_does_not_move_character_is_bounded(self):
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=1;return self.elapsed
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=Device([scene()]);logs=[];control=Clock()
+        runner=Runner(device,cfg,control,lambda k,v:logs.append(v) if k=='log' else None)
+        runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(scene()))
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False), \
+             patch('legion.leader.LeaderPosition.locate',return_value=(390,500)), \
+             patch('legion.preclear.enemy_bars',return_value=0),patch('legion.preclear.near_staging',return_value=True):
+            self.assertFalse(runner.clear_approach(0))
+        self.assertGreater(len(device.swipes),0);self.assertLess(control.elapsed,25)
+        self.assertTrue(any('no position progress' in s for s in logs))
+        self.assertFalse(any('saw no framed enemy' in s for s in logs))
+
     def test_manual_rage_bars_detect_enemies_and_exclude_remaining_pet_after_defeat(self):
         from legion.combat_panel import boss_bar
         panel=(.01282,.56957,.46154,.72098)

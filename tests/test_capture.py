@@ -11,6 +11,46 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_stale_decoded_frames_cannot_reset_reconnect_budget(self):
+        def stale(capture):
+            capture.decoded_frames+=100
+            raise DelayedVideo('only stale video')
+        with patch.object(FastCapture,'_stream',stale),patch.object(FastCapture,'_cleanup'):
+            capture=FastCapture(SimpleNamespace(),(900,1600),joystick=True)
+            capture.thread.join(4)
+            self.assertFalse(capture.thread.is_alive())
+            self.assertEqual(capture.reconnections,2)
+            self.assertIn('3 consecutive attempts',capture.error)
+            capture.close()
+
+    def test_backlogged_video_skips_conversion_but_decodes_until_fresh(self):
+        import struct
+        from legion.video_packets import FrameClock
+        old=Mock(pts=10_000_000);fresh=Mock(pts=11_000_000)
+        fresh.to_image.return_value=Image.new('RGB',(32,48),'blue')
+        codec=Mock();codec.decode.side_effect=[[old],[fresh]]
+        fake_av=SimpleNamespace(CodecContext=SimpleNamespace(create=Mock(return_value=codec)),Packet=Mock())
+        capture=object.__new__(FastCapture);capture.joystick=True;capture.touch=False
+        capture.lock=threading.Lock();capture.stopped=threading.Event();capture.frame=None
+        capture.size=(32,48);capture.clock=FrameClock(100,.06);capture.decoded_frames=0
+        capture.usable_frames=0;capture.stale_conversions_skipped=0;capture.connection=Mock()
+        now=[111.]
+        def receive(_):
+            if capture.decoded_frames==1:
+                self.assertIsNone(capture.frame);now[0]=111.05
+                return struct.pack('>QI',11_000_000,3)+b'new'
+            self.assertEqual(capture.frame[1],111.)
+            return b''
+        capture.connection.recv.side_effect=receive
+        with patch.dict('sys.modules',{'av':fake_av}), \
+             patch.object(capture,'_open',return_value=struct.pack('>QI',10_000_000,3)+b'old'), \
+             patch('legion.capture.available_video',side_effect=lambda c,first,s:(first,False)), \
+             patch('legion.capture.time.monotonic',side_effect=lambda:now[0]):
+            with self.assertRaisesRegex(DeviceError,'stream ended'):capture._stream()
+        old.to_image.assert_not_called();fresh.to_image.assert_called_once()
+        self.assertEqual(capture.stale_conversions_skipped,1)
+        self.assertEqual(capture.usable_frames,1)
+
     def test_prepared_video_shares_normalization_without_caching_mutable_screenshots(self):
         from legion.vision import normalized,prepare_video_frame
         image=Image.new('RGB',(900,1600),'red')

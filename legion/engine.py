@@ -1306,7 +1306,7 @@ class Runner:
         encounter clear, and never toggles either Auto button.
         """
         import numpy as np
-        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point,near_staging,approaching_staging
+        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point,near_staging,approaching_staging,TravelProgress
         from .leader import LeaderPosition,read_coordinates
         from .joystick import joystick_center
         from .positions import waypoint,grid_route,map_key
@@ -1332,6 +1332,7 @@ class Runner:
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
         planned=False;go_started=False;go_travel=False;last_go_position=None;previous_go_cell=None
         position_lost_at=None;lossless_position=False;movement_wait_since=None
+        travel_progress=TravelProgress()
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
@@ -1403,13 +1404,19 @@ class Runner:
                 if world is not None and not planned:
                     if checkpoint is not None:
                         target=staging_point(nav,checkpoint)
-                        if target is None:raise RunError('No walkable ground within one cell of the saved mob stop; rechecking.')
+                        if target is None:
+                            self.log(f'Boss {index+1}: saved mob stop has no mapped walkable ground; skipping this optional stop. Mob clearance unverified.')
+                            return False
                         route=grid_route(nav,world,target)
-                        if route is None:raise RunError('Saved mob stop has no verified walkable route from here; rechecking.')
+                        if route is None:
+                            self.log(f'Boss {index+1}: saved mob stop has no verified route; continuing with Go. Mob clearance unverified.')
+                            return False
                     else:
                         destination=staging_point(nav,((point-30)/60).tolist())
                         route=grid_route(nav,world,destination) if destination is not None else None
-                        if route is None:raise RunError('No verified approach route to the encounter landmark; rechecking.')
+                        if route is None:
+                            self.log(f'Boss {index+1}: optional mob stop has no verified approach route; continuing with Go. Mob clearance unverified.')
+                            return False
                         candidates=[]
                         for candidate in route:
                             if np.linalg.norm(np.array(candidate)-point)<state.distance:break
@@ -1444,6 +1451,9 @@ class Runner:
                     self.log(f'Boss {index+1}: waited for trailing mobs and saw no framed enemy HP bars for three seconds; continuing to boss.')
                     return True
                 if phase in ('stop','return') and anchor is not None:
+                    if phase=='return' and travel_progress.stalled(world,state.hold,now):
+                        self.log(f'Boss {index+1}: optional mob stop made no position progress for 15 seconds; continuing with Go. Mob clearance unverified.')
+                        return False
                     if movement_wait_since is None:movement_wait_since=now
                     if now-movement_wait_since>=15:
                         self.log(f'Boss {index+1}: no fresh verified joystick input for the optional mob stop; continuing with Go. Mob clearance unverified.')
@@ -1493,6 +1503,7 @@ class Runner:
                     self.log(f'Mob stop: {reason}; retrying automatically.')
                     last_reason=reason;last_status=now
                 elif reason is None:last_reason=None
+                if phase not in ('stop','return'):travel_progress.reset()
                 if now-started>120 and now-last_notice>30:
                     self.log('Still checking mobs/position; not treating a timeout as defeated enemies. F9 stops the run.')
                     last_notice=now
@@ -1511,6 +1522,7 @@ class Runner:
             if self.skull_order:
                 self.recover(self.begin_ordered_list)
             for index in range(self.cfg["bosses"]):
+                alive_before_approach=False
                 self.emit('stage',f'Finding boss {index+1}/{self.cfg["bosses"]}')
                 if self.cfg.get('clear_mobs'):
                     kind,_=self.recover(lambda:self.seek_ordered(index) if self.skull_order else self.seek(index))
@@ -1520,10 +1532,17 @@ class Runner:
                         # restarting mid-dungeon otherwise repeats list sweeps.
                         self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                         continue
+                    alive_before_approach=True
                     self.recover(lambda:self.clear_approach(index))
                     self.recover(self.restore_boss_panel)
                 hit=self.recover(lambda:self.start_encounter(index))
                 if hit is None:
+                    if alive_before_approach:
+                        from .solo_loot import solo_dungeon
+                        self.log(f'Boss {index+1}: defeated during the approach; checking its rewards before continuing.')
+                        if solo_dungeon(self.cfg):
+                            self.recover(lambda:self.collect_solo_chest(index))
+                        continue
                     self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                     continue
                 self.control.wait(.1 if self.avoidance_mode!='Off' else 2)

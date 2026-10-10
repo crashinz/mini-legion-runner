@@ -10485,5 +10485,406 @@
       },
       "limits": "Recorded simulated input only. Does not prove live movement, damage avoidance, or that concurrency was the sole cause."
     }
+  },
+  "rageabyss_flow_0.3.0rc46": {
+    "date": "2026-10-10",
+    "regression_tests": 537,
+    "regression_result": "PASS",
+    "source_checks": [
+      "Self-test passed",
+      "UI smoke test passed"
+    ],
+    "changes": [
+      "Collect rewards if a previously living solo boss is defeated during optional mob clearing.",
+      "Skip an optional mob stop with no verified route, or after 15 seconds without distance progress; resume verified Go without claiming clearance.",
+      "Decode through stale combat video without converting unusable frames; require 20 usable fresh frames before resetting connection retry budget."
+    ],
+    "flow_simulation": [
+      "Four normal RageAbyss bosses: recorded free and one-ticket dialogs, reward item tooltip, confirmation, capture-stage retry and panel-restore retry; all four rewards confirmed before completion.",
+      "Boss defeated during approach still collected; already-defeated bosses on initial inspection remain skipped.",
+      "Hero final run executes shared reward steps only; neither final flow starts another dungeon.",
+      "Combat and world transitions simulated: does not prove live movement or escape."
+    ],
+    "read_only_capture_outside_dungeon": {
+      "stats": {
+        "clock": "android-uptime estimate",
+        "clock_uncertainty_seconds": 0.06699999978765846,
+        "latest_source_age_seconds": 0.142,
+        "decoded_frames": 423,
+        "reconnections": 0,
+        "last_recovery": null,
+        "usable_frames": 390,
+        "stale_conversions_skipped": 0,
+        "fallback": false
+      },
+      "frames": 388,
+      "age_percentiles": [
+        0.17205099994316697,
+        0.20344909987179563,
+        0.21547952983994037
+      ],
+      "maximum": 0.2393729998730123
+    },
+    "recorded_warning_results": [
+      {
+        "case": "kaelthar",
+        "repeat": 1,
+        "first_warning_movement": 54.953,
+        "filled_by": 56,
+        "impact_by": 57.5,
+        "held_during_warning": 2.5,
+        "contacts": [
+          [
+            55.0,
+            61.656
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 206,
+          "max_delivery_age": 0.1953333334531635,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06575345003511757,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 113,
+          "confirmed_frames": 11,
+          "confirmation_sources": {
+            "ring": 1,
+            "floor": 10,
+            "fragment": 9
+          },
+          "map_frames": 109,
+          "map_rejections": {
+            "no-reference": 4
+          },
+          "health_readable_frames": 43,
+          "checks_per_second": 8.4,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "zarcal",
+        "repeat": 1,
+        "first_warning_movement": 235.375,
+        "filled_by": 237,
+        "impact_by": 238,
+        "held_during_warning": 2.438,
+        "contacts": [
+          [
+            235.375,
+            236.454
+          ],
+          [
+            236.641,
+            241.391
+          ],
+          [
+            241.594,
+            243.282
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.196333333151415,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06599609996192157,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 112,
+          "confirmed_frames": 12,
+          "confirmation_sources": {
+            "ring": 11,
+            "floor": 2,
+            "fragment": 2
+          },
+          "map_frames": 107,
+          "map_rejections": {
+            "no-reference": 5
+          },
+          "health_readable_frames": 46,
+          "checks_per_second": 7.9,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "saris",
+        "repeat": 1,
+        "first_warning_movement": 363.328,
+        "filled_by": 365,
+        "impact_by": 366,
+        "held_during_warning": 2.328,
+        "contacts": [
+          [
+            363.328,
+            364.234
+          ],
+          [
+            364.578,
+            370.656
+          ],
+          [
+            371.031,
+            374.265
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 256,
+          "max_delivery_age": 0.1976666667032987,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06386972492327914,
+          "p95_delivery_age": 0.19233333319425583
+        },
+        "scanner": {
+          "frames": 137,
+          "confirmed_frames": 17,
+          "confirmation_sources": {
+            "ring": 7,
+            "fragment": 3,
+            "floor": 9
+          },
+          "map_frames": 133,
+          "map_rejections": {
+            "no-reference": 4
+          },
+          "health_readable_frames": 58,
+          "checks_per_second": 8.0,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "ragmar",
+        "repeat": 1,
+        "first_warning_movement": 469.016,
+        "filled_by": 470,
+        "impact_by": 471.5,
+        "held_during_warning": 1.297,
+        "contacts": [
+          [
+            469.016,
+            469.297
+          ],
+          [
+            470.219,
+            471.235
+          ],
+          [
+            472.235,
+            473.141
+          ],
+          [
+            475.391,
+            476.266
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 241,
+          "max_delivery_age": 0.196333333151415,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.05593080003745854,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 133,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 5,
+            "floor": 1
+          },
+          "map_frames": 98,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 14,
+            "expired-reference": 17
+          },
+          "health_readable_frames": 49,
+          "checks_per_second": 8.2,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Vexis Oct6",
+        "first_warning_movement": 229.953,
+        "onset_lower": 227.833,
+        "delay": 2.12,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.1939999999012798,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.07343404996208847,
+          "p95_delivery_age": 0.1913333332631737
+        },
+        "scanner": {
+          "frames": 84,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 3,
+            "floor": 4,
+            "fragment": 3
+          },
+          "map_frames": 34,
+          "map_rejections": {
+            "no-reference": 6,
+            "scenery-track-lost": 22,
+            "expired-reference": 22
+          },
+          "health_readable_frames": 27,
+          "checks_per_second": 8.3,
+          "error": null
+        },
+        "guards": [],
+        "passed": false
+      },
+      {
+        "case": "Algar Oct6",
+        "first_warning_movement": 317.718,
+        "onset_lower": 316.8,
+        "delay": 0.918,
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.1976666667032987,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.07219030015403405,
+          "p95_delivery_age": 0.19233333319425583
+        },
+        "scanner": {
+          "frames": 91,
+          "confirmed_frames": 1,
+          "confirmation_sources": {
+            "ring": 1
+          },
+          "map_frames": 85,
+          "map_rejections": {
+            "no-reference": 6
+          },
+          "health_readable_frames": 38,
+          "checks_per_second": 6.9,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Ed Van Oct7",
+        "first_warning_movement": 21.312,
+        "onset_lower": 20.7,
+        "delay": 0.612,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.07021599996369332,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 100,
+          "confirmed_frames": 1,
+          "confirmation_sources": {
+            "ring": 1
+          },
+          "map_frames": 51,
+          "map_rejections": {
+            "no-reference": 13,
+            "scenery-track-lost": 36
+          },
+          "health_readable_frames": 31,
+          "checks_per_second": 9.9,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      }
+    ],
+    "latest_ragmar": {
+      "first_dispatch": 1327.484,
+      "visible_onset_approx": 1327.0,
+      "solid_by_approx": 1328.2,
+      "scanner": {
+        "frames": 101,
+        "confirmed_frames": 17,
+        "confirmation_sources": {
+          "ring": 11,
+          "fragment": 1,
+          "floor": 6
+        },
+        "map_frames": 84,
+        "map_rejections": {
+          "no-reference": 4,
+          "scenery-track-lost": 13
+        },
+        "health_readable_frames": 33,
+        "checks_per_second": 9.1,
+        "error": null
+      },
+      "guard_failures": [],
+      "recording_feed": {
+        "skipped_late": 0,
+        "published": 166,
+        "max_delivery_age": 0.19699999992735684,
+        "prefetch_underruns": 0,
+        "p95_prefetch_seconds": 0.051520199922379106,
+        "p95_delivery_age": 0.19300000020302832
+      }
+    },
+    "limitations": [
+      "All four RageAbyss recorded warning cases dispatched before solid fill; replays do not prove Android movement or full-party clearance.",
+      "The separate Vexis Oct6 replay missed its under-one-second target (about 2.12 seconds); broader avoidance consistency is not established.",
+      "No new dungeon entry or live movement used. A complete live run of rc46 remains unverified."
+    ],
+    "packaging": {
+      "version": "0.3.0rc46",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1226,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc46",
+      "executable_sha256": "531cb345fbdb229f4ef0658f7914e4e86289404a808c2d83fc727a6f10cbc599",
+      "archive_sha256": "c78878d5d2bd7c3a1306d1eafdde1c290bc30485a193463859bb7ca125aea2ad"
+    }
   }
 }

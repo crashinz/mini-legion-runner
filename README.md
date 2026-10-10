@@ -2,6 +2,8 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc46 collects solo rewards when a boss is defeated during the optional mob-clearing approach. An unrouteable mob stop, or 15 seconds of joystick input without meaningful position progress, now skips that optional stop and resumes the verified Go sequence without claiming the mobs were cleared. Combat capture decodes through stale frames without spending time converting unusable pictures, and stale frames no longer reset its reconnect budget. Input freshness limits are unchanged. Four-boss flow tests exercise reward confirmation, recovery, and stopping after the final dungeon; recorded warning replays cannot establish a bug-free live run or full-party damage avoidance.
+
 Version 0.3.0rc45 returns toward the observed fight position when a defeated solo boss's chest is offscreen after a dodge, falling back to the catalog encounter landmark when no observed position is available. It checks mapped ground, consecutive minimap readings, the dungeon screen and a fresh joystick route before moving, and stops searching as soon as a chest is recognized. Reward confirmation and the DG-ticket option are unchanged.
 
 Version 0.3.0rc44 restores solo boss loot collection for recognized 1-DG-ticket chests through **More settings → Use DG tickets for solo boss loot**. Ticket collection requires that option, the Boss chest dialog, the green DG ticket icon, an affordable balance and a cost of exactly 1. The runner waits for the reward and confirms it before continuing. Chests without a permitted opening are skipped after inspection instead of leaving the run in an endless retry. Free openings remain supported.

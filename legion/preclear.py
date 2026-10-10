@@ -170,3 +170,17 @@ class MobClearance:
 
     def input_stopped(self,now):
         self.state='settle';self.stopped_at=now;self.clear_since=None;self.last_input=now
+
+
+class TravelProgress:
+    """Sending joystick input is not evidence of approaching the stop."""
+    def __init__(self,timeout=15):
+        self.timeout=timeout;self.best=None;self.at=None
+
+    def stalled(self,point,goal,now):
+        distance=float(np.linalg.norm(np.asarray(point)-goal))
+        if self.best is None or distance<self.best-60:
+            self.best=distance;self.at=now
+        return now-self.at>=self.timeout
+
+    def reset(self):self.best=None;self.at=None
