@@ -8728,5 +8728,68 @@
       "One freshly verified solo-chest tap was sent to unblock the previous run. No new dungeon entry or live avoidance trial was performed.",
       "Safe revival and centred joystick hold have fixture and input-level tests; their combined live behavior still needs supervised confirmation."
     ]
+  },
+  "rc38_daily_free_chest": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc38",
+    "regression_tests": 18,
+    "regression_scope": "Complete solo loot test module",
+    "regression_result": "PASS",
+    "fixture": "tests/fixtures/solo-loot-vip-free.png",
+    "evidence": "Live first-boss chest displayed VIP privilege: Daily 1st open Free. Previous recognizer returned not-free. Game FubenBossTreasureDlg enables this alternate free label when freeEveryDay is positive and hides the item cost.",
+    "checks": [
+      "Complete daily free phrase authorizes Open only inside the Boss chest dialog.",
+      "Masking Free, the preceding phrase, or the entire label prevents opening.",
+      "All existing solo loot guards, reward checkpoint, and retry tests passed."
+    ],
+    "live_recovery": "Freshly recognized free openings for bosses 1 and 2 were tapped to unblock the existing rc37 run; the old runner continued its reward and dungeon flow.",
+    "packaging": {
+      "version": "0.3.0rc38",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1221,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc38",
+      "executable_sha256": "e724e62995aca57b3d11f504a3c24fc061383f5145e477ea601f9f51e915fbbf",
+      "archive_sha256": "36d87b90925c7ea2e16ebca3481f3a135a9175cdc8bdea5718cd9bab0fa5adec"
+    },
+    "source_sha256": {
+      "legion/solo_loot.py": "ef6132cf923cdc270446819fcab8bf4478934c98177d71d996b932675dc48e9e",
+      "assets/solo-loot/vip-free.png": "07cefe77651d28e6d25d2f89a2c370346082f9cf7574d899c1548aafda7b94c7",
+      "tests/test_solo_loot.py": "09e20ab51be89532c0dfeb9f2aa1c0c7a0b14edf7fd842126336d7b5c1cea93b"
+    },
+    "limits": [
+      "Avoidance code is unchanged from rc37; this patch fixes the daily free chest stall only.",
+      "No new dungeon was started for validation."
+    ]
   }
 }

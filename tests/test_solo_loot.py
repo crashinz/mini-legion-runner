@@ -12,6 +12,16 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_daily_vip_free_label_authorizes_only_the_complete_phrase(self):
+        image=Image.open(ROOT/'solo-loot-vip-free.png')
+        action,hit=reward_action(image)
+        self.assertEqual(action,'open')
+        self.assertTrue(370<hit.x<410 and 930<hit.y<980)
+        # Neither a VIP promotion without Free nor Free by itself is enough.
+        for box in ((500,887,553,920),(229,887,500,920),(229,887,553,920)):
+            covered=image.copy();ImageDraw.Draw(covered).rectangle(box,fill=(223,205,181))
+            self.assertEqual(reward_action(covered),('not-free',None))
+
     def test_chest_behind_warrior_uses_exposed_gold_right_lid(self):
         image=Image.open(ROOT/'zarcal-chest-behind-warrior.png')
         hit=world_chest(image,None)

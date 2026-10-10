@@ -9,15 +9,15 @@ def solo_dungeon(config):
     return config.get('catalog_id') in ('f1001','f1002','f1003')
 
 
-@lru_cache(maxsize=10)
+@lru_cache(maxsize=11)
 def template(name):
     return Image.open(assets()/'solo-loot'/f'{name}.png').convert('RGB')
 
 
 def reward_action(image):
     from .quests import template as quest_template
-    def find(target,box):
-        hits=matches(image,target,box,.87,scales=(.95,1,1.05))
+    def find(target,box,threshold=.87):
+        hits=matches(image,target,box,threshold,scales=(.95,1,1.05))
         return max(hits,key=lambda h:h.score) if hits else None
     # The reward banner is intentionally dimmed behind the item modal; use
     # its specific appearance only to authorize dismissing that modal.
@@ -31,7 +31,11 @@ def reward_action(image):
     if find(template('title'),(.30,.25,.70,.33)):
         # The same dialog also offers paid openings. Never infer free from its
         # title, its orange button, or a previously observed reward screen.
-        if not find(template('free'),(.34,.61,.66,.68)):
+        free=find(template('free'),(.34,.61,.66,.68))
+        # The game displays this alternate label only while the boss's daily
+        # free opening remains. Match the entire phrase, including Free.
+        vip_free=find(template('vip-free'),(.25,.61,.75,.68),.94)
+        if not free and not vip_free:
             return 'not-free',None
         hit=find(template('open'),(.36,.66,.64,.73))
         if hit:return 'open',hit
