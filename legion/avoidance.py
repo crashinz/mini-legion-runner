@@ -322,7 +322,7 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
     # deck rim's centre. Independently propose that rim, then require the same
     # floor, arc and temporal checks as every other candidate.
     brown_vote=(brown&(mask>0)).astype(np.uint8)*255
-    if search and np.count_nonzero(brown_vote)>=30:
+    if np.count_nonzero(brown_vote)>=30:
         brown_vote=cv2.morphologyEx(brown_vote,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
         extra=cv2.HoughCircles(brown_vote,cv2.HOUGH_GRADIENT,1.5,10*scale,param1=100,param2=10*scale,
                                minRadius=round(70*scale),maxRadius=round(180*scale))

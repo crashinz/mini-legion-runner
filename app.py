@@ -250,7 +250,7 @@ class App(tk.Tk):
         return box
 
     def append_log_line(self,box,line,limit):
-        follow=box.yview()[1]>=.99
+        follow=box is self.log_box or box.yview()[1]>=.99
         box.configure(state='normal');box.insert('end',line+'\n')
         excess=int(box.index('end-1c').split('.')[0])-1-limit
         if excess>0:box.delete('1.0',f'{excess+1}.0')

@@ -152,6 +152,16 @@ class MapNavigator:
         self.region=(center,points,matcher)
         return points,matcher
 
+    def follow_registered(self,image,view):
+        """Carry verified scenery forward without renewing its asset-match age."""
+        points=getattr(view,'scenery_points',None)
+        if points is None or self.tracking is None:return
+        points=np.asarray(points,dtype=np.float32)
+        self.tracking=(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),points,
+                       points@view.screen_to_map[:,:2].T+view.screen_to_map[:,2])
+        self.hint=view.screen_to_map.copy();self.hint_at=time.monotonic()
+        # tracking_at remains the time of the last match to the map asset.
+
     def locate(self, image, panel, prefer_recent=False):
         from .leader import read_coordinates
         cell=read_coordinates(image)

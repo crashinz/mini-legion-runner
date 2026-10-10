@@ -347,6 +347,7 @@ class MobClearTests(unittest.TestCase):
             with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
                  patch('legion.leader.LeaderPosition.locate',side_effect=lambda *a:(390,750) if runner.position_screen.called else None),\
                  patch('legion.preclear.enemy_bars',return_value=0),\
+                 patch('legion.steering.TravelScenery.locate',side_effect=lambda image,nav,*a:nav.locate(image,None)),\
                  patch('legion.steering.refresh_travel_view',return_value=view if registered else None) as refresh:
                 self.assertEqual(runner.clear_approach(0),registered)
             self.assertTrue(refresh.called)

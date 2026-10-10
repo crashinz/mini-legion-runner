@@ -291,13 +291,13 @@ class GrowingRings:
         inverse=cv2.invertAffineTransform(view.screen_to_map)
         scale=float(np.linalg.norm(view.screen_to_map[:,0]));result=[]
         for at,items in reversed(self.history):
-            if not 0<captured-at<=.2:continue
+            if not 0<captured-at<=.3:continue
             for centre,radius,support,_ in sorted(items,key=lambda item:-item[2]):
-                if radius/scale<60:continue
+                if radius/scale<45 or (radius/scale<60 and support<80):continue
                 point=inverse@np.append(centre,1.)
                 if all(np.linalg.norm(point-np.array(old[:2]))>18 for old in result):
                     result.append((*point,radius/scale))
-        return result[:3]
+        return result[:6]
 
     def observe(self,rings,view,captured,size,allowed,anchor=None,arcs=()):
         result=np.zeros((size[1],size[0]),np.uint8)
@@ -471,6 +471,17 @@ class RimOnsets:
         return result
 
 
+def warning_observation_mask(size,panel):
+    """Read exposed left-side floor without expanding permitted click targets."""
+    allowed=world_mask(size,panel)
+    w,h=size
+    allowed[round(h*.30):round(h*.44),round(w*.025):round(w*.16)]=255
+    if panel is not None:
+        left,top,right,bottom=[round(v*(w if i%2==0 else h)) for i,v in enumerate(panel)]
+        allowed[max(0,top-46):min(h,bottom+12),:min(w,right+10)]=0
+    return allowed
+
+
 class FlashEvidence:
     def __init__(self, panel, anchor=(.5,.53), executor=None):
         self.panel = panel
@@ -496,7 +507,7 @@ class FlashEvidence:
         self.view=aligned
         self.map_aligned=aligned is not None
         background,walkable=(aligned.background,aligned.walkable) if aligned is not None else (None,None)
-        allowed=world_mask(image.size,self.panel);rings=[]
+        allowed=warning_observation_mask(image.size,self.panel);rings=[]
         if aligned is not None:
             detailed=self.floor.latest_rings
             if self.floor_future is not None and self.floor_future.done():
@@ -515,18 +526,20 @@ class FlashEvidence:
             # still confirm them before any movement is authorized.
             seeds.extend((image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy,r/sx) for r in (55,90,125,160))
             if not ring_search:
-                seeds=[(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy,r/sx) for r in range(50,196,5)]
+                # Preserve recently observed off-centre rims. Replacing them
+                # with leader-only seeds loses warnings aimed at followers.
+                seeds=[(x/sx,y/sy,(r+delta)/sx) for x,y,r in self.rings.seeds(aligned,captured)
+                       for delta in range(0,81,4)]
+                seeds.extend((image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy,r/sx) for r in range(50,196,5))
             small_image=Image.fromarray(small(np.asarray(image)))
             small_allowed=small(allowed,cv2.INTER_NEAREST)
             small_background=small(background)
             small_walkable=small(walkable,cv2.INTER_NEAREST)
+            # Followers can stand outside the camera leader's 250px window.
+            # Keep the quick arc scan on all permitted battlefield pixels;
+            # clipping a follower's rim delays confirmation until it fills.
+            # Colour, clear-floor and temporal geometry checks stay unchanged.
             ring_allowed=small_allowed
-            if not ring_search:
-                ring_allowed=np.zeros_like(small_allowed)
-                ax,ay=np.array(size)*self.anchor
-                region=np.s_[max(0,round(ay-125)):min(size[1],round(ay+125)),
-                             max(0,round(ax-125)):min(size[0],round(ax+125))]
-                ring_allowed[region]=small_allowed[region]
             clear_before=None;onsets=[];arcs=[]
             for old_at,old_matrix,old_clear in self.rim_floor:
                 if .025<=captured-old_at<=.25:

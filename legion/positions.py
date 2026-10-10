@@ -267,6 +267,16 @@ class PositionController:
             fresh=np.vstack((view.screen_to_map,[0,0,1]))
             transform=np.linalg.inv(fresh)@old
             danger=cv2.warpAffine(self.hazard,transform[:2],image.size,flags=cv2.INTER_NEAREST)
+            if not confirmed and plan.leader_verified and danger.any():
+                # The earlier destination is a means of gaining clearance,
+                # not a point to keep chasing after the formation is clear.
+                # Keep the conservative formation margin and check every
+                # visible follower against the reprojected, expanded hazard.
+                clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+                x,y=plan.anchor
+                clear=(view.walkable[y,x] and clearance[y,x]>=self.party_radius and
+                       all(clearance[py,px]>=max(90,self.party_radius) for px,py in plan.party))
+                if clear and self.arrived_at is None:self.arrived_at=now
         gathering=self.gather(plan,view,danger,now)
         if gathering is not None:return gathering
         inverse=cv2.invertAffineTransform(view.screen_to_map)

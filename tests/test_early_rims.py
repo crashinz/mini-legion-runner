@@ -14,6 +14,23 @@ from legion.vision import TemplateLocator
 
 
 class EarlyRimTests(unittest.TestCase):
+    def test_ragmar_follower_rim_is_confirmed_before_fill_without_floor_worker(self):
+        # The mage's first faint rim is left of the old leader-only scan.
+        # Keep the floor worker pending: the fast rim path must find it itself.
+        with np.load(Path(__file__).parent/'fixtures/ragmar-follower-rim.npz',allow_pickle=False) as fixture:
+            data=dict(fixture)
+            for step,offset in ((1,0),(2,0),(2,1)):
+                detector=FlashEvidence(tuple(data['panel']),executor=SimpleNamespace(submit=lambda *args:Future()))
+                hits=[]
+                for i in range(offset,len(data['times']),step):
+                    at=data['times'][i]
+                    view=MapView(data['matrix'][i],data['walkable'][i],40,0,data['background'][i])
+                    hit=detector.observe(Image.fromarray(data['rgb'][i]),float(at),SimpleNamespace(align=lambda *args:view))
+                    if hit is not None and hit[585,180]:hits.append(float(at))
+                self.assertTrue(hits,(step,offset))
+                self.assertGreaterEqual(min(hits),364.39)  # preceding actor effects are not this rim
+                self.assertLessEqual(min(hits),364.9)  # circle fills around 366.0, with alternate sampled frames missing
+
     def test_recorded_cone_leadin_confirms_before_fill_but_attack_stroke_does_not(self):
         for name,expected in [('thalion-cone-leadin',True),('thalion-attack-stroke',False)]:
             detector=FlashEvidence(None);hits=[]

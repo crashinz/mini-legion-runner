@@ -11207,5 +11207,253 @@
       "executable_sha256": "f30636ca4ff7b3aa70e8c977986ea6c59ce5322149d3168438ccbd0ba31e82b5",
       "archive_sha256": "8f99213c270f640c25ad8b398cb8a675068a4b0058af050722e6d83c92a3888e"
     }
+  },
+  "follower_rims_and_travel_0.3.0rc49": {
+    "recording": "Screen Recording 2026-10-10 121234.mp4",
+    "observations": [
+      "RageAbyss four-boss run completed its reward flow at 12:12:34 in rc48.",
+      "Ragmar approach repeatedly lost current map/coordinate evidence and interrupted steering.",
+      "Ragmar second warning visibly damaged the secondary mage; main-character health alone did not reveal that damage.",
+      "Early rim near the left follower was clipped by the leader-only quick scan and the left HUD exclusion above the reward chest."
+    ],
+    "changes": [
+      "Always scroll the main progress log to the newest message; detailed diagnostics retain their prior follow behavior.",
+      "Read exposed left battlefield above chest without changing permitted input destinations; keep chest, Leave, right controls and actual DG Goal excluded.",
+      "Fast scan retains up to six recent off-centre candidates including strongly supported small rims, and searches thin brown-red arcs each frame. Confirmation colour, floor and temporal thresholds are unchanged.",
+      "Use adjacent verified scenery for travel, refresh navigator tracking pixels without renewing the asset-match time, and force periodic map-asset renewal. Freshness and release watchdogs are unchanged.",
+      "Finish chasing an old retreat goal when a verified leader and every visible follower have conservative clearance from the reprojected expanded hazard. Existing warning-window hold and new-warning detection remain."
+    ],
+    "timed_replays": [
+      {
+        "name": "margin-second-1",
+        "inputs": [
+          [
+            364.828,
+            368.219
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 156,
+          "confirmed_frames": 17,
+          "confirmation_sources": {
+            "ring": 8,
+            "floor": 9,
+            "fragment": 5
+          },
+          "map_frames": 153,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 40,
+          "checks_per_second": 11.9,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19466666667722166,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.04231995006557554,
+          "p95_delivery_age": 0.19233333342708647
+        }
+      },
+      {
+        "name": "margin-second-2",
+        "inputs": [
+          [
+            364.844,
+            368.094
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 152,
+          "confirmed_frames": 16,
+          "confirmation_sources": {
+            "ring": 9,
+            "fragment": 2,
+            "floor": 6
+          },
+          "map_frames": 147,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 2
+          },
+          "health_readable_frames": 38,
+          "checks_per_second": 11.6,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19400000013411045,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.04366632492747158,
+          "p95_delivery_age": 0.19100000010803342
+        }
+      },
+      {
+        "name": "margin-second-3",
+        "inputs": [
+          [
+            364.968,
+            367.656
+          ],
+          [
+            368.218,
+            368.359
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 134,
+          "confirmed_frames": 10,
+          "confirmation_sources": {
+            "ring": 6,
+            "fragment": 2,
+            "floor": 3
+          },
+          "map_frames": 131,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 38,
+          "checks_per_second": 10.2,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.04525110003305599,
+          "p95_delivery_age": 0.19300000020302832
+        }
+      },
+      {
+        "name": "margin-normal-combat",
+        "inputs": [],
+        "guards": [],
+        "scanner": {
+          "frames": 117,
+          "confirmed_frames": 0,
+          "confirmation_sources": {},
+          "map_frames": 111,
+          "map_rejections": {
+            "no-reference": 6
+          },
+          "health_readable_frames": 30,
+          "checks_per_second": 11.3,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 155,
+          "max_delivery_age": 0.19466666667722166,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.045049989991821346,
+          "p95_delivery_age": 0.19186666661407797
+        }
+      }
+    ],
+    "replay_conditions": {
+      "native_size": [
+        900,
+        1600
+      ],
+      "source_delay_seconds": 0.18,
+      "maximum_feed_fps": 20,
+      "actual_recording_feed_fps": 15,
+      "production_diagnostics": true,
+      "direct_joystick_hold": true
+    },
+    "baseline_second_warning_first_input_seconds": 366.641,
+    "visually_estimated_second_fill_seconds": 366.0,
+    "visually_estimated_second_impact_seconds": 367.0,
+    "approach_benchmark": [
+      {
+        "mode": "rc48",
+        "frames": 140,
+        "matched": 140,
+        "median_seconds": 0.06720114999916404,
+        "p95_seconds": 0.14599559493362904
+      },
+      {
+        "mode": "bridge",
+        "frames": 140,
+        "matched": 140,
+        "median_seconds": 0.02605904988013208,
+        "p95_seconds": 0.10884310996625572
+      }
+    ],
+    "tests": {
+      "count": 555,
+      "seconds": 208.704,
+      "result": "passed"
+    },
+    "autoscroll_widget_check": {
+      "main_at_bottom": true,
+      "details_still_reading_history": true,
+      "main_readonly": true,
+      "latest_present": true
+    },
+    "upper_chest_recovery": {
+      "boss": "Eldrin / Snakebog boss 4",
+      "matched_lock_score": 0.9924,
+      "recovery": "A fresh visible chest click started collection. The existing runner confirmed rewards at 13:00:32 and continued to boss 5.",
+      "fix": "Expand only the loot search to the upper central battlefield below the boss HUD and left of the minimap; keep HUD and actual DG Goal excluded."
+    },
+    "limitations": [
+      "Replays send simulated inputs; recorded movement cannot respond to them. Live smoothness and full-party damage avoidance remain unproven.",
+      "A separate cold-start 336-346 second clip established no map reference and dispatched no input. It omits the actual approach history; it does not validate the first Ragmar warning.",
+      "The skipped-frame regression passes both alternate-frame phases. At about four checks per second one more severe phase still misses the faint pulse; this is not a guarantee at arbitrary frame rates.",
+      "Unknown leader positions, unseen followers, occlusion, missing scenery and source latency can still prevent or delay movement.",
+      "Earlier candidate builds had late or missed second-warning replays; only the final wider floor scan produced all three early replays reported here."
+    ],
+    "additional_loot_tests": {
+      "count": 31,
+      "seconds": 20.759,
+      "result": "passed"
+    },
+    "packaging": {
+      "version": "0.3.0rc49",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1227,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc49",
+      "executable_sha256": "a04bed2413440c60a0de966b07b310ee2060f24f3d35fba2830c8ee2aea2b8ab",
+      "archive_sha256": "26ea012b0b41d23fc6f9114a53f5a8ca8300bfd5a9f8e99890c65b1362dcc74e"
+    }
   }
 }

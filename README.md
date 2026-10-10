@@ -2,6 +2,14 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc49 automatically scrolls the main boss progress log to each new message. More info retains its scroll position while you read older diagnostics.
+
+The warning scan reads the exposed battlefield above the left reward chest when checking warnings, and retains small expanding circles aimed at followers. The fast scan no longer clips those circles to the lead character's surroundings. Clickable areas, independent warning confirmation, and input freshness limits remain unchanged. Three native-resolution timed replays of Ragmar's second warning began directional input at 364.828-364.968 seconds in the recording, before its roughly 366-second fill, compared with 366.641 seconds for rc48. The ordinary-combat comparison produced no inputs. These are simulated inputs against recorded video, not proof of live whole-party avoidance.
+
+Solo loot now also checks the exposed upper battlefield below the boss HUD and left of the minimap. This fixes the observed Eldrin chest stall when the camera reaches the edge of Snakebog. Skull verification, visible chest matching and reward authorization still apply.
+
+The optional mob approach now tracks verified scenery between map matches instead of repeating expensive discovery on each frame. Across 140 recorded approach frames, median registration time fell from 67 ms to 26 ms while all frames matched. This should reduce interrupted holds; missing fresh position or route evidence still releases the joystick. After a dodge, a verified leader and visible followers with sufficient clearance can finish directional retreat without continuing to chase the old destination. The existing warning-window hold and new-warning checks remain active.
+
 Version 0.3.0rc48 separates skull-inspection freshness from movement freshness. Ordinary 0.3–0.6 second analyzed frames no longer reset the quiet inspection timer indefinitely; DG Goal retains its 0.9 second tap limit, while joystick input still requires a frame no older than 0.4 seconds. This fixes the observed post-Sareal stall in rc47. The optional mob approach checks lossless minimap digits before cancelling Go on unreadable video, uses raw lossless capture, and registers newer video against a slow map match before steering. After a verified recovery it returns to the live feed instead of repeatedly interrupting the joystick hold with slow screenshots. New-frame coordinates and the complete walkable route are still required; an unverified refresh sends no movement.
 
 Snakebog solo loot also recognizes the exposed gold lock below a party health bar, addressing the observed Vorgath chest stall. Defeat verification and free/DG-ticket opening checks are unchanged.

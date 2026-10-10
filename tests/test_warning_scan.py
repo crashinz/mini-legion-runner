@@ -15,6 +15,17 @@ from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_extra_warning_floor_does_not_authorize_clicks_or_include_left_hud(self):
+        from legion.warning_scan import warning_observation_mask
+        from legion.avoidance import world_mask
+        observed=warning_observation_mask((780,1387),None)
+        self.assertTrue(observed[540,80])
+        self.assertFalse(world_mask((780,1387),None)[540,80])
+        self.assertFalse(observed[670,70])  # reward chest
+        self.assertFalse(observed[100,70])  # Leave
+        self.assertFalse(observed[540,740])  # right-side controls
+        self.assertFalse(warning_observation_mask((780,1387),(0,.38,.46,.72))[540,80])
+
     def test_warning_memory_unions_occluded_shapes_in_map_space_then_expires(self):
         memory=WarningMemory();view=self.ring_view()
         first=np.zeros((300,400),np.uint8);first[100:150,100:160]=255
@@ -336,7 +347,8 @@ class FastScanTests(unittest.TestCase):
         allowed=np.full((300,400),255,np.uint8);allowed[:,200:]=0;rings=GrowingRings()
         rings.observe([(180,150,80,80,50)],self.ring_view(),10,(400,300),allowed)
         self.assertAlmostEqual(rings.seeds(self.ring_view(20),10.1)[0][0],160)
-        self.assertFalse(rings.seeds(self.ring_view(),10.21))
+        self.assertTrue(rings.seeds(self.ring_view(),10.21))
+        self.assertFalse(rings.seeds(self.ring_view(),10.31))
         mask=rings.observe([(180,150,95,90,50)],self.ring_view(),10.1,(400,300),allowed)
         self.assertTrue(mask[150,180]);self.assertFalse(mask[:,200:].any())
 

@@ -1348,6 +1348,8 @@ class Runner:
         planned=False;go_started=False;go_travel=False;last_go_position=None;previous_go_cell=None
         position_lost_at=None;lossless_position=False;movement_wait_since=None
         travel_progress=TravelProgress()
+        from .steering import TravelScenery
+        travel_scenery=TravelScenery()
         try:
             self.in_combat=True
             if hasattr(self.adb,'start_capture'):
@@ -1421,7 +1423,7 @@ class Runner:
                         self.log('Mob stop: waiting for a fresh visible joystick to interrupt Go; retrying automatically.')
                         last_status=now
                     self.control.wait(.05);continue
-                view=nav.locate(image,panel)
+                view=travel_scenery.locate(image,nav,self.capture_started,panel)
                 refreshed_position=False
                 # A lossless capture/global map match can take longer than the
                 # joystick's 400ms deadline. Register newer video against that
@@ -1447,6 +1449,7 @@ class Runner:
                             refreshed_position=True
                             self.capture_started=captured;self.last_image=fresh
                             self.last_video_frame=max(self.last_video_frame,captured)
+                            travel_scenery.refreshed(fresh,current,captured)
                         else:
                             self.held_joystick.release()
                             view=None

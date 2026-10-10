@@ -43,6 +43,22 @@ class RetreatScenery:
         return current
 
 
+class TravelScenery(RetreatScenery):
+    """Track adjacent travel frames; periodically renew against the map asset."""
+    def locate(self,image,navigator,captured,panel):
+        current=self.observe(image,None,captured,panel,True)
+        if current is not None:
+            navigator.follow_registered(image,current)
+            return current
+        return self.observe(image,navigator.locate(image,panel),captured,panel,False)
+
+    def refreshed(self,image,view,captured):
+        # Registration after slow discovery moves the frame forward, but does
+        # not renew the absolute map match's two-second lifetime.
+        if self.origin is not None and 0<=captured-self.origin<=2:
+            self.frame=(image,view,captured)
+
+
 def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None):
     def blocked(reason):
         if diagnostic is not None:diagnostic['steering_refresh_blocked']=reason

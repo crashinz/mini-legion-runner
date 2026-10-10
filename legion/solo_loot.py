@@ -78,12 +78,20 @@ def world_chest(image,panel,candidate_index=None):
     # side or gold lock and click that same visible part, outside all HUD areas.
     from .avoidance import world_mask
     allowed=world_mask(image.size,panel)
+    # At the map edge the camera cannot keep the party centred. A defeated
+    # boss's chest can appear above the usual combat area, below the boss HUD
+    # and left of the minimap. This is loot-only, after skull verification.
+    w,h=image.size
+    allowed[round(h*.14):round(h*.27),round(w*.20):round(w*.68)]=255
+    if panel is not None:
+        left,top,right,bottom=[round(v*(w if i%2==0 else h)) for i,v in enumerate(panel)]
+        allowed[max(0,top-46):min(h,bottom+12),:min(w,right+10)]=0
     found=[]
     # Snakebog's rounded chest has different artwork from the other solo
     # chests. Its lower gold-rimmed front stays exposed beneath party bars.
     for name in ('world-side','world-lock','world-lid','world-right','world-left','world-front','world-snake-lock'):
         threshold=.94 if name in ('world-left','world-front','world-snake-lock') else .90
-        for hit in matches(image,template(name),(.16,.27,.79,.76),threshold,scales=(.95,1,1.05)):
+        for hit in matches(image,template(name),(.16,.14,.79,.76),threshold,scales=(.95,1,1.05)):
             x,y=round(hit.x),round(hit.y)
             if allowed[y,x]:found.append(hit)
     if not found:return None

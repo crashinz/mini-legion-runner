@@ -12,6 +12,19 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_eldrin_chest_at_camera_edge_is_found_above_normal_combat_region(self):
+        image=Image.open(ROOT/'eldrin-chest-upper-screen.png')
+        hit=world_chest(image,None,0)
+        self.assertIsNotNone(hit)
+        self.assertTrue(400<=hit.x<=500 and 195<=hit.y<=280)
+        self.assertIsNone(world_chest(image,(.35,.14,.68,.27),0))
+        covered=image.copy();ImageDraw.Draw(covered).rectangle((365,170,510,290),fill=(90,95,90))
+        self.assertIsNone(world_chest(covered,None,0))
+        # The same art inside the minimap must not authorize a click.
+        hud=Image.new('RGB',image.size,(90,95,90))
+        hud.paste(image.crop((375,170,510,290)),(540,170))
+        self.assertIsNone(world_chest(hud,None,0))
+
     def test_vorgath_chest_lock_remains_visible_below_party_health_bar(self):
         image=Image.open(ROOT/'vorgath-chest-behind-health.png')
         hit=world_chest(image,None)

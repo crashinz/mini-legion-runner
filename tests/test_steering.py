@@ -6,10 +6,34 @@ import numpy as np
 from PIL import Image
 from legion.avoidance import DodgePlan
 from legion.navigation import MapView
-from legion.steering import refresh_escape, refresh_travel_view, RetreatScenery
+from legion.steering import refresh_escape, refresh_travel_view, RetreatScenery, TravelScenery
 
 
 class SteeringTests(unittest.TestCase):
+    def test_registered_travel_updates_pixels_without_renewing_absolute_match_age(self):
+        from legion.navigation import MapNavigator
+        image,view,_=self.scene();nav=object.__new__(MapNavigator)
+        nav.tracking=(None,None,None);nav.tracking_at=10.;nav.coordinate_reference=None
+        nav.follow_registered(image,view)
+        self.assertEqual(nav.tracking_at,10.)
+        self.assertIsNone(nav.coordinate_reference)
+        self.assertTrue(np.allclose(nav.tracking[1],view.scenery_points))
+        self.assertTrue(np.allclose(nav.tracking[2],view.scenery_points))
+
+    def test_travel_tracks_fresh_scenery_but_renews_absolute_reference(self):
+        image,view,_=self.scene();nav=Mock();nav.locate.return_value=view
+        track=TravelScenery();self.assertIs(track.locate(image,nav,10,None),view)
+        for n in range(1,5):
+            fresh=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float64([[1,0,n*5],[0,1,n*2]]),image.size))
+            current=track.locate(fresh,nav,10+n*.3,None)
+            self.assertTrue(np.allclose(current.screen_to_map@np.array([390+n*5,735+n*2,1]),[390,735],atol=2))
+        nav.locate.assert_called_once()
+        track.refreshed(fresh,current,11.25);self.assertEqual(track.origin,10)
+        nav.locate.return_value=None
+        self.assertIsNone(track.locate(Image.new('RGB',image.size),nav,11.4,None))
+        self.assertIsNone(track.locate(fresh,nav,12.01,None))
+        self.assertEqual(nav.locate.call_count,3)
+
     def test_slow_travel_reference_registers_new_pixels_without_reusing_old_pose(self):
         image,view,_=self.scene()
         fresh=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float64([[1,0,20],[0,1,8]]),image.size))

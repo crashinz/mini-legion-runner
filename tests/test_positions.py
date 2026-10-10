@@ -20,6 +20,17 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_clear_formation_finishes_retreat_without_chasing_old_destination(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        for follower,verified,settles in [((220,600),True,True),((390,600),True,False),((220,600),False,False)]:
+            controller=PositionController(None,nav,{'fight':[500,600],'escape':[100,500]})
+            controller.update(image,DodgePlan('candidate',danger,(500,600),(100,500)),view,0)
+            clear=DodgePlan('clear',np.zeros_like(danger),(200,600),party=(follower,),leader_verified=verified)
+            controller.update(image,clear,view,1)
+            result=controller.update(image,clear,view,2.3)
+            self.assertEqual(result.state=='holding',settles)
+            if settles:self.assertIsNone(result.destination)
+
     def test_old_offscreen_hazard_stops_steering_without_authorizing_return(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
         controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
