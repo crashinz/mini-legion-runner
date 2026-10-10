@@ -14,6 +14,7 @@ from .vision import normalized
 from .navigation import MapView, registration_mask, valid_transform
 from .health import CharacterHealth, read_health
 from .combat_panel import boss_bar
+from .floor_scan import overlapping_floor_regions
 from PIL import Image
 
 
@@ -482,6 +483,13 @@ def warning_observation_mask(size,panel):
     return allowed
 
 
+@dataclass(frozen=True)
+class WarningEvidence:
+    source: str
+    captured: float
+    mask: np.ndarray
+
+
 class FlashEvidence:
     def __init__(self, panel, anchor=(.5,.53), executor=None):
         self.panel = panel
@@ -500,6 +508,10 @@ class FlashEvidence:
         self.rim_floor=deque(maxlen=5)
 
     def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True):
+        # A projected result keeps its detector/source-frame identity. Matching
+        # it to newer camera pixels is not another independent observation.
+        self.source_observations=()
+        self.evidence_masks=()
         # The independent worker searches arbitrary circle centres; the video
         # scanner checks the character's immediate surroundings on every frame.
         if self.executor is not None:ring_search=False
@@ -572,9 +584,17 @@ class FlashEvidence:
             onset_mask=self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],aligned,captured,image.size,anchor)
             ring_mask=cv2.bitwise_or(ring_mask,onset_mask)
             ring_mask=cv2.bitwise_and(ring_mask,allowed)
+            observations=[('ring',captured)] if ring_mask.any() else []
+            pieces=[WarningEvidence('ring',captured,ring_mask)] if observations else []
             projected_rings=detailed.project(aligned,captured,image.size) if detailed is not None else None
             if projected_rings is not None:
-                ring_mask=cv2.bitwise_or(ring_mask,cv2.bitwise_and(projected_rings[1],allowed))
+                detailed_mask=cv2.bitwise_and(projected_rings[1],allowed)
+                ring_mask=cv2.bitwise_or(ring_mask,detailed_mask)
+                if detailed_mask.any():
+                    observations.append(('ring',detailed.captured))
+                    pieces.append(WarningEvidence('wide-ring',detailed.captured,detailed_mask))
+            self.source_observations=tuple(dict.fromkeys(observations))
+            self.evidence_masks=tuple(pieces)
             self.ring_candidates=len(rings);self.ring_confirmed=bool(ring_mask.any())
             if not floor_scan and self.executor is None:
                 self.raw=ring_mask
@@ -599,14 +619,26 @@ class FlashEvidence:
                 projected=self.floor_result.project(aligned,captured,image.size) if self.floor_result else None
                 floor_raw,floor_mask=projected if projected is not None else (np.zeros_like(allowed),np.zeros_like(allowed))
                 self.raw=cv2.bitwise_or(floor_raw,ring_mask)
-                combined=cv2.bitwise_and(cv2.bitwise_or(floor_mask,ring_mask),allowed)
+                floor_mask=cv2.bitwise_and(floor_mask,allowed)
+                combined=cv2.bitwise_or(floor_mask,ring_mask)
                 self.sources=(list(self.floor_result.sources) if projected is not None else [])+(['ring'] if self.ring_confirmed else [])
+                if floor_mask.any():
+                    observations.extend((source,self.floor_result.captured) for source in self.floor_result.sources)
+                    pieces.append(WarningEvidence('floor',self.floor_result.captured,floor_mask))
+                self.source_observations=tuple(dict.fromkeys(observations))
+                self.evidence_masks=tuple(pieces)
                 return combined if combined.any() else None
             result=self.floor.observe(small_image,small_allowed,small_background,small_walkable,
                                       aligned,captured,image.size)
             self.raw=cv2.bitwise_or(result.raw,ring_mask)
             self.sources=list(result.sources)+(['ring'] if self.ring_confirmed else [])
             combined=cv2.bitwise_and(cv2.bitwise_or(result.mask,ring_mask),allowed)
+            floor_mask=cv2.bitwise_and(result.mask,allowed)
+            if floor_mask.any():
+                observations.extend((source,result.captured) for source in result.sources)
+                pieces.append(WarningEvidence('floor',result.captured,floor_mask))
+            self.source_observations=tuple(dict.fromkeys(observations))
+            self.evidence_masks=tuple(pieces)
             return combined if combined.any() else None
         else:
             self.rim_floor.clear()
@@ -620,11 +652,12 @@ class FlashEvidence:
             self.ring_candidates=0;self.ring_confirmed=False
         self.raw=mask
         fresh = self.previous_at is not None and .025 <= captured-self.previous_at <= .3
-        confirmed = (fresh and self.previous is not None and
-                     bool(cv2.bitwise_and(mask, self.previous).any()))
+        confirmed=overlapping_floor_regions(mask,self.previous if fresh else None)
         self.previous, self.previous_at = mask, captured
-        self.sources=['floor'] if confirmed else []
-        return mask if confirmed else None
+        self.sources=['floor'] if confirmed.any() else []
+        self.source_observations=tuple((source,captured) for source in self.sources)
+        self.evidence_masks=(WarningEvidence('floor',captured,confirmed),) if self.sources else ()
+        return confirmed if self.sources else None
 
 
 @dataclass
@@ -637,32 +670,75 @@ class ScanFrame:
     warning_at: float | None
     retained: bool = False
     raw: object = None
+    source_observations: tuple[tuple[str,float], ...] = ()
 
 
 class WarningMemory:
     """Keep map-space evidence through flicker, never reuse screen coordinates."""
-    def __init__(self):self.mask=None;self.matrix=None;self.seen=None;self.onset=None
+    def __init__(self):
+        self.mask=None;self.matrix=None;self.seen=None;self.onset=None
+        self.entries={};self.cache_key=None
 
-    def observe(self,mask,view,captured):
+    def observe(self,mask,view,captured,observed_at=None,evidence=None):
         if mask is None:return
+        observed_at=captured if observed_at is None else observed_at
+        pieces=(WarningEvidence('warning',observed_at,mask),) if evidence is None else evidence
+        pieces=tuple(piece for piece in pieces if 0<=captured-piece.captured<=1.2 and piece.mask.any())
+        if not pieces:return
+        newest=max(piece.captured for piece in pieces)
         continuing=self.seen is not None and 0<=captured-self.seen<=1.2
-        if not continuing:self.onset=captured
-        # A flash can reveal only one side of a larger warning. Do not shrink
-        # its footprint when another actor, spell or off-phase hides that side.
-        # Only registered map-space pixels can carry forward between frames.
-        previous=self.project(view,captured,(mask.shape[1],mask.shape[0])) if continuing else None
-        if previous is not None:mask=cv2.bitwise_or(mask,previous)
-        self.seen=captured
+        if not continuing:self.onset=min(piece.captured for piece in pieces)
+        self.seen=max(self.seen,newest) if self.seen is not None else newest
         # Unregistered observations cannot support camera-corrected retention.
-        self.mask=mask.copy() if view is not None else None
-        self.matrix=view.screen_to_map.copy() if view is not None else None
+        if view is None:
+            self.entries={};self.mask=None;self.matrix=None;self.cache_key=None
+            return
+        self.entries={key:entry for key,entry in self.entries.items() if captured-key[1]<=1.2}
+        for piece in pieces:
+            key=(piece.source,piece.captured)
+            # Keep original registered pixels once. Reprojecting the same worker
+            # result never adds a layer, resamples it, or extends its lifetime.
+            if key in self.entries:continue
+            x,y,w,h=cv2.boundingRect(piece.mask)
+            self.entries[key]=(view.screen_to_map.copy(),(x,y),piece.mask[y:y+h,x:x+w].copy())
+        # The scanner is capped at 40 checks/s and the wide search at 2/s. This
+        # also bounds storage if a caller supplies abnormally dense timestamps.
+        if len(self.entries)>128:
+            keep=sorted(self.entries,key=lambda key:key[1])[-128:]
+            self.entries={key:self.entries[key] for key in keep}
+        self.project(view,captured,(mask.shape[1],mask.shape[0]))
 
     def project(self,view,captured,size):
-        if self.mask is None or view is None or not 0<=captured-self.seen<=1.2:return None
-        if self.mask.shape==(size[1],size[0]) and np.array_equal(self.matrix,view.screen_to_map):
-            return self.mask.copy()
-        transform=np.linalg.inv(np.vstack((view.screen_to_map,[0,0,1])))@np.vstack((self.matrix,[0,0,1]))
-        return cv2.warpAffine(self.mask,transform[:2],size,flags=cv2.INTER_NEAREST)
+        if view is None:return None
+        # Age each source before union. A later unrelated warning must never
+        # renew pixels from an older warning merely by sharing this memory.
+        active=tuple(key for key in self.entries if 0<=captured-key[1]<=1.2)
+        if not active:return None
+        cache_key=(active,size,view.screen_to_map.tobytes())
+        if cache_key==self.cache_key:return self.mask.copy()
+        result=np.zeros((size[1],size[0]),np.uint8)
+        inverse=None
+        for key in active:
+            matrix,(x,y),crop=self.entries[key];h,w=crop.shape
+            if np.array_equal(matrix,view.screen_to_map):
+                left,top=max(0,x),max(0,y);right,bottom=min(size[0],x+w),min(size[1],y+h)
+                if left<right and top<bottom:
+                    region=result[top:bottom,left:right]
+                    cv2.bitwise_or(region,crop[top-y:bottom-y,left-x:right-x],dst=region)
+                continue
+            if inverse is None:inverse=cv2.invertAffineTransform(view.screen_to_map)
+            transform=inverse@np.vstack((matrix,[0,0,1]))
+            transform[:,2]+=transform[:,:2]@np.array([x,y])
+            corners=np.array([[0,0],[w,0],[0,h],[w,h]])@transform[:,:2].T+transform[:,2]
+            left,top=np.maximum(0,np.floor(corners.min(axis=0)-1)).astype(int)
+            right,bottom=np.minimum(size,np.ceil(corners.max(axis=0)+1)).astype(int)
+            if left>=right or top>=bottom:continue
+            transform[:,2]-=[left,top]
+            projected=cv2.warpAffine(crop,transform,(right-left,bottom-top),flags=cv2.INTER_NEAREST)
+            region=result[top:bottom,left:right]
+            cv2.bitwise_or(region,projected,dst=region)
+        self.mask=result;self.matrix=view.screen_to_map.copy();self.cache_key=cache_key
+        return result.copy()
 
 
 class FastWarningScanner:
@@ -691,6 +767,7 @@ class FastWarningScanner:
         self.map_rejections={}
         self.frames = self.hits = 0
         self.confirmation_counts={}
+        self.last_source_observations={}
         self.first_at = self.last_at = None
         self.error = None
         self.health = CharacterHealth()
@@ -745,22 +822,23 @@ class FastWarningScanner:
             return mask,self.memory.onset if mask is not None else None
 
     def last_confirmation(self):
-        """Capture time of real evidence, excluding remembered flicker frames."""
+        """Source capture time, excluding projections and remembered flicker frames."""
         with self.lock:return self.memory.seen
 
-    def timing(self,enemies,warning,captured):
+    def timing(self,enemies,warning,captured,warning_at=None):
         if enemies is not None:self.combat_frames=self.combat_frames+1 if enemies else 0
         if self.combat_at is None and self.combat_frames>=2:
             self.combat_at=captured
             offset=f'{captured-self.go_at:.2f}s after Go' if self.go_at is not None else 'Go time unavailable'
             self.timing_events.append(f'Combat timing: boss health display first confirmed ({offset}); this is an observed combat marker, not exact aggro time.')
         if warning:
-            if self.last_warning_at is None or captured-self.last_warning_at>3.5:
+            observed=captured if warning_at is None else warning_at
+            if self.last_warning_at is None or observed-self.last_warning_at>3.5:
                 offsets=[]
-                if self.go_at is not None:offsets.append(f'{captured-self.go_at:.2f}s after Go')
-                if self.combat_at is not None:offsets.append(f'{captured-self.combat_at:.2f}s after first boss health display')
+                if self.go_at is not None:offsets.append(f'{observed-self.go_at:.2f}s after Go')
+                if self.combat_at is not None:offsets.append(f'{observed-self.combat_at:.2f}s after first boss health display')
                 self.timing_events.append('Warning timing: first confirmed flash '+(', '.join(offsets) or 'without a combat-start marker')+'. Use observed timings to test the 25-second first-cast hypothesis; no timer-triggered movement.')
-            self.last_warning_at=captured
+            self.last_warning_at=max(self.last_warning_at,observed) if self.last_warning_at is not None else observed
 
     def events(self):
         with self.lock:
@@ -819,14 +897,24 @@ class FastWarningScanner:
                     last = captured
                     with self.lock:
                         if current!=self.panel_generation:continue
-                        memory.observe(mask,detector.view,captured)
+                        observations=(getattr(detector,'source_observations',
+                            tuple((source,captured) for source in detector.sources)) if mask is not None else ())
+                        observed_at=max((at for source,at in observations),default=None)
+                        independent=[]
+                        for source,at in sorted(set(observations),key=lambda item:item[1]):
+                            if at>self.last_source_observations.get(source,-float('inf')):
+                                independent.append((source,at));self.last_source_observations[source]=at
+                        if observed_at is not None:
+                            memory.observe(mask,detector.view,captured,observed_at,
+                                           evidence=getattr(detector,'evidence_masks',None))
                         retained=memory.project(detector.view,captured,image.size) if mask is None else None
                         if retained is not None:
                             retained=cv2.bitwise_and(retained,world_mask(image.size,panel))
                             if not retained.any():retained=None
                         active=mask if mask is not None else retained
                         self.latest_sample=ScanFrame(native,captured,image,active,
-                            detector.view,memory.onset if active is not None else None,retained is not None,detector.raw)
+                            detector.view,memory.onset if active is not None else None,
+                            active is not None and not independent,detector.raw,observations)
                         if mask is not None:self.latest_warning_sample=self.latest_sample
                         self.frames += 1
                         self.map_frames += int(detector.map_aligned)
@@ -837,9 +925,9 @@ class FastWarningScanner:
                         if self.first_at is None: self.first_at = captured
                         self.last_at = captured
                         if mask is not None and detector is self.detector:
-                            for source in detector.sources:
+                            for source,at in independent:
                                 self.confirmation_counts[source]=self.confirmation_counts.get(source,0)+1
-                            self.hits += 1
+                            self.hits += int(bool(independent))
                             self.signal = (native, captured, image, mask)
                             self.warning_ready.set()
                         self.published.set()
@@ -855,7 +943,7 @@ class FastWarningScanner:
                     had_warning=mask is not None
                     with self.lock:
                         if current==self.panel_generation:
-                            self.timing(enemies,mask is not None,captured)
+                            self.timing(enemies,bool(independent),captured,observed_at)
                             if telemetry:self.health.observe(health,captured,warning=mask is not None)
                             self.health_readable_frames += int(health is not None)
                 # Processing itself bounds the scan rate. Do not add another

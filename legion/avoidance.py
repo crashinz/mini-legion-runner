@@ -777,9 +777,13 @@ class AvoidanceObserver:
                              view.walkable if view is not None else None,early=True))
         fast_confirmed=fast_warning is not None and fast_warning.shape==raw.shape and bool(fast_warning.any())
         if fast_confirmed:
-            raw=cv2.bitwise_or(raw,cv2.bitwise_and(fast_warning,allowed))
-            raw=hidden_warning_extent(raw,allowed,self.panel)
-        self.raw_warning=raw
+            confirmed_warning=hidden_warning_extent(cv2.bitwise_and(fast_warning,allowed),allowed,self.panel)
+            self.raw_warning=cv2.bitwise_or(raw,confirmed_warning)
+            # A confirmed component cannot authorize a separate raw fragment.
+            # Keep raw evidence for checking/return-area assessment, while the
+            # threaded scanner alone owns the geometry allowed to drive escape.
+            raw=confirmed_warning if map_managed else hidden_warning_extent(self.raw_warning,allowed,self.panel)
+        else:self.raw_warning=raw
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         ax,ay=anchor
         party=party_positions(image,allowed,anchor)
@@ -792,6 +796,7 @@ class AvoidanceObserver:
         else:expanded=np.zeros_like(raw);near=False
         fresh=self.previous_time is not None and .05<=now-self.previous_time<=1.25
         self.diagnostic=dict(map_aligned=view is not None,warning_area=int(np.count_nonzero(raw)),
+            raw_warning_area=int(np.count_nonzero(self.raw_warning)),
             leader_coordinates_verified=self.leader_verified,leader_anchor=anchor,
             map_method=getattr(view,'method',None),
             near_party=near,temporal_fresh=fresh,fast_scan_confirmed=fast_confirmed,
@@ -835,6 +840,10 @@ class AvoidanceObserver:
                              else ('Warning confirmed; no straight walkable escape route found.' if view is not None
                                    else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground,clickable,
                              view.screen_to_map if view is not None else None)
+        if not near and fast_confirmed and map_managed and self.raw_warning.any():
+            distance=cv2.distanceTransform((self.raw_warning==0).astype(np.uint8),cv2.DIST_L2,5)
+            near=bool(distance[ay,ax]<=self.party_radius+90 or
+                      any(distance[py,px]<=125 for px,py in party))
         if near:
             return DodgePlan('checking',expanded,anchor,reason='Checking the warning on another frame.',party=party,
                              screen_to_map=view.screen_to_map if view is not None else None)

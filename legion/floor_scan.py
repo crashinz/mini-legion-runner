@@ -6,6 +6,17 @@ import numpy as np
 from .avoidance import warning_regions, colour_distance
 
 
+def overlapping_floor_regions(current,previous):
+    """Confirm only current components supported by the preceding observation."""
+    if not current.any() or previous is None or not previous.any():return np.zeros_like(current)
+    if np.array_equal(current,previous):return current
+    count,labels=cv2.connectedComponents(current)
+    supported=np.zeros(count,np.uint8)
+    supported[np.unique(labels[previous>0])]=255
+    supported[0]=0
+    return supported[labels]
+
+
 def remove_target_ovals(mask,image):
     """Reject compact filled target ellipses, not partial or circular warning rims."""
     rgb=np.asarray(image);r,g,b=rgb.transpose(2,0,1)
@@ -102,10 +113,10 @@ class FloorEvidence:
         fragment=self.partials.observe(partial,view,captured)
         projected=self.previous.project(view,captured,size) if self.previous is not None else None
         fresh=self.previous is not None and .025<=captured-self.previous.captured<=.3
-        confirmed=fresh and projected is not None and bool(cv2.bitwise_and(raw,projected[0]).any())
-        mask=cv2.bitwise_or(cv2.bitwise_or(raw if confirmed else np.zeros_like(raw),fragment),onset)
+        confirmed=overlapping_floor_regions(raw,projected[0] if fresh and projected is not None else None)
+        mask=cv2.bitwise_or(cv2.bitwise_or(confirmed,fragment),onset)
         result=FloorResult(captured,view,cv2.bitwise_or(raw,fragment),mask,
-                           tuple(name for name,active in [('floor',confirmed),('fragment',bool(fragment.any())),('onset',bool(onset.any()))] if active))
+                           tuple(name for name,active in [('floor',bool(confirmed.any())),('fragment',bool(fragment.any())),('onset',bool(onset.any()))] if active))
         # Raw floor evidence, excluding already confirmed fragments, owns the next
         # floor comparison. Camera motion is corrected before comparing footprints.
         self.previous=FloorResult(captured,view,raw,mask,())
