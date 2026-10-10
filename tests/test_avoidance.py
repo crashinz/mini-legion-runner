@@ -64,7 +64,7 @@ class WarningTests(unittest.TestCase):
         self.assertEqual(target,preferred);self.assertFalse(complete)
         clearance[150,30]=200
         target,complete=mapped_destination(safe,clearance,anchor,(),140,preferred,(points,distances))
-        self.assertEqual(target,(30,150));self.assertTrue(complete)
+        self.assertEqual(target,preferred);self.assertFalse(complete)
         safe[260,150]=False
         target,_=mapped_destination(safe,clearance,anchor,(),140,preferred,(points,distances))
         self.assertEqual(target,(30,150))
@@ -144,6 +144,8 @@ class WarningTests(unittest.TestCase):
             np.testing.assert_allclose(planner.call_args.args[8],(417,420))
         np.testing.assert_allclose(observer.escape_world,(437,420))
         observer.update(image,14,raw_warning=np.zeros_like(raw),map_view=view,map_managed=True)
+        np.testing.assert_allclose(observer.escape_world,(437,420))
+        observer.update(image,19,raw_warning=np.zeros_like(raw),map_view=view,map_managed=True)
         self.assertIsNone(observer.escape_world)
 
     def test_occluded_live_warning_is_kept_but_sparse_attack_slash_is_not(self):
@@ -222,6 +224,7 @@ class WarningTests(unittest.TestCase):
     def test_far_away_healer_does_not_hide_threatened_ally(self):
         image=scene('circle');draw=ImageDraw.Draw(image)
         # Friendly green health bar: feet estimated 170 px below it.
+        draw.rectangle((348,567,427,578),fill=(0,0,0))
         draw.rectangle((350,570,425,575),fill=(40,230,60))
         observer=AvoidanceObserver(PANEL,anchor=(.5,.34),party_radius=100)
         observer.update(scene(),0)

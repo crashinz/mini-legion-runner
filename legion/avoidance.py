@@ -554,6 +554,12 @@ def party_positions(image,allowed,anchor):
     points=[]
     for x,y,w,h,area in stats[1:]:
         if 32<=w<=135 and 2<=h<=12:
+            # Green name letters and scenery can form short horizontal blobs.
+            # A health fill has dark borders above and below; otherwise a solo
+            # character can acquire several imaginary followers in the planner.
+            if y<3 or y+h+3>rgb.shape[0]:continue
+            dark=rgb[max(0,y-3):y+h+3,x:x+w].max(axis=2)<95
+            if dark[:3].mean(axis=1).max()<.65 or dark[-3:].mean(axis=1).max()<.65:continue
             # At the normalized 780px width the floating party bars sit about
             # 170px above the feet (including the name/icon overhead). The
             # former 65px offset placed followers near their own HP labels,
@@ -622,9 +628,9 @@ def mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes
             return tuple(int(v) for v in points[np.flatnonzero(complete&same)[0]]),True
         # A growing warning can temporarily make full formation clearance
         # impossible in the visible corridor. Keep gaining distance on the
-        # same verified ray instead of reversing toward a new partial target.
+        # same verified ray instead of reversing toward another target.
         progressing=same&(formation-current>=40)&(distances>=60)
-        if progressing.any() and not complete.any():
+        if progressing.any():
             return tuple(int(v) for v in points[np.flatnonzero(progressing)[0]]),False
     if complete.any():
         scores=np.where(complete,distances-np.minimum(formation,100)*.12+penalty,np.inf)
@@ -815,7 +821,10 @@ class AvoidanceObserver:
         if self.confirmed_at is not None and now-self.confirmed_at<1.0:
             return DodgePlan('holding',self.last_danger,anchor,reason='Warning flicker; awaiting a fresh view.',party=party,
                              screen_to_map=view.screen_to_map if view is not None else None)
-        self.escape_world=None
+        # A brief unconfirmed flash must not erase the retreat heading. This
+        # retains only a preference: fresh ground/route checks still precede
+        # every input, and the position controller controls the warning hold.
+        if self.confirmed_at is None or now-self.confirmed_at>=6:self.escape_world=None
         return DodgePlan('clear',np.zeros_like(raw),anchor,reason='No confirmed large warning near the character anchor.',party=party,
                          screen_to_map=view.screen_to_map if view is not None else None)
 

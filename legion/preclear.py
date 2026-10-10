@@ -131,17 +131,52 @@ def enemy_bars(image,panel,details=None):
     return count
 
 
+def mob_target_bar(image):
+    """The selected ordinary mob has a compact HUD, even at very low HP.
+
+    Require the monster crest, compact percentage and bar's right end.
+    The battlefield's pet bars and red warning objects cannot supply this HUD.
+    """
+    rgb=np.asarray(image.convert('RGB'))
+    if image.width!=780:return False
+    top=round(image.height*.075)
+    def gold(pixels):
+        r,g,b=pixels.astype(np.int16).transpose(2,0,1)
+        return ((r>110)&(g>80)&(r-g<100)&(g-b>45)).astype(np.uint8)*255
+    search=rgb[top:round(image.height*.115),20:120]
+    _,score,_,(_,y)=cv2.minMaxLoc(cv2.matchTemplate(gold(search),gold(np.asarray(template('boss-frame'))),cv2.TM_CCOEFF_NORMED))
+    if score<.82:return False
+    crest_y=top+y
+    area=(rgb[crest_y+40:crest_y+75,175:225].min(axis=2)>125).astype(np.uint8)*255
+    percent=template('mob-percent')
+    matched=False
+    for scale in (.95,1.,1.05):
+        glyph=(np.asarray(percent.resize((round(percent.width*scale),round(percent.height*scale)))).min(axis=2)>125).astype(np.uint8)*255
+        if cv2.minMaxLoc(cv2.matchTemplate(area,glyph,cv2.TM_CCOEFF_NORMED))[1]>=.73:
+            matched=True;break
+    if not matched:return False
+    # Compact mob bars have grey bevels, unlike the black boss borders.
+    # Match the end cap independently of the remaining red health fill.
+    dark=(rgb[crest_y+45:crest_y+85,255:290].max(axis=2)<85).astype(np.uint8)*255
+    end=(np.asarray(template('mob-bar-end')).max(axis=2)<85).astype(np.uint8)*255
+    return cv2.minMaxLoc(cv2.matchTemplate(dark,end,cv2.TM_CCOEFF_NORMED))[1]>=.80
+
+
 class MobClearance:
-    def __init__(self,landmark,distance=720,settle=8,quiet=3):
+    def __init__(self,landmark,distance=720,settle=8,quiet=5):
         self.landmark=np.array(landmark);self.distance=distance
         self.settle,self.quiet=settle,quiet
         self.state='approach';self.previous=None;self.hold=None
         self.stopped_at=None;self.clear_since=None;self.last_input=-math.inf
+        self.last_observed=None
 
     def travel_to(self,point):
         self.hold=np.array(point);self.state='travel'
 
     def update(self,point,now,enemies,boss=False):
+        if self.last_observed is None or now-self.last_observed>2:
+            self.clear_since=None
+        self.last_observed=now
         if boss:self.state='engaged';return self.state
         if point is None:
             self.clear_since=None

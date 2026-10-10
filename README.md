@@ -2,6 +2,10 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc51 recognizes the compact target HUD used by ordinary mobs, including when their overhead health fills are too small to detect. The optional mob stop requires five seconds of continuous quiet observations; gaps in capture reset that check. Party detection requires bordered green health bars to reject names and scenery that created false followers in a solo Sareal run. A retreat that still gains clearance keeps its verified direction through short warning flickers.
+
+The latest solo Sareal recording confirms premature mob-clearance and a direction change during a warning. Timed replays with the fixes started the retry retreat at 136.984 and 138.047 seconds, compared with 140.468 seconds before these changes. The solid fill is visible at approximately 138 seconds, so response is still variable and full avoidance is not established. These are simulated inputs against recorded video, not a new dungeon run.
+
 Version 0.3.0rc50 repairs thin minimap comma recognition without accepting missing digits. The optional mob approach is retried after safe revival; Vexis now uses the recorded bend at (97,26), while Korsen skips the empty approach. Saved custom stops are preserved. Recent mapped Go travel prevents a premature idle retry before reaching the boss. Dim Mine chests made translucent by foreground machinery have an additional recognition sample.
 
 Avoidance requires 45 additional normalized pixels beyond its former safety margin and estimates party feet below their overhead health bars, keeps a verified fallback escape instead of switching back to an unavailable preferred route, and releases learned retreat positioning to existing Auto after the former warning area is visibly quiet. Explicit saved fight positions retain their return behavior. Permanent red target markers are excluded from filled-warning and fragment detection as well as ring proposals. These changes still require live confirmation of whole-party damage avoidance; completed dungeons alone do not establish that.

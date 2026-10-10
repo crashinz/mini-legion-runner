@@ -7,7 +7,7 @@ from .config import assets
 from .vision import TemplateLocator
 
 
-@lru_cache(maxsize=5)
+@lru_cache(maxsize=8)
 def template(name):
     return Image.open(assets()/'combat'/f'{name}.png').convert('RGB')
 

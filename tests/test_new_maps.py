@@ -15,11 +15,35 @@ from legion.avoidance import warm_floor_warning,DodgePlan
 from legion.positions import PositionController,boss_positions,grid_route,waypoint
 from legion.joystick import escape_gesture
 from legion.warning_scan import SceneryReferences
-from legion.preclear import MobClearance,enemy_bars,encounter_point,staging_point,landmarks,near_staging
+from legion.preclear import MobClearance,enemy_bars,mob_target_bar,encounter_point,staging_point,landmarks,near_staging
 from test_joystick import scene
 
 
 class NewMapTests(unittest.TestCase):
+    def test_compact_mob_target_blocks_clearance_when_low_hp_bars_disappear(self):
+        state=MobClearance([2000,1000]);state.travel_to([1000,1000]);state.input_stopped(0)
+        for t in (37,39,41):
+            image=Image.open(Path(__file__).parent/f'fixtures/sareal-mobs-{t}.png')
+            self.assertEqual(enemy_bars(image,None),0)
+            self.assertTrue(mob_target_bar(image))
+            self.assertEqual(state.update([1000,1000],t,mob_target_bar(image)),'fight')
+            self.assertIsNone(state.clear_since)
+        for name in ('marned-pet-stop','maltag-pet-stop','rageabyss-mob-stop','sareal-solo-warning'):
+            self.assertFalse(mob_target_bar(Image.open(Path(__file__).parent/f'fixtures/{name}.png')),name)
+
+    def test_missing_observations_do_not_count_as_quiet_combat(self):
+        state=MobClearance([2000,1000]);state.travel_to([1000,1000]);state.input_stopped(0)
+        for t in (4,5,10,11,12,13,14):
+            self.assertEqual(state.update([1000,1000],t,0),'settle')
+        self.assertEqual(state.update([1000,1000],15,0),'cleared')
+
+    def test_solo_warning_does_not_create_followers_from_green_names(self):
+        from legion.avoidance import party_positions,world_mask
+        image=Image.open(Path(__file__).parent/'fixtures/sareal-solo-warning.png')
+        points=party_positions(image,world_mask(image.size,None),(390,735))
+        self.assertEqual(len(points),1)
+        self.assertLess(np.linalg.norm(np.array(points[0])-[390,735]),15)
+
     def test_optional_stop_skips_missing_routes_instead_of_retrying_forever(self):
         from legion.engine import Runner
         from test_runner import config,Device,FastControl
@@ -442,7 +466,8 @@ class MobClearTests(unittest.TestCase):
         # quiet enemy observations. Fighting never implies clearance.
         self.assertEqual(state.update([1250,1000],26,0),'return')
         self.assertEqual(state.update([1000,1000],27,0),'settle')
-        self.assertEqual(state.update([1000,1000],30,0),'cleared')
+        for t in range(28,32):self.assertEqual(state.update([1000,1000],t,0),'settle')
+        self.assertEqual(state.update([1000,1000],32,0),'cleared')
 
     def test_go_handoff_anticipates_motion_but_rejects_stale_or_implausible_readings(self):
         from legion.preclear import approaching_staging
@@ -457,7 +482,7 @@ class MobClearTests(unittest.TestCase):
         image=Image.open(Path(__file__).parent/'fixtures/rageabyss-mob-stop.png')
         self.assertEqual(enemy_bars(image,None),0)
         state=MobClearance([6000,2200]);state.travel_to([5800,2200]);state.input_stopped(0)
-        for t in (5,6,7,8):phase=state.update([5800,2200],t,enemy_bars(image,None))
+        for t in range(5,11):phase=state.update([5800,2200],t,enemy_bars(image,None))
         self.assertEqual(phase,'cleared')
         # A real red bar in the same scene must still prevent clearance.
         enemy=image.copy();draw=ImageDraw.Draw(enemy)
@@ -471,8 +496,8 @@ class MobClearTests(unittest.TestCase):
         self.assertEqual(enemy_bars(image,None,details),0)
         self.assertEqual(details,{'enemies':0,'friendly_pets':1})
         state=MobClearance([3000,1500]);state.travel_to([2850,1590]);state.input_stopped(0)
-        for t in (5,6,7):self.assertEqual(state.update([2850,1590],t,enemy_bars(image,None)),'settle')
-        self.assertEqual(state.update([2850,1590],8,enemy_bars(image,None)),'cleared')
+        for t in range(5,10):self.assertEqual(state.update([2850,1590],t,enemy_bars(image,None)),'settle')
+        self.assertEqual(state.update([2850,1590],10,enemy_bars(image,None)),'cleared')
         enemy=image.copy();draw=ImageDraw.Draw(enemy)
         draw.rectangle((480,720,583,732),fill='black')
         draw.rectangle((483,723,580,728),fill=(210,25,30))
@@ -693,7 +718,8 @@ class MobClearTests(unittest.TestCase):
         self.assertEqual(state.update([1000,1000],7,0),'settle')
         state.update([1000,1000],8,1)
         self.assertEqual(state.update([1000,1000],9,0),'settle')
-        self.assertEqual(state.update([1000,1000],12.1,0),'cleared')
+        for t in range(10,14):self.assertEqual(state.update([1000,1000],t,0),'settle')
+        self.assertEqual(state.update([1000,1000],14,0),'cleared')
 
     def test_missing_position_drift_and_boss_do_not_claim_clearance(self):
         for kind in ('unknown','drift','boss'):

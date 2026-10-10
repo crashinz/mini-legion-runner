@@ -1326,7 +1326,7 @@ class Runner:
         encounter clear, and never toggles either Auto button.
         """
         import numpy as np
-        from .preclear import encounter_point,MobClearance,enemy_bars,staging_point,near_staging,approaching_staging,TravelProgress
+        from .preclear import encounter_point,MobClearance,enemy_bars,mob_target_bar,staging_point,near_staging,approaching_staging,TravelProgress
         from .leader import LeaderPosition,read_coordinates
         from .joystick import joystick_center
         from .positions import waypoint,grid_route,map_key
@@ -1513,19 +1513,21 @@ class Runner:
                         continue
                 bar_details={}
                 enemies=enemy_bars(image,panel,details=bar_details)
-                phase=state.update(world,now,enemies)
+                mob_target=mob_target_bar(image)
+                phase=state.update(world,now,enemies or mob_target)
                 gathering=phase=='settle' and state.gathering(now) and self.held_joystick is not None
                 if self.held_joystick and phase not in ('stop','return') and not gathering:
                     self.held_joystick.release()
                 if phase in ('settle','fight') and world is not None and now-last_status>=5:
                     self.log(f"Mob stop: waiting for trailing mobs; {enemies} enemy bar(s), "
+                             f"compact mob target {'visible' if mob_target else 'absent'}, "
                              f"{bar_details.get('friendly_pets',0)} recognized pet bar(s) ignored.")
                     last_status=now
                 if phase=='too-close':
                     self.log(f'Boss {index+1}: already inside the approach margin; no safe earlier stopping point was observed. Mob clearance unverified.')
                     return False
                 if phase=='cleared':
-                    self.log(f'Boss {index+1}: waited for trailing mobs and saw no framed enemy HP bars for three seconds; continuing to boss.')
+                    self.log(f'Boss {index+1}: no mob target or enemy bars seen during five seconds of continuous checks; continuing to boss. Hidden enemies remain unverified.')
                     return True
                 if (phase in ('stop','return') or gathering) and anchor is not None:
                     if phase=='return' and travel_progress.stalled(world,state.hold,now):

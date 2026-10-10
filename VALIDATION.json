@@ -11756,5 +11756,273 @@
       "executable_sha256": "b260cf360503303b2a1d1776e8c45f752c84a41d2e73180a674e90367b3690b9",
       "archive_sha256": "2678fcb274fbe8f2d150c1ce8676f656d56f5dc18b884bcf8cc1ac1434908809"
     }
+  },
+  "reliability_update_0.3.0rc51": {
+    "recording": "Screen Recording 2026-10-10 140218.mp4",
+    "observations": [
+      "Solo run; cannot establish whole-party performance.",
+      "Compact ordinary-mob HUD remains visible when overhead red fills become too short; former three-second check advanced during combat.",
+      "Sareal retry retreat changed direction while warning expanded. Green names/scenery were counted as several party members in this solo scene."
+    ],
+    "changes": [
+      "Recognize compact mob crest, percent and bar end; require five continuous seconds without mob target or enemy bars. Capture gaps over two seconds reset quiet evidence.",
+      "Require dark borders above and below green party health fills.",
+      "Retain a progressing verified retreat preference through short warning gaps; current walkability, input freshness and watchdog remain required."
+    ],
+    "targeted_tests": {
+      "avoidance": 38,
+      "new_maps": 51,
+      "result": "PASS"
+    },
+    "replays": [
+      {
+        "name": "sareal-retry",
+        "inputs": [
+          [
+            136.984,
+            138.359
+          ],
+          [
+            138.687,
+            138.969
+          ],
+          [
+            139.406,
+            140.125
+          ],
+          [
+            142.031,
+            142.844
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 105,
+          "confirmed_frames": 9,
+          "confirmation_sources": {
+            "ring": 6,
+            "floor": 3,
+            "fragment": 3
+          },
+          "map_frames": 81,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 20
+          },
+          "health_readable_frames": 41,
+          "checks_per_second": 7.4,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19400000013411045,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.013129750033840537,
+          "p95_delivery_age": 0.19199999992270023
+        }
+      },
+      {
+        "name": "sareal-first",
+        "inputs": [
+          [
+            49.438,
+            50.031
+          ],
+          [
+            50.203,
+            51.469
+          ],
+          [
+            51.813,
+            52.047
+          ],
+          [
+            52.406,
+            52.688
+          ],
+          [
+            53.203,
+            53.469
+          ],
+          [
+            54.078,
+            54.516
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 83,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 7
+          },
+          "map_frames": 75,
+          "map_rejections": {
+            "no-reference": 6,
+            "scenery-track-lost": 2
+          },
+          "health_readable_frames": 37,
+          "checks_per_second": 6.3,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19633333338424563,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.013986124948132783,
+          "p95_delivery_age": 0.19233333342708647
+        }
+      },
+      {
+        "name": "sareal-retry-repeat",
+        "inputs": [
+          [
+            138.047,
+            138.329
+          ],
+          [
+            138.875,
+            139.329
+          ],
+          [
+            139.704,
+            139.954
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 91,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 6,
+            "fragment": 2,
+            "floor": 1
+          },
+          "map_frames": 61,
+          "map_rejections": {
+            "no-reference": 5,
+            "scenery-track-lost": 24,
+            "expired-reference": 1
+          },
+          "health_readable_frames": 43,
+          "checks_per_second": 6.4,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19866666663438082,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.013496499857865274,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "sareal-third",
+        "inputs": [
+          [
+            162.5,
+            162.797
+          ],
+          [
+            163.172,
+            163.515
+          ],
+          [
+            163.859,
+            164.14
+          ],
+          [
+            165.047,
+            165.843
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 113,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 4,
+            "floor": 2,
+            "fragment": 1
+          },
+          "map_frames": 74,
+          "map_rejections": {
+            "no-reference": 7,
+            "scenery-track-lost": 19,
+            "expired-reference": 13
+          },
+          "health_readable_frames": 47,
+          "checks_per_second": 7.0,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 241,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014482799917459488,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      }
+    ],
+    "baseline_retry_first_input_seconds": 140.468,
+    "retry_solid_fill_approx_seconds": 138,
+    "limitations": [
+      "Updated retry starts at 136.984 and 138.047 seconds in repeated timed trials: response remains variable; the later result is not safely early.",
+      "Recorded dispatch cannot verify actual movement response, damage avoidance, or whole-party escape. No new live dungeon was started.",
+      "Compact HUD and overhead bars do not establish absence of occluded or untargeted enemies.",
+      "Profiling trial is diagnostic only and excluded from timing evidence."
+    ],
+    "regression": {
+      "tests": 569,
+      "result": "PASS",
+      "seconds": 267.738
+    },
+    "source_checks": [
+      "self-test PASS",
+      "UI smoke-test PASS"
+    ],
+    "packaging": {
+      "version": "0.3.0rc51",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1230,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc51",
+      "executable_sha256": "e1434f927b30145a1fc5a706fb805ff618a088964fb0ea3515f8254f25198b54",
+      "archive_sha256": "d0b653141fbc2b8fdce5379da3893668fbbb230b4e2f50a82c919d23c941a1c8"
+    }
   }
 }
