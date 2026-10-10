@@ -72,7 +72,7 @@ def ticket_open(image):
     return None
 
 
-def world_chest(image,panel,candidate_index=None):
+def world_chest(image,panel,candidate_index=None,attempt=0):
     # DG Goal's little chest opens a drops preview, not the collectible chest.
     # The spawned chest can be partly behind the mage; recognize its wooden
     # side or gold lock and click that same visible part, outside all HUD areas.
@@ -102,9 +102,16 @@ def world_chest(image,panel,candidate_index=None):
         # dialog; the separate visible Free check still authorizes payment-free loot.
         groups=[]
         for hit in sorted(found,key=lambda h:-h.score):
-            if all(abs(hit.x-old.x)>90 or abs(hit.y-old.y)>90 for old in groups):groups.append(hit)
-        groups.sort(key=lambda h:(h.x-image.width*.5)**2+(h.y-image.height*.53)**2)
-        return groups[candidate_index] if candidate_index<len(groups) else None
+            group=next((g for g in groups if abs(hit.x-g[0].x)<=90 and abs(hit.y-g[0].y)<=90),None)
+            if group is None:groups.append([hit])
+            elif all((hit.x-old.x)**2+(hit.y-old.y)**2>=12**2 for old in group):group.append(hit)
+        groups.sort(key=lambda g:(g[0].x-image.width*.5)**2+(g[0].y-image.height*.53)**2)
+        if candidate_index>=len(groups):return None
+        group=groups[candidate_index]
+        # Artwork can extend beyond the interactive hitbox. On an unchanged
+        # chest retry another currently visible matched patch of this chest;
+        # never invent an offset or switch to a different chest to retry.
+        return group[attempt%len(group)]
     best=max(found,key=lambda h:h.score)
     # Multiple distinct chests need disambiguation; never choose an arbitrary one.
     if any(abs(h.x-best.x)>120 or abs(h.y-best.y)>110 for h in found):return None

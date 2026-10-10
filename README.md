@@ -2,6 +2,10 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc53 retries an unresponsive boss chest on another currently visible matched part of that same chest. Warning rims can be observed on nearby scenery beyond the collision grid, and scanner camera tracking reuses verified map features. Confirmed warning analysis can now reach the runner after a short processing delay, while movement still requires registration onto a fresh frame and the existing 400ms input deadline. Broad warning fills reject orange spell smoke that briefly darkens the floor. Target ovals are recognized before smoothing can join them to red boss armor and mistake them for another warning.
+
+Three replays of the latest Sareal warning began movement at 83.625-83.719 seconds, before the approximately 85-second strong red fill; none moved for the ordinary spell effect around 70 seconds. These are simulated inputs against recorded video. Actual retreat distance and whole-party damage avoidance still require live confirmation.
+
 Version 0.3.0rc52 registers a newer camera frame before planning an already-confirmed retreat. It preserves the warning's map position and original confirmation time, avoids redundant late refreshes when enough input time remains, and prevents delayed scanner coordinates from replacing newer leader observations. The 400ms joystick input limit and independent release watchdog are unchanged.
 
 Three repeated delayed-video Sareal tests began movement at 137.047–137.312 seconds, before the recorded strong red fill. These tests verify simulated dispatch, not actual movement, sufficient retreat distance, or whole-party damage avoidance. Fixed-UI alignment is now measured for the older Snakebog/RageAbyss exports as well; earlier naturally scaled comparisons are not sufficient to judge a regression.

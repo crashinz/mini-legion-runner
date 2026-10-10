@@ -246,7 +246,10 @@ class Runner:
         self.combat_checked_image=None
         # Raw capture runs ahead of analysis. Consuming a raw frame must not mark
         # its still-pending warning analysis as already consumed.
-        sample=self.warning_scanner.sample(after=self.last_scan_frame) if self.in_combat and self.warning_scanner else None
+        # Analysis can finish after the input freshness deadline. Preserve its
+        # confirmed geometry long enough to register it onto newer pixels in
+        # refresh_warning_frame; this does not authorize input on the old frame.
+        sample=self.warning_scanner.sample(after=self.last_scan_frame,max_age=.65) if self.in_combat and self.warning_scanner else None
         if not isinstance(sample,ScanFrame):sample=None
         # Let the scanner finish a pending frame instead of competing with it by
         # re-analyzing raw video without its map. Keep stop/pause responsive and
@@ -261,7 +264,7 @@ class Runner:
                     published.clear()
                     self.control.check()
                 else:self.control.wait(.01)
-                sample=self.warning_scanner.sample(after=self.last_scan_frame)
+                sample=self.warning_scanner.sample(after=self.last_scan_frame,max_age=.65)
         signal=self.warning_scanner.warning(after=self.last_video_frame) if self.in_combat and self.warning_scanner else None
         video=self.live_capture.latest(after=self.last_video_frame) if self.in_combat and self.live_capture else None
         if sample:
@@ -1190,7 +1193,7 @@ class Runner:
                     previous=None;continue
                 if panel_control(image,self.cfg['panel'],'expand') is None:
                     previous=None;self.control.wait(.2);continue
-                action='chest';hit=world_chest(image,None,progress.get('candidate_index',0))
+                action='chest';hit=world_chest(image,None,progress.get('candidate_index',0),progress.get('chest_attempt',0))
                 if hit is None and not progress['confirmed'] and not progress.get('skipped_chests',0):
                     # A defeated boss can leave loot offscreen after a dodge.
                     # Repeated screenshots alone cannot bring that loot back.
@@ -1239,6 +1242,7 @@ class Runner:
                     progress['confirmed']|=action=='confirm'
                     if action in ('open','open-ticket'):progress['awaiting_reward']=True
                     if action=='chest':
+                        progress['chest_attempt']=progress.get('chest_attempt',0)+1
                         progress['chest_clicked_at']=last_click
                         progress['inspecting']=True
                         progress['opened']=False
@@ -1248,9 +1252,11 @@ class Runner:
                         progress['scan_remaining']=drain
                         progress['inspecting']=False
                         progress['candidate_index']=0
+                        progress['chest_attempt']=0
                     if action=='skip-chest':
                         progress['skipped_chests']=progress.get('skipped_chests',0)+1
                         progress['candidate_index']=progress.get('candidate_index',0)+1
+                        progress['chest_attempt']=0
                         progress['inspecting']=False
                         progress['chest_clicked_at']=-float('inf')
                     label={'chest':'collecting world chest','open':'opening free chest',

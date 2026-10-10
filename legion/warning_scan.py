@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .avoidance import warning_regions, world_mask, colour_distance
+from .avoidance import warning_regions, world_mask, colour_distance, warning_surface
 from .vision import normalized
 from .navigation import MapView, registration_mask, valid_transform
 from .health import CharacterHealth, read_health
@@ -554,7 +554,7 @@ class FlashEvidence:
                 early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
                 ring_clear_before=clear_before,ring_onsets=onsets,
                 ring_anchor=(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),ring_search=ring_search,ring_arcs=arcs)
-            clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(small_walkable>0)).astype(np.uint8)*255
+            clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(warning_surface(small_walkable,.5)>0)).astype(np.uint8)*255
             # A faint first flash must not erase the clear-floor evidence needed
             # to recognize the stronger next frame. Every pixel still needs an
             # actual registered clear observation within the last quarter-second.
@@ -701,7 +701,7 @@ class FastWarningScanner:
     def set_reference(self,image,view,captured,panel=None,check_panel=False):
         if view is None or view.background is None:return
         if not check_panel:panel=self.panel
-        reference=SceneryReference(image,view,captured,panel)
+        reference=SceneryReference(image,view,captured,panel,reuse_points=True)
         if not reference.usable(12):return
         with self.lock:
             if not check_panel or panel==self.panel:

@@ -12,6 +12,43 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_retry_uses_another_visible_patch_of_same_chest(self):
+        image=Image.open(ROOT/'sareal-chest-lid-outside-hitbox.png')
+        lid=world_chest(image,None,0,0)
+        side=world_chest(image,None,0,1)
+        self.assertTrue(350<lid.x<370 and 720<lid.y<745)
+        self.assertTrue(335<side.x<365 and 745<side.y<780)
+        self.assertGreater(side.y-lid.y,15)
+        self.assertEqual(world_chest(image,None,0,2),lid)
+        self.assertIsNone(world_chest(image,None,1,1))
+        covered=image.copy()
+        ImageDraw.Draw(covered).rectangle((325,740,377,785),fill=(90,95,90))
+        remaining=world_chest(covered,None,0,1)
+        self.assertTrue(remaining is None or remaining.y<745)
+
+    def test_unresponsive_chest_retries_patch_then_confirms_reward(self):
+        runner=self.loot_runner()
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,
+            chest_clicked_at=-float('inf'))}
+        frames=iter([(10,'chest'),(11,'chest'),(17,'chest'),(18,'chest'),
+                     (19,'reward'),(20,'reward'),(21,'world')])
+        now=[0.]
+        def screen():now[0],im=next(frames);return im
+        runner.screen=screen
+        reward=Mock(x=390,y=900)
+        def chest(im,panel,index,attempt):
+            self.assertEqual(index,0)
+            return Mock(x=350+attempt*20,y=760) if im=='chest' else None
+        with patch('legion.solo_loot.reward_action',side_effect=lambda im:('confirm',reward) if im=='reward' else (None,None)), \
+             patch('legion.solo_loot.world_chest',side_effect=chest), \
+             patch('legion.engine.panel_control',side_effect=lambda im,p,k:reward if k=='expand' else None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.time.monotonic',side_effect=lambda:now[0]):
+            runner.collect_solo_chest(0,drain=False)
+        self.assertEqual([call.args for call in runner.tap.call_args_list],[(350,760),(370,760),(390,900)])
+        self.assertTrue(runner.solo_loot_progress[0]['confirmed'])
+        self.assertEqual(runner.solo_loot_progress[0]['chest_attempt'],0)
+
     def test_translucent_dim_chest_front_is_recognized_without_clicking_machine(self):
         image=Image.open(ROOT/'dim-faded-chest.png')
         hit=world_chest(image,None,0)
@@ -153,7 +190,7 @@ class SoloLootTests(unittest.TestCase):
         def reward(im):return {'paid':('not-free',None),'free':('open',hit(30)),'reward':('confirm',hit(50))}.get(im,(None,None))
         with patch('legion.solo_loot.reward_action',side_effect=reward), \
              patch('legion.solo_loot.unavailable_close',return_value=hit(90)), \
-             patch('legion.solo_loot.world_chest',side_effect=lambda im,p,i:hit(10+10*i) if im=='world' else None), \
+             patch('legion.solo_loot.world_chest',side_effect=lambda im,p,i,attempt=0:hit(10+10*i) if im=='world' else None), \
              patch('legion.engine.panel_control',side_effect=lambda im,p,k:Mock() if k=='expand' else None), \
              patch('legion.engine.dungeon_visible',return_value=True), \
              patch('legion.engine.time.monotonic',side_effect=range(100,300)):

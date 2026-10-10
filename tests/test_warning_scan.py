@@ -15,6 +15,25 @@ from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_repeated_orange_spell_smoke_does_not_confirm_floor_warning(self):
+        from legion.navigation import navigator_for_config
+        from legion.warning_scan import warning_observation_mask
+        from legion.floor_scan import FloorEvidence
+        nav=navigator_for_config({'catalog_id':'f1002','avoidance_mode':'Dodge'})
+        detector=FloorEvidence()
+        for index in (1,2):
+            image=Image.open(f'tests/fixtures/sareal-orange-smoke-{index}.png')
+            view=nav.locate(image,None);self.assertIsNotNone(view)
+            size=(image.width//2,image.height//2)
+            small=lambda data:cv2.resize(data,size,interpolation=cv2.INTER_AREA)
+            result=detector.observe(Image.fromarray(small(np.asarray(image))),
+                cv2.resize(warning_observation_mask(image.size,None),size,interpolation=cv2.INTER_NEAREST),
+                small(view.background),cv2.resize(view.walkable,size,interpolation=cv2.INTER_NEAREST),
+                view,10+index/15,image.size)
+            self.assertFalse(result.raw.any())
+            self.assertFalse(result.mask.any())
+            self.assertFalse(result.sources)
+
     def test_extra_warning_floor_does_not_authorize_clicks_or_include_left_hud(self):
         from legion.warning_scan import warning_observation_mask
         from legion.avoidance import world_mask
@@ -409,6 +428,26 @@ class FastScanTests(unittest.TestCase):
         self.assertIs(runner.screen(),frame)
         self.assertIs(runner.fast_map_view,sample.view)
         self.assertEqual(runner.last_scan_frame,10)
+
+    def test_delayed_confirmed_scan_reaches_runner_without_ret_timestamp(self):
+        from unittest.mock import Mock
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        cfg=config();cfg['avoidance_mode']='Dodge';frame=scene('circle')
+        mask=np.ones((1387,780),np.uint8)
+        scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock();scanner.signal=None
+        sample=ScanFrame(frame,10,frame,mask,object(),9.9)
+        scanner.latest_warning_sample=scanner.latest_sample=sample
+        runner=Runner(Device([frame]),cfg,FastControl());runner.in_combat=True
+        runner.warning_scanner=scanner
+        runner.live_capture=Mock();runner.live_capture.latest.return_value=(scene(),10.4)
+        with patch('legion.warning_scan.time.monotonic',return_value=10.55):
+            self.assertIsNone(scanner.sample())  # Ordinary consumer's deadline stays strict.
+            self.assertIs(runner.screen(),frame)
+        self.assertIs(runner.fast_map_view,sample.view)
+        self.assertIs(runner.fast_warning_mask,mask)
+        self.assertEqual(runner.capture_started,10)  # Still too old for joystick input.
+        self.assertEqual(runner.warning_observed_at,9.9)
 
     def test_flash_survives_busy_planner_and_is_reprojected_to_current_camera(self):
         image=scene();mask=np.zeros((1387,780),np.uint8);mask[600:700,300:400]=255

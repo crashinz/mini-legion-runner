@@ -34,6 +34,32 @@ def scene(shape=None,ground=(180,180,185)):
 
 
 class WarningTests(unittest.TestCase):
+    def test_sareal_early_rim_is_visible_past_collision_boundary(self):
+        from legion.navigation import navigator_for_config
+        from legion.avoidance import warning_surface
+        from legion.warning_scan import warning_observation_mask
+        image=Image.open('tests/fixtures/sareal-edge-early-rim.png')
+        nav=navigator_for_config({'catalog_id':'f1002','avoidance_mode':'Dodge'})
+        view=nav.locate(image,None);self.assertIsNotNone(view)
+        collision=view.walkable.copy()
+        self.assertFalse(collision[810,400])
+        self.assertTrue(warning_surface(collision)[810,400])
+        rings=[]
+        warning_regions(image,warning_observation_mask(image.size,None),view.background,
+            view.walkable,early=True,rings=rings,ring_only=True,
+            ring_seeds=[(416,736,r) for r in range(50,160,5)])
+        self.assertTrue(any(abs(x-416)<4 and abs(y-736)<4 and 80<=r<=100 and support>=70
+                            for x,y,r,support,run in rings))
+        np.testing.assert_array_equal(view.walkable,collision)
+        self.assertFalse(warning_surface(np.zeros_like(collision)).any())
+        before=Image.open('tests/fixtures/sareal-edge-before-rim.png')
+        previous=nav.locate(before,None);self.assertIsNotNone(previous)
+        ordinary=[]
+        warning_regions(before,warning_observation_mask(before.size,None),previous.background,
+            previous.walkable,early=True,rings=ordinary,ring_only=True,
+            ring_seeds=[(416,736,r) for r in range(50,160,5)])
+        self.assertFalse(ordinary)
+
     def test_escape_requires_margin_beyond_nominal_clearance(self):
         from legion.avoidance import mapped_destination
         safe=np.ones((300,300),bool);clearance=np.full((300,300),10,np.float32)
@@ -53,6 +79,24 @@ class WarningTests(unittest.TestCase):
         partials=[]
         danger=warning_regions(image,world_mask(image.size,None),view.background,view.walkable,early=True,partials=partials)
         self.assertFalse(danger.any());self.assertFalse(partials[0].any())
+
+    def test_target_oval_is_excluded_before_smoothing_joins_red_armour(self):
+        from legion.navigation import navigator_for_config
+        from legion.avoidance import target_marker_pixels
+        from legion.warning_scan import warning_observation_mask
+        image=Image.open('tests/fixtures/zarcal-target-oval-red-armour.png')
+        view=navigator_for_config({'catalog_id':'f1001','avoidance_mode':'Dodge'}).locate(image,None)
+        self.assertIsNotNone(view)
+        size=(image.width//2,image.height//2)
+        rgb=cv2.resize(np.asarray(image),size)
+        marker=target_marker_pixels(rgb,.5)
+        self.assertTrue(marker[425,240])
+        rings=[]
+        warning_regions(Image.fromarray(rgb),
+            cv2.resize(warning_observation_mask(image.size,None),size,interpolation=cv2.INTER_NEAREST),
+            cv2.resize(view.background,size),cv2.resize(view.walkable,size,interpolation=cv2.INTER_NEAREST),
+            early=True,rings=rings,ring_only=True,scale=.5)
+        self.assertFalse(rings)
 
     def test_partial_retreat_keeps_progress_instead_of_changing_direction(self):
         from legion.avoidance import mapped_destination

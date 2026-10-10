@@ -120,8 +120,13 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         normal=cv2.GaussianBlur(background.astype(np.float32),(5,5),0)
         r,g,b=current[:,:,0],current[:,:,1],current[:,:,2]
         br,bg,bb=normal[:,:,0],normal[:,:,1],normal[:,:,2]
+        # A translucent red warning does not remove disproportionately more blue
+        # than green on grey floor. Orange smoke darkens a large patch for several
+        # frames while removing extra blue. Broad fills need this colour evidence
+        # as well as temporal persistence; repeated orange smoke is not danger.
+        blue_retained=b/np.maximum(bb,1)-g/np.maximum(bg,1)>-.06
         changed=((r-g>25)&((r-g)-(br-bg)>25)&(g<bg*.94)&(b>g*.4)&
-                 (b<bb*1.2+8)&(r>br*.72)&(r>110))
+                 (b<bb*1.2+8)&(r>br*.72)&(r>110)&blue_retained)
         changed|=warm_floor_warning(current,normal)
         if walkable is not None: changed&=walkable>0
         # A registered scene needs evidence of changed floor colour. Unqualified
@@ -136,7 +141,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
             # Faint fill over yellow earth keeps most of the original red channel.
             # Ordinary dark shadows lose red as well and fail this additional test.
             faint=((r-g>20)&((r-g)-(br-bg)>15)&(g<bg*.97)&(b>g*.4)&
-                   (b<bb*1.2+8)&(r>br*.90)&(r>110))
+                   (b<bb*1.2+8)&(r>br*.90)&(r>110)&blue_retained)
             if walkable is not None:faint&=walkable>0
             result=cv2.bitwise_or(result,filled_regions(faint.astype(np.uint8)*255,allowed,allow_clipped=True,min_area=6000,scale=scale))
             # Early partial fill retains the floor's green/blue proportions under
@@ -237,15 +242,18 @@ def target_marker_pixels(rgb,scale=1.):
     """Exclude compact filled red target ovals from warning arc proposals."""
     r,g,b=rgb.transpose(2,0,1)
     red=ne.evaluate('(r>100)&(g<85)&(b<100)&(r-g>60)').astype(np.uint8)
-    red=cv2.morphologyEx(red,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
-    _,labels,stats,_=cv2.connectedComponentsWithStats(red)
     result=np.zeros_like(red)
-    for index,(x,y,w,h,area) in enumerate(stats[1:],1):
-        # A thin warning arc has too little filled area, even when actors hide
-        # its upper half. Large warning fills are handled by the floor detector.
-        if (50*scale<=w<=240*scale and 12*scale<=h<=110*scale and
-                w>=h*1.3 and area>=700*scale**2 and area/(w*h)>=.25):
-            result[labels==index]=1
+    # Recognize the original components as well as repaired ones. Closing can
+    # join an otherwise clear target oval to a boss's red armour, making the
+    # merged component too tall and accidentally admitting the oval as danger.
+    for pixels in (red,cv2.morphologyEx(red,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))):
+        _,labels,stats,_=cv2.connectedComponentsWithStats(pixels)
+        for index,(x,y,w,h,area) in enumerate(stats[1:],1):
+            # A thin warning arc has too little filled area, even when actors
+            # hide its upper half. Large fills use the floor detector.
+            if (50*scale<=w<=240*scale and 12*scale<=h<=110*scale and
+                    w>=h*1.3 and area>=700*scale**2 and area/(w*h)>=.25):
+                result[labels==index]=1
     # Include the softened edge and adjacent warm spell halo: those pixels can
     # otherwise fit a much taller warning circle around a flat target marker.
     return cv2.dilate(result,np.ones((round(33*scale)|1,)*2,np.uint8))>0
@@ -275,6 +283,18 @@ def sector_rim_arcs(rgb,background,allowed,walkable,anchor,scale=.5):
     # distant saturated body/marker must not masquerade as a full circle.
     if counts[k]>95:return []
     return [(*candidates[k],support[k])]
+
+
+def warning_surface(walkable,scale=1.):
+    """Observe warning rims painted beyond a path's collision boundary.
+
+    This mask is perception-only. The original collision grid still governs
+    destinations and routes. Restrict the extra scenery to 120 screen pixels
+    around actual walkable cells, rather than admitting distant map/HUD art.
+    """
+    if not np.any(walkable):return walkable.copy()
+    distance=cv2.distanceTransform((walkable==0).astype(np.uint8),cv2.DIST_L2,5)
+    return (distance<=120*scale).astype(np.uint8)*255
 
 
 def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None):
@@ -309,7 +329,8 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
     tint|=warm
     # A moving target oval can fit successively larger circles despite never
     # being a warning. Remove its pixels before either Hough or tracked seeds.
-    mask=(tint&(walkable>0)&(allowed>0)&~glow&~target_marker_pixels(rgb,scale)).astype(np.uint8)*255
+    observed=warning_surface(walkable,scale)
+    mask=(tint&(observed>0)&(allowed>0)&~glow&~target_marker_pixels(rgb,scale)).astype(np.uint8)*255
     # The first expanding rim can be only one analysis pixel thick. Opening
     # erases that evidence before it reaches the temporal geometry check.
     vote=mask.copy()

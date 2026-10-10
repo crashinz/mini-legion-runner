@@ -12479,5 +12479,228 @@
       "executable_sha256": "f45e229ada6a48bc1429c759cb31e3f25b85d6a1e38180820efd206c6b07017c",
       "archive_sha256": "ff31ac111621680ab517e2487bbbb7339603a90f2848f9a016e7e5071f688e11"
     }
+  },
+  "rc53": {
+    "incident": {
+      "run_started": "2026-10-10T15:09:01.837562",
+      "party": "Three characters, melee leader (user report)",
+      "missed_warning": "Sareal second warning: early rim visible in saved frame at 15:09:39.467, no matched warning or dodge, health 100 to 82 at 15:09:42. Health alone does not establish damage source.",
+      "chest": "Repeatedly matched/clicked upper lid at normalized (361.5,732.5) without response. Clicking exposed lower matched side initiated Collecting; runner then confirmed reward and progressed."
+    },
+    "changes": [
+      "Retry an unchanged world chest using another currently visible matched patch within the same chest group; preserve skull and free/DG-ticket authorization checks.",
+      "Observe warning rims up to 120 normalized pixels past collision boundaries; keep the original walkable grid for routes and destinations. Clear-floor onset evidence uses the same observation mask.",
+      "Reuse already map-verified distributed scenery features when publishing scanner references; keep existing alignment, origin expiry and drift guards, and fall back when verified features are insufficient.",
+      "Accept analyzed warning geometry for up to 650ms so a delayed result can be registered onto newer video; preserve original capture/onset times and the 400ms joystick freshness deadline.",
+      "Reject broad orange spell smoke by requiring appropriate blue retention relative to registered grey floor; retain the separate warm-floor warning path.",
+      "Recognize original compact target-oval components as well as morphologically closed components, preventing red armor from joining an oval and hiding its marker classification."
+    ],
+    "development_checks": [
+      "An initial older Sareal trial detected a warning but lost its camera pose and sent no movement. Reusing verified map points restored movement at 137.000-137.109s in two subsequent trials.",
+      "Before the 650ms analysis handoff, the latest Eldrin replay first moved at 578.031s and Vexis sent no input. Afterward, both moved during the warning before solid fill.",
+      "One trial falsely dodged player spell smoke around 70.6s. The color fix rejected the recorded two-frame smoke sequence; three subsequent Sareal replays moved only at the true warning, starting 83.625-83.719s.",
+      "A later Zarcal trial resumed retreat around 136.8s after the warning. A deterministic recorded-frame sequence reproduced the permanent target oval being mistaken for a growing warning; preserving its pre-close components removed that false confirmation."
+    ],
+    "final_replay": [
+      {
+        "name": "current-second-1",
+        "directional_input_intervals": [
+          [
+            83.625,
+            86.016
+          ]
+        ],
+        "scanner_fps": 9.2,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "current-eldrin",
+        "directional_input_intervals": [
+          [
+            575.796,
+            579.281
+          ]
+        ],
+        "scanner_fps": 7.8,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "current-vorgath",
+        "directional_input_intervals": [
+          [
+            821.593,
+            824.593
+          ]
+        ],
+        "scanner_fps": 9.2,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "current-vexis",
+        "directional_input_intervals": [
+          [
+            977.625,
+            980.5
+          ]
+        ],
+        "scanner_fps": 7.8,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "current-algar",
+        "directional_input_intervals": [
+          [
+            1223.562,
+            1226.078
+          ]
+        ],
+        "scanner_fps": 9.2,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "zarcal-quiet-1",
+        "directional_input_intervals": [
+          [
+            125.797,
+            126.485
+          ],
+          [
+            126.75,
+            128.953
+          ],
+          [
+            130.797,
+            131.703
+          ]
+        ],
+        "scanner_fps": 9.7,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "zarcal-quiet-2",
+        "directional_input_intervals": [
+          [
+            125.703,
+            126.156
+          ],
+          [
+            128.265,
+            128.687
+          ],
+          [
+            131.406,
+            131.578
+          ]
+        ],
+        "scanner_fps": 10.2,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      },
+      {
+        "name": "ed-second",
+        "directional_input_intervals": [
+          [
+            837.203,
+            837.953
+          ]
+        ],
+        "scanner_fps": 11.1,
+        "guard_failures": 0,
+        "feed_skips": 0,
+        "scanner_errors": 0
+      }
+    ],
+    "final_replay_context": {
+      "source_delay_seconds": 0.18,
+      "native_resolution": [
+        900,
+        1600
+      ],
+      "production_diagnostics": true,
+      "alignment": "Fixed UI registration measured per recording; cached native frames retain original timestamps.",
+      "execution": "Timed replays ran without a concurrent build, test suite, or video analysis. The existing quest loop remained running.",
+      "latest_snakebog_video": "Screen Recording 2026-10-10 153005.mp4",
+      "approximate_strong_fill_seconds": {
+        "Sareal": 85,
+        "Eldrin": 577,
+        "Vorgath": 823,
+        "Vexis": 979,
+        "Algar": 1225
+      },
+      "zarcal": "Both final trials send no directional input after 132s through the clip end at 148s.",
+      "ed_van": "Final second-warning replay starts at 837.203s, before the approximately 838s solid-fill frame."
+    },
+    "evidence": "test-output/rc53",
+    "limits": [
+      "Simulated input against recorded video cannot establish actual Android movement response, sufficient retreat distance, or whole-party damage avoidance.",
+      "The latest recording supplies checked warning sequences for Sareal, Eldrin, Vorgath, Vexis and Algar; this does not validate every ultimate of all eight bosses.",
+      "No new dungeon was entered by the assistant. The existing rc52 run finished after a manual chest recovery; the new automatic chest retry is regression-tested, not live-tested."
+    ],
+    "automated_tests": {
+      "count": 580,
+      "seconds": 188.755,
+      "result": "PASS"
+    },
+    "packaging": {
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1230,
+      "executable_sha256": "fc4c805788553402bdc1c9cd497b2284e58b7578723c509799319ffa40919097",
+      "archive_sha256": "641ce4c0acdad7dc0e68b07595276b3c7ee4c980e57311b776b383123cefce8d"
+    },
+    "source_checks": [
+      "Self-test PASS",
+      "UI smoke test PASS"
+    ],
+    "installed_app_check": {
+      "version_title": "Mini Legion Runner 0.3.0rc53",
+      "state": "Idle; connected to LDPlayer; Repeatable quests selected as before",
+      "settings_unchanged": true,
+      "run_history_unchanged": true,
+      "desktop_shortcut": "0.3.0rc53"
+    }
   }
 }
