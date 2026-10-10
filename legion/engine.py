@@ -1017,7 +1017,10 @@ class Runner:
                 or getattr(self.positioning,'phase',None)=='escape')
             inspect_retreat=self.panel_policy.stale_retreat_inspection(
                 time.monotonic(),recent_warning or self.fast_warning_mask is not None or getattr(plan,'state',None)=='checking',
-                time.monotonic()-self.capture_started<=.4)
+                # Match the DG Goal tap deadline, not the stricter joystick
+                # deadline: scanner processing jitter must not reset quiet
+                # inspection forever. No movement is permitted by this test.
+                time.monotonic()-self.capture_started<=.9)
             # A Go click is not proof that travel started. Revalidate this same
             # row after sustained inactivity, never during enemies or a retreat.
             approach_idle=(not self.panel_policy.boss_seen and not enemies and not hidden
@@ -1304,11 +1307,11 @@ class Runner:
                 self.control.wait(.35)
 
     def position_screen(self):
-        """Use the normal lossless screen path for a failed travel reading."""
+        """Read lossless pixels without Android's slow PNG compression."""
         was_in_combat=self.in_combat
         try:
             self.in_combat=False
-            return self.screen()
+            return self.screen(raw=True)
         finally:self.in_combat=was_in_combat
 
     def clear_approach(self,index):
@@ -1374,6 +1377,19 @@ class Runner:
                     if world_cell is not None:previous_go_cell=(now,world_cell)
                     if cell is not None:last_go_position=now
                     lost=last_go_position is not None and now-last_go_position>1.2
+                    if lost and not close:
+                        # Compression can briefly hide small minimap digits.
+                        # Check a lossless reading before interrupting Go far
+                        # from the stop; invalid readings still cancel travel.
+                        image=self.position_screen()
+                        self.ensure_combat_screen(image)
+                        if boss_bar(image):return False
+                        cell=read_coordinates(image)
+                        if cell is not None:
+                            now=self.control.active_time()
+                            world_cell=np.array(cell)*60+30
+                            close=approaching_staging(world_cell,previous_go_cell,now,state.hold,point)
+                            previous_go_cell=(now,world_cell);last_go_position=now;lost=False
                     if not close and not lost:
                         self.control.wait(.05);continue
                     # Stopping Go needs the current joystick, not another slow
@@ -1406,6 +1422,34 @@ class Runner:
                         last_status=now
                     self.control.wait(.05);continue
                 view=nav.locate(image,panel)
+                refreshed_position=False
+                # A lossless capture/global map match can take longer than the
+                # joystick's 400ms deadline. Register newer video against that
+                # reference; never relabel old pixels with a fresh timestamp.
+                if view is not None and self.held_joystick and self.live_capture and time.monotonic()-self.capture_started>.25:
+                    video=self.live_capture.latest(after=self.capture_started,max_age=.2)
+                    if video is not None:
+                        native,captured=video
+                        if native.size!=self.native_size:
+                            raise SetupError('LDPlayer resolution changed during the mob approach.')
+                        fresh=normalized(native)
+                        old_hidden=self.panel_policy.hidden
+                        self.ensure_combat_screen(fresh)
+                        if old_hidden!=self.panel_policy.hidden:
+                            self.held_joystick.release();continue
+                        if boss_bar(fresh):
+                            self.log(f'Boss {index+1}: boss engaged during map refresh; ending the optional mob stop.')
+                            return False
+                        from .steering import refresh_travel_view
+                        current=refresh_travel_view(image,view,self.capture_started,fresh,captured,panel)
+                        if current is not None:
+                            image,view=fresh,current
+                            refreshed_position=True
+                            self.capture_started=captured;self.last_image=fresh
+                            self.last_video_frame=max(self.last_video_frame,captured)
+                        else:
+                            self.held_joystick.release()
+                            view=None
                 anchor=leader.locate(image,view,self.capture_started) if view is not None else None
                 world=view.screen_to_map@np.array([*anchor,1.]) if anchor is not None else None
                 reason=('waiting for visible scenery to match the dungeon map' if view is None else
@@ -1420,7 +1464,11 @@ class Runner:
                         lossless_position=True;leader=LeaderPosition(max_gap=1.5)
                         self.log(f'Boss {index+1}: video position unreadable; checking fresh lossless screenshots for the mob stop.')
                         continue
-                else:position_lost_at=None
+                else:
+                    position_lost_at=None
+                    if lossless_position and refreshed_position:
+                        lossless_position=False
+                        self.log(f'Boss {index+1}: current video coordinates recovered; resuming the live mob approach.')
                 if world is not None and not planned:
                     if checkpoint is not None:
                         target=staging_point(nav,checkpoint)

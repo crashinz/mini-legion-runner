@@ -295,6 +295,66 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_unreadable_go_video_checks_lossless_coordinates_before_stopping(self):
+        from legion.engine import Runner,Stopped
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=2;return self.elapsed
+        image=scene();cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[30,12]}})
+        runner=Runner(Device([image]),cfg,Clock());runner.panel_policy.hidden=True
+        runner.ensure_combat_screen=Mock();runner.restore_boss_panel=Mock();runner.start_encounter=Mock(return_value=object())
+        original=runner.screen;calls=[]
+        def screen(*args,**kwargs):
+            calls.append(1)
+            if len(calls)>2:raise Stopped()
+            return original(*args,**kwargs)
+        runner.screen=screen
+        runner.position_screen=Mock(return_value=image)
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(image))
+        nav=Mock(grid=np.ones((70,80),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',return_value=(390,750)),\
+             patch('legion.leader.read_coordinates',side_effect=[None,(10,12)]):
+            with self.assertRaises(Stopped):runner.clear_approach(0)
+        runner.position_screen.assert_called_once()
+        runner.start_encounter.assert_called_once_with(0)
+        self.assertFalse(runner.adb.swipes or runner.adb.taps)
+
+    def test_slow_map_analysis_uses_registered_new_video_or_sends_no_input(self):
+        import threading,time
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=.5;return self.elapsed
+        for registered in (True,False):
+            image=scene()
+            capture=SimpleNamespace(joystick=True,stopped=threading.Event(),status=None,
+                joystick_touch=Mock(),latest=lambda **kw:(image,time.monotonic()-.05),close=Mock())
+            class VideoDevice(Device):
+                def start_capture(self,size):return capture
+            cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+            runner=Runner(VideoDevice([image]),cfg,Clock());runner.panel_policy.hidden=True
+            runner.ensure_combat_screen=Mock()
+            runner.position_screen=Mock(wraps=runner.position_screen)
+            view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(image))
+            nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]))
+            def slow(*args):
+                runner.capture_started=time.monotonic()-1.1
+                return view
+            nav.locate.side_effect=slow
+            with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+                 patch('legion.leader.LeaderPosition.locate',side_effect=lambda *a:(390,750) if runner.position_screen.called else None),\
+                 patch('legion.preclear.enemy_bars',return_value=0),\
+                 patch('legion.steering.refresh_travel_view',return_value=view if registered else None) as refresh:
+                self.assertEqual(runner.clear_approach(0),registered)
+            self.assertTrue(refresh.called)
+            self.assertGreater(refresh.call_args.args[4]-refresh.call_args.args[2],1)
+            self.assertEqual(capture.joystick_touch.called,registered)
+            if registered:runner.position_screen.assert_called_once()
+            self.assertFalse(runner.adb.swipes or runner.adb.taps)
+
     def test_go_handoff_approach_and_gather_share_contact_then_combat_releases(self):
         import threading,time
         from legion.engine import Runner
@@ -563,8 +623,11 @@ class MobClearTests(unittest.TestCase):
         from legion.engine import Runner,Stopped
         from test_runner import config,Device,FastControl
         runner=Runner(Device([scene()]),config(),FastControl());runner.in_combat=True
+        runner.adb.screenshot_raw=Mock(return_value=scene())
+        runner.adb.screenshot=Mock(side_effect=AssertionError('Slow PNG capture on travel deadline'))
         runner.live_capture=Mock(status=None)
         runner.position_screen();runner.live_capture.latest.assert_not_called()
+        runner.adb.screenshot_raw.assert_called_once()
         self.assertTrue(runner.in_combat)
         runner.control.stop.set()
         with self.assertRaises(Stopped):runner.position_screen()

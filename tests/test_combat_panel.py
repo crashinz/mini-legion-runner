@@ -46,7 +46,10 @@ class StaleRetreatInspectionTests(unittest.TestCase):
         def screen():
             now[0]+=.5
             self.assertLess(now[0],20,'Old retreat still blocks skull inspection')
-            runner.capture_started=now[0];return image
+            # Scanner analysis produces useful UI frames at 0.3-0.6s age.
+            # Alternating around the movement deadline must not perpetually
+            # reset this separate, non-movement skull inspection.
+            runner.capture_started=now[0]-(.55 if int(now[0]*2)%2 else .3);return image
         runner.screen=screen;runner.ensure_combat_screen=Mock()
         runner.observe_warning=Mock(return_value=SimpleNamespace(state='blocked'))
         runner.visible=Mock(return_value={1:object()});runner.row_status=Mock(return_value=('skull',None))

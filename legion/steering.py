@@ -6,6 +6,19 @@ from .avoidance import world_mask
 from .warning_scan import SceneryReference
 
 
+def refresh_travel_view(image,view,captured,fresh,fresh_at,panel):
+    """Use newer camera pixels after slow absolute travel/map discovery.
+
+    The old image is only a registration reference, never an input frame.
+    Current coordinates and the route still need checking by the caller.
+    """
+    if (view is None or view.background is None or image.size!=fresh.size or
+            not 0<fresh_at-captured<=1.5):return None
+    reference=SceneryReference(image,view,captured,panel,reuse_points=True)
+    if not reference.usable():return None
+    return reference.align(fresh,fresh_at,panel)
+
+
 class RetreatScenery:
     """Bridge a scanner outage using freshly matched adjacent retreat frames."""
     def __init__(self):self.frame=None;self.origin=None;self.matrix=None

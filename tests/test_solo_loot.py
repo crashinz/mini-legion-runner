@@ -12,6 +12,15 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_vorgath_chest_lock_remains_visible_below_party_health_bar(self):
+        image=Image.open(ROOT/'vorgath-chest-behind-health.png')
+        hit=world_chest(image,None)
+        self.assertIsNotNone(hit)
+        self.assertTrue(418<=hit.x<=460 and 574<=hit.y<=614)
+        covered=image.copy();ImageDraw.Draw(covered).rectangle((415,570,464,618),fill=(90,95,90))
+        self.assertIsNone(world_chest(covered,None))
+        self.assertIsNone(world_chest(image,(.40,.38,.65,.48)))
+
     def test_missing_chest_returns_to_fight_then_collects_visible_loot(self):
         runner=self.loot_runner();runner.native_size=(900,1600);runner.adb=Mock();runner.capture_started=100
         frames=iter([(0,'empty'),(3,'empty'),(3.1,'fresh'),(4,'chest'),(5.1,'chest'),(6,'reward'),(7.2,'reward'),(8,'world')])

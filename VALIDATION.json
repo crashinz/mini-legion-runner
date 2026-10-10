@@ -11130,5 +11130,82 @@
       "executable_sha256": "eeff8dad93b920d05feab5df16349247beb638a3f006009ebc1775e11669af26",
       "archive_sha256": "f782d17396510dbb00f00c9b7afc9d7f4639eb744c0ab0548f66a5f298b2784d"
     }
+  },
+  "travel_refresh_and_skull_inspection_0.3.0rc48": {
+    "observed_regression": {
+      "release": "0.3.0rc47",
+      "boss": "Sareal, normal Snakebog",
+      "approach": "11:06:01 Go interrupted on unreadable video coordinates; lossless frames then failed input freshness; optional stop skipped at 11:06:21 after no progress.",
+      "post_defeat": "Boss HUD absent for more than 350 seconds, warning area zero, visible chest, healthy video feed. Analyzed-frame ages around 0.3-0.55s repeatedly reset the 0.4s quiet-inspection gate.",
+      "recovery": "DG Goal reopened using its recognized control. The runner verified boss 1 skull at 11:13:48 and rewards at 11:14:03. Liora, Eldrin and Vexis later required the same intervention. The user manually collected the final reward and left the dungeon, confirmed in the end of Screen Recording 2026-10-10 113142.mp4; this was not an automatic completion."
+    },
+    "changes": [
+      "Skull inspection uses the existing 0.9s panel-control age limit; 0.4s movement admission and release watchdog are unchanged. Three quiet seconds, absent boss HUD, battlefield enemy check and two skull observations remain required.",
+      "Recheck unreadable Go minimap coordinates with a raw lossless capture before cancelling distant travel.",
+      "Raw lossless recovery avoids PNG compression, but still never pretends that delayed pixels are current.",
+      "After a validated fresh-video recovery, leave slow lossless-capture mode and resume the live feed so repeated captures do not break the joystick hold.",
+      "Register a genuinely newer video frame against the map-matched travel reference (maximum 1.5s separation). Reread leader coordinates and recheck the walkable waypoint using that new frame before input.",
+      "Reject unmatched scenery, expired references, changed resolution/panel state and newly engaged bosses; preserve the bounded optional-stage fallback.",
+      "Recognize the exposed Snakebog chest lock below party health bars. The observed Vorgath chest was visible but not recognized by rc47; a fresh matching lock click unblocked its existing reward flow."
+    ],
+    "regression_red_check": "The alternating-frame-age skull test fails when Runner.wait_with_avoidance is replaced with the released rc47 implementation and passes with rc48.",
+    "tests": {
+      "count": 550,
+      "seconds": 245.097,
+      "result": "passed",
+      "regressions": [
+        "Alternating 0.3/0.55s frames no longer starve skull checks",
+        "Unknown/current enemy bars still prevent old-retreat inspection",
+        "Go does not stop on compressed unreadable digits when a lossless reading establishes distant travel",
+        "Slow map discovery authorizes input only after new-video registration",
+        "Raw lossless screenshot selection",
+        "Translated scenery preserves map position; blank or expired refresh rejects input",
+        "Vorgath chest lock recognition rejects a covered lock and HUD overlap"
+      ]
+    },
+    "limitations": [
+      "Recorded/unit tests cannot prove live mob-stop steering or whole-party damage avoidance.",
+      "No movement freshness limit was relaxed; unavailable current coordinates or scenery still withhold joystick movement.",
+      "The rc47 dungeon required manual skull-inspection recovery and is not an unaided completion."
+    ],
+    "packaging": {
+      "version": "0.3.0rc48",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1227,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc48",
+      "executable_sha256": "f30636ca4ff7b3aa70e8c977986ea6c59ce5322149d3168438ccbd0ba31e82b5",
+      "archive_sha256": "8f99213c270f640c25ad8b398cb8a675068a4b0058af050722e6d83c92a3888e"
+    }
   }
 }

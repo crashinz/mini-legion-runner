@@ -6,10 +6,20 @@ import numpy as np
 from PIL import Image
 from legion.avoidance import DodgePlan
 from legion.navigation import MapView
-from legion.steering import refresh_escape, RetreatScenery
+from legion.steering import refresh_escape, refresh_travel_view, RetreatScenery
 
 
 class SteeringTests(unittest.TestCase):
+    def test_slow_travel_reference_registers_new_pixels_without_reusing_old_pose(self):
+        image,view,_=self.scene()
+        fresh=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float64([[1,0,20],[0,1,8]]),image.size))
+        current=refresh_travel_view(image,view,10,fresh,11,None)
+        self.assertIsNotNone(current)
+        self.assertTrue(np.allclose(current.screen_to_map@np.array([410,743,1]),[390,735],atol=2))
+        self.assertIsNone(refresh_travel_view(image,view,10,fresh,11.51,None))
+        self.assertIsNone(refresh_travel_view(image,view,10,Image.new('RGB',image.size),11,None))
+        self.assertIsNone(refresh_travel_view(image,view,10,fresh,10,None))
+
     def test_retreat_camera_gap_tracks_fresh_pixels_without_renewing_absolute_age(self):
         image,view,plan=self.scene();track=RetreatScenery()
         self.assertIs(track.observe(image,view,10,None,False),view)
