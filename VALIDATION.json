@@ -8791,5 +8791,67 @@
       "Avoidance code is unchanged from rc37; this patch fixes the daily free chest stall only.",
       "No new dungeon was started for validation."
     ]
+  },
+  "rc39_obscured_left_chest": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc39",
+    "regression_tests": 19,
+    "regression_scope": "Complete solo loot test module",
+    "regression_result": "PASS",
+    "fixture": "tests/fixtures/ragmar-chest-behind-warrior.png",
+    "changes": [
+      "Recognize the left chest lid visible behind a warrior using a 0.94 match threshold, existing world mask, and distinct-chest ambiguity guard.",
+      "Includes rc38 complete daily VIP free-opening label recognition."
+    ],
+    "live_recovery": "Fresh recognition identified the final world chest corner at score 0.9802 and tapped it. The following daily-free opening was revalidated and tapped; existing runner handled reward confirmation.",
+    "packaging": {
+      "version": "0.3.0rc39",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1222,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc39",
+      "executable_sha256": "99cb74f31d861165e04b4c5767926ebf71f2149231c4707ca16ab513d34f7ce5",
+      "archive_sha256": "a4f7a2ba12d64fe2841564d4a94e1236c046aacfd3e910a45dc0e16ad6231801"
+    },
+    "source_sha256": {
+      "legion/solo_loot.py": "39df5e36c19296c04458b93499172ade0ece4cbfe44903de7748c85ddfa10cc5",
+      "assets/solo-loot/world-left.png": "9a8b0305986773f06ef04c76b8343deff7446048cd52d94a6f140bfcfe099f58",
+      "tests/test_solo_loot.py": "e1cf507dece12d4bb44cecef8d115ee8c4136112c8e5149cded0a18acbd0d11b"
+    },
+    "limits": [
+      "Avoidance code is unchanged from rc37.",
+      "Chest appearance animates; unmatched frames wait for another observation. No confidence thresholds were lowered.",
+      "Live recovery used the new recognition code externally while rc37 remained running; no new dungeon was started."
+    ]
   }
 }

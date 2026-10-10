@@ -2,6 +2,8 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc39 also recognizes the exposed left lid of a solo world chest behind a warrior, fixing the final RageAbyss reward stall. It includes the daily VIP free-opening fix below. World clicks still require a visible matching chest outside the HUD and reject multiple distinct candidates.
+
 Version 0.3.0rc38 recognizes the alternate "VIP privilege: Daily 1st open Free" solo boss chest label. The complete free-opening phrase and the Boss chest dialog must match before Open is clicked. An absent or partial free label remains ineligible. This fixes the repeated chest wait after the first RageAbyss boss; avoidance behavior is unchanged from rc37.
 
 Version 0.3.0rc37 reconnects failed joystick/video connections instead of silently continuing with video but no movement control. Exhausted connection attempts rebuild the current stage automatically. After a dodge, returning toward the fight requires at least six seconds from the initial warning, 2.5 seconds since the last confirmed flash, and 1.5 seconds of fresh observations showing the old warning area clear. Offscreen or obscured ground cannot authorize a return. A fresh, centred joystick hold can briefly prevent immediate combat re-engagement while waiting; Stop, Pause and stale-frame release still apply.

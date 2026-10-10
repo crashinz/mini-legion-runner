@@ -12,6 +12,14 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_ragmar_chest_behind_warrior_uses_exposed_left_lid(self):
+        image=Image.open(ROOT/'ragmar-chest-behind-warrior.png')
+        hit=world_chest(image,None)
+        self.assertIsNotNone(hit)
+        self.assertTrue(330<hit.x<365 and 626<hit.y<666)
+        ImageDraw.Draw(image).rectangle((320,615,470,743),fill='black')
+        self.assertIsNone(world_chest(image,None))
+
     def test_daily_vip_free_label_authorizes_only_the_complete_phrase(self):
         image=Image.open(ROOT/'solo-loot-vip-free.png')
         action,hit=reward_action(image)
