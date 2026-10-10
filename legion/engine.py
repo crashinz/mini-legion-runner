@@ -1061,7 +1061,7 @@ class Runner:
         if restarted:self.control.wait(self.cfg["load_wait"])
 
     def collect_solo_chest(self,index,drain=True):
-        from .solo_loot import reward_action,world_chest,unavailable_close
+        from .solo_loot import reward_action,world_chest,unavailable_close,ticket_open
         self.emit('stage',f'Collecting solo boss {index+1} chest')
         if not hasattr(self,'solo_loot_progress'):self.solo_loot_progress={}
         progress=self.solo_loot_progress.setdefault(index,dict(opened=False,confirmed=False,
@@ -1070,6 +1070,13 @@ class Runner:
         for _ in range(60):
             image=self.screen()
             action,hit=reward_action(image)
+            if action=='not-free' and progress.get('awaiting_reward'):
+                # A slow response must not spend another ticket on the same
+                # chest or dismiss the dialog while its reward is arriving.
+                previous=None;self.control.wait(.2);continue
+            if action=='not-free' and self.cfg.get('solo_loot_tickets',False):
+                hit=ticket_open(image)
+                if hit is not None:action='open-ticket'
             if action=='not-free':
                 hit=unavailable_close(image) if progress.get('inspecting') else None
                 if hit is None:
@@ -1108,12 +1115,13 @@ class Runner:
                 if panel_control(image,self.cfg['panel'],'expand') is None:
                     previous=None;self.control.wait(.2);continue
                 action='chest';hit=world_chest(image,None,progress.get('candidate_index',0))
-                if hit is None and progress['confirmed']:
+                if hit is None and (progress['confirmed'] or progress.get('skipped_chests',0)):
                     if empty_since is None:empty_since=time.monotonic()
                     if time.monotonic()-empty_since>=2:
                         progress['scan_remaining']=False
                         self.restore_boss_panel()
-                        self.log(f'Boss {index+1}: rewards confirmed; no additional eligible chest visible. Continuing.')
+                        outcome='rewards confirmed' if progress['confirmed'] else 'no permitted chest opening found; loot skipped'
+                        self.log(f'Boss {index+1}: {outcome}; no additional eligible chest visible. Continuing.')
                         return
                 else:empty_since=None
             if hit is not None:
@@ -1128,9 +1136,9 @@ class Runner:
                     self.control.check()
                     self.tap(hit.x,hit.y)
                     last_click=time.monotonic();previous=None
-                    progress['opened']|=action=='open'
+                    progress['opened']|=action in ('open','open-ticket')
                     progress['confirmed']|=action=='confirm'
-                    if action=='open':progress['awaiting_reward']=True
+                    if action in ('open','open-ticket'):progress['awaiting_reward']=True
                     if action=='chest':
                         progress['chest_clicked_at']=last_click
                         progress['inspecting']=True
@@ -1142,12 +1150,14 @@ class Runner:
                         progress['inspecting']=False
                         progress['candidate_index']=0
                     if action=='skip-chest':
+                        progress['skipped_chests']=progress.get('skipped_chests',0)+1
                         progress['candidate_index']=progress.get('candidate_index',0)+1
                         progress['inspecting']=False
                         progress['chest_clicked_at']=-float('inf')
                     label={'chest':'collecting world chest','open':'opening free chest',
+                           'open-ticket':'opening chest using 1 DG ticket',
                            'confirm':'confirming rewards','dismiss-item':'closing reward item details',
-                           'skip-chest':'closing a chest without a verified free opening; checking the next chest'}[action]
+                           'skip-chest':'closing a chest without a permitted opening; checking the next chest'}[action]
                     self.log(f'Boss {index+1}: {label}.')
             else:previous=None
             self.control.wait(.2)

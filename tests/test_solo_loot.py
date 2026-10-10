@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 from PIL import Image,ImageDraw
-from legion.solo_loot import reward_action,world_chest,solo_dungeon,unavailable_close
+from legion.solo_loot import reward_action,world_chest,solo_dungeon,unavailable_close,ticket_open
 from legion.vision import matches
 from legion.config import assets
 from legion.engine import Runner,RunError
@@ -12,6 +12,54 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_one_ticket_chest_requires_icon_cost_and_affordable_balance(self):
+        image=Image.open(ROOT/'solo-loot-ticket.png')
+        self.assertEqual(reward_action(image),('not-free',None))
+        self.assertIsNotNone(ticket_open(image))
+        for box in ((336,886,371,923),(420,888,451,916),(376,888,420,916),(300,380,470,425)):
+            covered=image.copy();ImageDraw.Draw(covered).rectangle(box,fill=(223,205,181))
+            self.assertIsNone(ticket_open(covered))
+        # A second cost digit must not be accepted as a single ticket.
+        higher=image.copy();ImageDraw.Draw(higher).rectangle((454,893,463,910),fill='black')
+        self.assertIsNone(ticket_open(higher))
+        # A red insufficient balance cannot authorize opening.
+        import numpy as np
+        arr=np.array(image);part=arr[888:916,376:420];r,g,b=part.transpose(2,0,1).astype(int)
+        green=(g>150)&(g-r>60)&(g-b>60);part[green]=[255,40,40]
+        self.assertIsNone(ticket_open(Image.fromarray(arr)))
+        for stamp in (108,181,185):
+            self.assertIsNone(ticket_open(Image.open(ROOT/f'solo-loot-{stamp}.png')))
+
+    def test_ticket_permission_opens_then_confirms_without_reopening(self):
+        runner=self.loot_runner();runner.cfg['solo_loot_tickets']=True
+        runner.screen=Mock(side_effect=['ticket']*6+['animation']*2+['reward']*2+['world'])
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,chest_clicked_at=0)}
+        hit=Mock(x=390,y=960)
+        with patch('legion.solo_loot.reward_action',side_effect=lambda im:('not-free',None) if im=='ticket' else ('confirm',hit) if im=='reward' else (None,None)), \
+             patch('legion.solo_loot.ticket_open',return_value=hit), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.time.monotonic',side_effect=range(100,200)):
+            runner.collect_solo_chest(0,drain=False)
+        self.assertEqual(runner.tap.call_count,2)
+        self.assertTrue(runner.solo_loot_progress[0]['confirmed'])
+
+    def test_disallowed_chest_is_skipped_without_endless_retry(self):
+        runner=self.loot_runner()
+        runner.screen=Mock(side_effect=['paid']*2+['empty']*10)
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,chest_clicked_at=0,inspecting=True)}
+        hit=Mock(x=697,y=360)
+        with patch('legion.solo_loot.reward_action',side_effect=lambda im:('not-free',None) if im=='paid' else (None,None)), \
+             patch('legion.solo_loot.unavailable_close',return_value=hit), \
+             patch('legion.solo_loot.ticket_open') as ticket, \
+             patch('legion.solo_loot.world_chest',return_value=None), \
+             patch('legion.engine.panel_control',side_effect=lambda im,p,k:hit if k=='expand' else None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.time.monotonic',side_effect=range(100,200)):
+            runner.collect_solo_chest(0)
+        ticket.assert_not_called();self.assertEqual(runner.tap.call_count,1)
+        self.assertFalse(runner.solo_loot_progress[0]['confirmed'])
+        self.assertIn('loot skipped',runner.log.call_args.args[0])
+
     def test_live_two_chests_can_be_inspected_nearest_first(self):
         image=Image.open(ROOT/'snakebog-two-chests.png')
         self.assertIsNone(world_chest(image,None))

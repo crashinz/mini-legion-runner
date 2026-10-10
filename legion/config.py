@@ -31,7 +31,7 @@ def defaults():
             "step_delay": 2.5, "load_wait": 12, "calibrated": False, "roster": [], "portrait_threshold": .88,
             "avoidance_mode": "Off", "avoidance_anchor": [.5,.53], "avoidance_party_radius":140,
             "avoidance_input": "Joystick drag", "clear_mobs":False,
-            "clear_mobs_distance":12}
+            "clear_mobs_distance":12, "solo_loot_tickets":False}
 
 
 def load():

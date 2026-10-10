@@ -755,15 +755,19 @@ class App(tk.Tk):
             ttk.Label(window,text=label,padding=8).grid(row=i,column=0,sticky='w')
             v=tk.StringVar(value=str(self.cfg[key])); variables[key]=v
             ttk.Entry(window,textvariable=v,width=10).grid(row=i,column=1,padx=10)
+        ticket_loot=tk.BooleanVar(value=self.cfg.get('solo_loot_tickets',False))
+        ttk.Checkbutton(window,text='Use DG tickets for solo boss loot (1 per chest)',
+                        variable=ticket_loot).grid(row=len(fields),column=0,columnspan=2,padx=8,pady=8,sticky='w')
         def finish():
             try:
                 for key,label,low,high in fields:
                     value=float(variables[key].get())
                     if not low <= value <= high: raise ValueError(f'{label}: use {low}–{high}.')
                     self.cfg[key]=int(value) if key=='scroll_limit' else value
+                self.cfg['solo_loot_tickets']=ticket_loot.get()
                 save(self.cfg); window.destroy()
             except Exception as exc: messagebox.showerror('Settings',str(exc),parent=window)
-        ttk.Button(window,text='Save',command=finish).grid(row=len(fields),column=0,columnspan=2,pady=10)
+        ttk.Button(window,text='Save',command=finish).grid(row=len(fields)+1,column=0,columnspan=2,pady=10)
 
     def load_preset(self):
         if self.running or self.busy: return
@@ -992,7 +996,7 @@ if __name__=='__main__':
         for name in ('fish','pull','start','free','drop','raid-off'):fishing_template(name)
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.solo_loot import template as solo_loot_template
-        for name in ('title','free','open','world-side','world-lock','world-lid','item-type','tap-close','reward-behind-item'):solo_loot_template(name).load()
+        for name in ('title','free','open','world-side','world-lock','world-lid','item-type','tap-close','reward-behind-item','dg-ticket','ticket-cost-one'):solo_loot_template(name).load()
         from legion.health import glyphs
         glyphs()
         # Exercise the compiled warning expressions in packaged builds too.

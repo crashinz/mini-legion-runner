@@ -10340,5 +10340,66 @@
       "legion\\__init__.py": "1f48bb41bcd3b5e356768941b2624b7531544ea4a81c41a40e5d07287b464819",
       "replay_reactions.py": "9c6553c78b882aee1fc7d096fc1f5a11c4c203f5747dc6b065dc63e3c1aa89de"
     }
+  },
+  "rc44_ticket_loot": {
+    "version": "0.3.0rc44",
+    "date": "2026-10-10",
+    "changes": [
+      "Recognize and collect authorized exactly-one-DG-ticket solo chests",
+      "Wait for reward after Open without repeating ticket payment",
+      "Skip inspected ineligible chests without an endless retry"
+    ],
+    "focused_tests": {
+      "count": 28,
+      "result": "PASS"
+    },
+    "live_recovery": [
+      "Existing RageAbyss boss 1 chest: production collector recognized 1-ticket cost, opened, confirmed rewards and reopened DG Goal",
+      "Ticket option enabled in real user settings and verified in installed Settings UI"
+    ],
+    "packaging": {
+      "version": "0.3.0rc44",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1226,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc44",
+      "executable_sha256": "1f88ca5f24c1d8a96e6ba91baa05d6e3dea7cf80df1621dc9c3121bd332ee11d",
+      "archive_sha256": "e30443532a1aa783e6df20b52785ec4d98817365fe1cd1c2180f63f2282e8c3f"
+    },
+    "full_suite": {
+      "count": 524,
+      "seconds": 237.434,
+      "result": "PASS"
+    }
   }
 }

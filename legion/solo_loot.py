@@ -48,6 +48,30 @@ def unavailable_close(image):
     return max(hits,key=lambda h:h.score) if hits else None
 
 
+def ticket_open(image):
+    """Recognize exactly one DG ticket, separate from permission to spend it."""
+    import numpy as np
+    if reward_action(image)[0]!='not-free':return None
+    icons=matches(image,template('dg-ticket'),(.30,.61,.60,.68),.94,scales=(.95,1,1.05))
+    costs=matches(image,template('ticket-cost-one'),(.40,.61,.65,.68),.94,scales=(.95,1,1.05))
+    for icon in icons:
+        for cost in costs:
+            if not 50<cost.x-icon.x<150 or abs(cost.y-icon.y)>6:continue
+            # Reject a larger cost such as /10; the complete cost must end here.
+            right=round(cost.x+cost.width/2)
+            tail=np.asarray(image.crop((right,round(cost.y-10),right+20,round(cost.y+10))))
+            if (tail.max(axis=2)<100).sum()>4:continue
+            balance=np.asarray(image.crop((round(icon.x+icon.width/2),round(cost.y-12),
+                                            round(cost.x-cost.width/2),round(cost.y+12))),dtype=np.int16)
+            # The affordable balance is green; a red/absent balance is ineligible.
+            if not balance.size:continue
+            r,g,b=balance.transpose(2,0,1)
+            if ((g>150)&(g-r>60)&(g-b>60)).sum()<12:continue
+            hits=matches(image,template('open'),(.36,.66,.64,.73),.87,scales=(.95,1,1.05))
+            if hits:return max(hits,key=lambda h:h.score)
+    return None
+
+
 def world_chest(image,panel,candidate_index=None):
     # DG Goal's little chest opens a drops preview, not the collectible chest.
     # The spawned chest can be partly behind the mage; recognize its wooden
