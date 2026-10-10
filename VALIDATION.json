@@ -10401,5 +10401,89 @@
       "seconds": 237.434,
       "result": "PASS"
     }
+  },
+  "rc45_return_to_loot": {
+    "version": "0.3.0rc45",
+    "date": "2026-10-10",
+    "tests": {
+      "count": 529,
+      "seconds": 222.513,
+      "result": "PASS"
+    },
+    "live_recovery": [
+      "Saris chest was offscreen after retreat at minimap 62,18",
+      "Verified map and joystick return brought the chest into view",
+      "Running rc44 then collected Saris rewards and completed Ragmar rewards and the existing dungeon at 00:15:34; no new entry used"
+    ],
+    "packaging": {
+      "version": "0.3.0rc45",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1226,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc45",
+      "executable_sha256": "eb06df595dc7e597def6d19c5a6b8706dfd43a189abe9d281905d2a35fc776d7",
+      "archive_sha256": "2b6d50c7add0e49ebadc2aa87fc59dff8d3c788129d7a40b56c2842492873451"
+    },
+    "ragmar_recording_review": {
+      "source": "Screen Recording 2026-10-10 001537.mp4",
+      "visible_onset_seconds_approx": 1327.0,
+      "solid_seconds_approx": 1328.2,
+      "live_result": "Warning missed; no joystick dodge before boss death. Stale video and reconnects recorded. Concurrent build/tests may have contributed load.",
+      "replay_first_directional_seconds": 1327.5789999999106,
+      "replay_scanner": {
+        "frames": 104,
+        "confirmed_frames": 16,
+        "confirmation_sources": {
+          "ring": 12,
+          "floor": 6
+        },
+        "map_frames": 100,
+        "map_rejections": {
+          "no-reference": 4
+        },
+        "health_readable_frames": 34,
+        "checks_per_second": 9.4,
+        "error": null
+      },
+      "replay_feed": {
+        "skipped_late": 0,
+        "published": 166,
+        "max_delivery_age": 0.196333333151415,
+        "prefetch_underruns": 0,
+        "p95_prefetch_seconds": 0.05082737491466105,
+        "p95_delivery_age": 0.19166666665114462
+      },
+      "limits": "Recorded simulated input only. Does not prove live movement, damage avoidance, or that concurrency was the sole cause."
+    }
   }
 }

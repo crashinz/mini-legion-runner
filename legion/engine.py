@@ -227,7 +227,7 @@ class Runner:
     def log(self, text):
         self.emit("log", text)
 
-    def screen(self):
+    def screen(self,raw=False):
         self.control.check()
         if getattr(self.live_capture,'joystick',False) is True and isinstance(getattr(self.live_capture,'error',None),str):
             raise RunError(self.live_capture.error+'; rebuilding the capture/control connection for this stage.')
@@ -237,7 +237,7 @@ class Runner:
             self.capture_status=status
         self.capture_started=time.monotonic()
         capture=self.adb.screenshot
-        if self.in_combat and self.avoidance_mode!='Off':
+        if raw or self.in_combat and self.avoidance_mode!='Off':
             capture=getattr(self.adb,'screenshot_raw',capture)
         self.fast_warning_mask=None
         self.fast_map_view=None
@@ -1067,6 +1067,7 @@ class Runner:
         progress=self.solo_loot_progress.setdefault(index,dict(opened=False,confirmed=False,
             skull_verified=False,chest_clicked_at=-float('inf')))
         previous=None;last_click=-float('inf');empty_since=None
+        loot_search=None
         for _ in range(60):
             image=self.screen()
             action,hit=reward_action(image)
@@ -1115,6 +1116,29 @@ class Runner:
                 if panel_control(image,self.cfg['panel'],'expand') is None:
                     previous=None;self.control.wait(.2);continue
                 action='chest';hit=world_chest(image,None,progress.get('candidate_index',0))
+                if hit is None and not progress['confirmed'] and not progress.get('skipped_chests',0):
+                    # A defeated boss can leave loot offscreen after a dodge.
+                    # Repeated screenshots alone cannot bring that loot back.
+                    if empty_since is None:empty_since=time.monotonic()
+                    if time.monotonic()-empty_since>=2:
+                        from .loot_search import LootSearch,search_goal
+                        if loot_search is None:
+                            nav=navigator_for_config(dict(self.cfg,avoidance_mode='Preview'))
+                            positioning=getattr(self,'positioning',None) if getattr(self,'positioning_index',None)==index else None
+                            loot_search=LootSearch(nav,search_goal(self.cfg,index,positioning))
+                            self.log(f'Boss {index+1}: chest not visible after defeat; returning toward the fight to find loot.')
+                        # Recognition may be slow: plan from a fresh screenshot.
+                        fresh=self.screen(raw=True)
+                        if (reward_action(fresh)[0] is not None or
+                                panel_control(fresh,self.cfg['panel'],'expand') is None):
+                            previous=None;continue
+                        gesture=loot_search.gesture(fresh,self.capture_started)
+                        if gesture and time.monotonic()-self.capture_started<=.9:
+                            self.control.check();x1,y1,x2,y2,ms=gesture
+                            factor=self.native_size[0]/780
+                            self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
+                            previous=None
+                    self.control.wait(.2);continue
                 if hit is None and (progress['confirmed'] or progress.get('skipped_chests',0)):
                     if empty_since is None:empty_since=time.monotonic()
                     if time.monotonic()-empty_since>=2:

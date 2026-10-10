@@ -12,6 +12,27 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_missing_chest_returns_to_fight_then_collects_visible_loot(self):
+        runner=self.loot_runner();runner.native_size=(900,1600);runner.adb=Mock();runner.capture_started=100
+        frames=iter([(0,'empty'),(3,'empty'),(3.1,'fresh'),(4,'chest'),(5.1,'chest'),(6,'reward'),(7.2,'reward'),(8,'world')])
+        now=[0.]
+        def screen(**kwargs):
+            now[0],im=next(frames);runner.capture_started=now[0];return im
+        runner.screen=screen
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,chest_clicked_at=-float('inf'))}
+        hit=Mock(x=390,y=770)
+        search=Mock();search.gesture.return_value=(390,967,330,1000,450)
+        with patch('legion.solo_loot.reward_action',side_effect=lambda im:('confirm',hit) if im=='reward' else (None,None)), \
+             patch('legion.solo_loot.world_chest',side_effect=lambda im,*a:hit if im=='chest' else None), \
+             patch('legion.engine.panel_control',side_effect=lambda im,p,k:hit if k=='expand' else None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.navigator_for_config'),patch('legion.loot_search.LootSearch',return_value=search), \
+             patch('legion.engine.time.monotonic',side_effect=lambda:now[0]):
+            runner.collect_solo_chest(0,drain=False)
+        runner.adb.swipe.assert_called_once()
+        self.assertEqual(runner.tap.call_count,2)
+        self.assertTrue(runner.solo_loot_progress[0]['confirmed'])
+
     def test_one_ticket_chest_requires_icon_cost_and_affordable_balance(self):
         image=Image.open(ROOT/'solo-loot-ticket.png')
         self.assertEqual(reward_action(image),('not-free',None))

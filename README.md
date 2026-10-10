@@ -2,6 +2,8 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc45 returns toward the observed fight position when a defeated solo boss's chest is offscreen after a dodge, falling back to the catalog encounter landmark when no observed position is available. It checks mapped ground, consecutive minimap readings, the dungeon screen and a fresh joystick route before moving, and stops searching as soon as a chest is recognized. Reward confirmation and the DG-ticket option are unchanged.
+
 Version 0.3.0rc44 restores solo boss loot collection for recognized 1-DG-ticket chests through **More settings → Use DG tickets for solo boss loot**. Ticket collection requires that option, the Boss chest dialog, the green DG ticket icon, an affordable balance and a cost of exactly 1. The runner waits for the reward and confirms it before continuing. Chests without a permitted opening are skipped after inspection instead of leaving the run in an endless retry. Free openings remain supported.
 
 Version 0.3.0rc43 recognizes the expanding opaque red edge of cone warnings, retains the full observed warning footprint through occlusion, and keeps a useful retreat direction while full-party clearance is still unavailable. Brief scanner gaps can use adjacent-frame scenery matching to continue the retreat, with a two-second absolute limit and unchanged input freshness/watchdog checks. Ambiguous off-centre circular onsets on stone require a second observation to reject a recorded sweeping attack effect; verified yellow-deck and sand onsets retain their first-observation path. Replay reports now distinguish directional joystick movement from a centred wait; recorded inputs still cannot prove live damage avoidance.
