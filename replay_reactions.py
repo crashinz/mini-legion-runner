@@ -37,6 +37,7 @@ class ReplayCapture:
         self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
         self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
         self.skipped_late=0;self.delivery_ages=[]
+        self.first_source_time=None;self.last_source_time=None;self.completed=False
         self.prefetch_seconds=[];self.prefetch_underruns=0
         self.thread=threading.Thread(target=self.play,daemon=True)
 
@@ -112,6 +113,9 @@ class ReplayCapture:
                     if self.stopped.wait(max(0,target+self.source_delay-time.monotonic())):break
                     with self.lock:self.frame=(image,target)
                     self.delivery_ages.append(time.monotonic()-target);self.ready.set()
+                    if self.first_source_time is None:self.first_source_time=t
+                    self.last_source_time=t
+                self.completed=not self.stopped.is_set() and self.error is None
             except Exception as exc:self.error=str(exc)
             finally:self.done.set();self.ready.set()
             return
@@ -146,7 +150,10 @@ class ReplayCapture:
                     with self.lock:
                         self.frame=(image,target)
                     self.delivery_ages.append(time.monotonic()-target)
+                    if self.first_source_time is None:self.first_source_time=t
+                    self.last_source_time=t
                     self.ready.set()
+                self.completed=not self.stopped.is_set() and self.error is None
         except Exception as exc:self.error=str(exc)
         finally:self.done.set();self.ready.set()
 
@@ -164,6 +171,11 @@ class ReplayCapture:
 
     def stats(self):
         return dict(skipped_late=self.skipped_late,published=len(self.delivery_ages),
+                    completed=self.completed,error=self.error,
+                    first_source_time=self.first_source_time,last_source_time=self.last_source_time,
+                    source_coverage_complete=(self.first_source_time is not None and self.last_source_time is not None
+                        and self.first_source_time-self.begin<=2*self.frame_interval
+                        and self.end-self.last_source_time<=2*self.frame_interval),
                     max_delivery_age=max(self.delivery_ages,default=0),
                     prefetch_underruns=self.prefetch_underruns,
                     p95_prefetch_seconds=float(np.percentile(self.prefetch_seconds,95)) if self.prefetch_seconds else None,
@@ -242,7 +254,11 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         changed=len(checks)==1 or checks[-2]['state']!=plan.state
         frames.append(image if save_frames and (sent or changed) else None)
     runner.record_warning=record
-    if native_size:capture.prepare()
+    if native_size:
+        # Preparation is outside the timed trial. Temporary raw frames avoid
+        # expensive compression/decompression and retain identical pixels/time.
+        capture.raw_spool=True
+        capture.prepare()
     capture.thread.start()
     # Native-frame disk prefetch happens before the source clock starts.
     # A slow cold read must not start the two-second live starvation check

@@ -12702,5 +12702,151 @@
       "run_history_unchanged": true,
       "desktop_shortcut": "0.3.0rc53"
     }
+  },
+  "offline_reliability_unreleased_2026_10_10": {
+    "date": "2026-10-10",
+    "status": "Unreleased source work; recording gate failed; installed 0.3.0rc53 unchanged.",
+    "previous_source_commit": "f8975daaedd27061549ec5c8d3f07d3e47429736",
+    "changes": [
+      "Require a complete repeated recording suite and comparison with the previous runtime before packaging; bind reports to runtime, assets, harness, environment, recording hashes, and fixed capture profile.",
+      "Score directional contact intervals, quiet-window taps, late or missing responses, producer and consumer coverage, open contacts, feed failures, and guard errors. Post-clip activity is unscorable.",
+      "Compare already failing cases for new missing responses, slower dispatch, extra out-of-window escape movement, and guard failures; baseline failure does not waive candidate acceptance.",
+      "Preserve detector source timestamps separately from camera projection; deduplicate worker observations and expire each registered warning layer independently.",
+      "Require temporal support for each floor component; confirmed geometry cannot authorize a separate raw warning component.",
+      "Detect death before generic screen guards during optional mob approaches, verify safe revival, and retry that same approach while preserving reward progress.",
+      "Add action-sensitive controller tests for revival, held-retreat cancellation, ignored reward clicks, quest turn-in counting, the fishing reward pause, and slower simulated followers."
+    ],
+    "automated_tests": {
+      "count": 626,
+      "seconds": 189.13,
+      "result": "PASS",
+      "evidence": "test-output/reliability/unit-tests-final.txt",
+      "sha256": "18f7d25865a1ea97bccb0c99171428c325452cb07058d6645cdb5d49e30593e3"
+    },
+    "recording_suite": {
+      "cases": 18,
+      "recordings": 10,
+      "required_trials_per_case": 3,
+      "profile": {
+        "max_fps": 20,
+        "direct_hold": true,
+        "combat_loop": false,
+        "source_delay": 0.18,
+        "native_size": [
+          900,
+          1600
+        ],
+        "live_diagnostics": true
+      },
+      "first_flash_target_seconds": 0.5,
+      "before_solid_margin_seconds": 0.25,
+      "manifest_sha256": "0204e2e633ec5df435d2ea222658fde8f525cbd79799481b60a7f64a58b7d581"
+    },
+    "diagnostic_replay": {
+      "execution": "18 cases per runtime with one trial each; six additional sequential matched Saris trials. No live emulator input.",
+      "scoring": "Original traces retained and rescored under final clip-boundary and comparison rules. This is diagnostic rescoring, not a new full execution or release report.",
+      "baseline_passes": 9,
+      "candidate_passes": 8,
+      "total_cases": 18,
+      "comparison": {
+        "regressions": [
+          {
+            "case": "algar",
+            "trial": 1,
+            "reasons": [
+              "More directional movement outside allowed windows"
+            ]
+          },
+          {
+            "case": "saris-oct7",
+            "trial": 1,
+            "reasons": [
+              "Previously passing case failed"
+            ]
+          },
+          {
+            "case": "ragmar-oct7",
+            "trial": 1,
+            "reasons": [
+              "More directional movement outside allowed windows"
+            ]
+          },
+          {
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "reasons": [
+              "First directional response over 150 ms later; repeat to assess scheduling variation"
+            ]
+          }
+        ],
+        "baseline_runtime": "e54a4fc56070f862c28c321ff444dc078fe7fe4c4ee7c0c7d57d87df34f8edf2"
+      },
+      "all_original_sources_unchanged": true,
+      "baseline_eldrin_overlap": "One short quest test overlapped the initial baseline Eldrin October 10 replay. Do not use that trial for precise performance comparisons.",
+      "evidence": "test-output/reliability/assessment.json",
+      "sha256": "826e7a0eed75d8316cb9b4ce1cfdec26a557330430e220ad2b631eb3c9d32f20"
+    },
+    "matched_saris": {
+      "saris-baseline": {
+        "first_inputs": [
+          203.14,
+          203.094,
+          203.172
+        ],
+        "conservative_delay_seconds": [
+          0.54,
+          0.494,
+          0.572
+        ],
+        "out_of_window_seconds": [
+          0.184,
+          0.06,
+          0.075
+        ],
+        "passed_trials": 0
+      },
+      "saris-candidate": {
+        "first_inputs": [
+          203.109,
+          203.125,
+          203.125
+        ],
+        "conservative_delay_seconds": [
+          0.509,
+          0.525,
+          0.525
+        ],
+        "out_of_window_seconds": [
+          0,
+          0,
+          0
+        ],
+        "passed_trials": 0
+      },
+      "comparison": {
+        "regressions": [],
+        "baseline_runtime": "e54a4fc56070f862c28c321ff444dc078fe7fe4c4ee7c0c7d57d87df34f8edf2"
+      }
+    },
+    "findings": [
+      "Candidate Saris dispatch remains 0.509-0.525 seconds after the earliest manually annotated onset, outside the 0.5-second acceptance target. The repeated baseline also crosses that boundary; the original single-trial pass-to-fail is not enough to establish a timing regression.",
+      "Algar and Ragmar continue remembered destinations longer in the candidate fixed-video replays. Original warning confirmations end earlier, so correcting source ages alone does not resolve stored-route behavior.",
+      "One Ed Van response was over 150ms later in the initial comparison. Repeated matched trials are needed before attributing this signal to a code change.",
+      "Both reviewed quiet spell/target-marker clips produced no escape inputs in the first full comparison.",
+      "The responsive retreat simulation settles after the slower followers clear and releases to Auto after fresh quiet observations; this does not settle the recorded map/perception concerns."
+    ],
+    "limitations": [
+      "Current full-suite replay evidence has only one trial per case and failing cases. It is not eligible for packaging.",
+      "Recordings do not respond to simulated inputs. Dispatch timing cannot establish Android response, actual retreat distance, follower clearance, damage avoided, or whole-dungeon reliability.",
+      "The replay profile observes warnings rather than running boss selection, skull checks, loot, revival, and dungeon repeats. Separate integration tests cover selected handoffs.",
+      "Explicit return-to-fight actions are reported separately from escape-window scoring; behavior beyond clip end is not scored.",
+      "The responsive simulation supplies reliable map/party perception and simple physics. Quest and fishing handoff simulations supply objective/catch outcomes.",
+      "No app build, installation, restart, live dungeon, or ticket use was performed."
+    ],
+    "next_offline_work": [
+      "Isolate stored-route continuation under lost map/progress evidence with action-sensitive tests before changing retreat thresholds.",
+      "Measure detection-to-dispatch latency and repeat Ed Van timing under matched conditions; keep the existing timing target.",
+      "Re-run the full repeated baseline/candidate comparison after focused changes, then package only if all gates pass."
+    ]
   }
 }

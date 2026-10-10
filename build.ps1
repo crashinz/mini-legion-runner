@@ -1,3 +1,4 @@
+param([Parameter(Mandatory=$true)][string]$ReplayReport)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 Set-Location -LiteralPath $root
@@ -10,6 +11,8 @@ if (-not (Test-Path -LiteralPath $python)) {
 if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
 & $python -m unittest discover -s tests -v
 if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+& $python reliability_gate.py verify $ReplayReport
+if ($LASTEXITCODE -ne 0) { throw 'Complete passing replay evidence for these exact sources is required before packaging' }
 & $python -m PyInstaller --noconfirm --clean --windowed --onedir --name 'Mini Legion Runner' --add-data 'assets;assets' --add-data 'GUIDE.html;.' app.py
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 Write-Output 'Built dist\Mini Legion Runner\Mini Legion Runner.exe'

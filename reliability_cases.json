@@ -1,0 +1,679 @@
+{
+  "schema": 1,
+  "release_repeats": 3,
+  "profile": {
+    "max_fps": 20,
+    "direct_hold": true,
+    "combat_loop": false,
+    "source_delay": 0.18,
+    "native_size": [
+      900,
+      1600
+    ],
+    "live_diagnostics": true
+  },
+  "profile_note": "20 fps combat source delivery with 180 ms source age and native frame dimensions. This is a combat observation replay, not interactive dungeon flow or Android movement.",
+  "cases": [
+    {
+      "file": "Screen Recording 2026-10-04 220746.mp4",
+      "crop": [
+        0,
+        38,
+        780,
+        1425
+      ],
+      "start": 0,
+      "end": 4.6,
+      "episodes": [
+        {
+          "onset": [
+            0.567,
+            0.6
+          ],
+          "end": 4.6
+        }
+      ],
+      "id": "sareal",
+      "label": "Sareal",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "b50df5d12e8f050c31e6ce921745a2b6072cfddfc647cdeefabdbaf6af6c1f3d"
+    },
+    {
+      "file": "Screen Recording 2026-10-04 221011.mp4",
+      "crop": [
+        0,
+        38,
+        780,
+        1425
+      ],
+      "start": 0,
+      "end": 9.7,
+      "episodes": [
+        {
+          "onset": [
+            5.9,
+            6.0
+          ],
+          "end": 9.7
+        }
+      ],
+      "id": "eldrin",
+      "label": "Eldrin",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "d0b6c8f6889394e8a4fda56e59bc2e8077a993574fffe73592e2bd33f75ce983"
+    },
+    {
+      "file": "Screen Recording 2026-10-04 215405.mp4",
+      "crop": [
+        0,
+        34,
+        784,
+        1428
+      ],
+      "start": 24,
+      "end": 63,
+      "episodes": [
+        {
+          "onset": [
+            30.833,
+            30.9
+          ],
+          "end": 37
+        },
+        {
+          "onset": [
+            55.867,
+            55.933
+          ],
+          "end": 62
+        }
+      ],
+      "id": "algar",
+      "label": "Algar",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "ea1a1d35cb2693400f52cc51bb29172e03ac03d056fe33e7e6cfdc477d03e508"
+    },
+    {
+      "file": "Screen Recording 2026-10-07 204820.mp4",
+      "crop": [
+        0,
+        0,
+        782,
+        1390
+      ],
+      "start": 77,
+      "end": 94,
+      "catalog_id": "S_f1001",
+      "transform": [
+        [
+          0.9974424552429667,
+          0,
+          0
+        ],
+        [
+          0,
+          0.9978417266187051,
+          0
+        ]
+      ],
+      "episodes": [],
+      "id": "kaelthar-effects-oct7",
+      "label": "Kaelthar effects Oct7",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "d8b4690d7cd8bc72e387fff6c39f483b4204f67c042679008b3330ce9a208d56"
+    },
+    {
+      "file": "Screen Recording 2026-10-07 204820.mp4",
+      "crop": [
+        0,
+        0,
+        782,
+        1390
+      ],
+      "start": 124,
+      "end": 137,
+      "catalog_id": "S_f1001",
+      "transform": [
+        [
+          0.9974424552429667,
+          0,
+          0
+        ],
+        [
+          0,
+          0.9978417266187051,
+          0
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            131.7,
+            131.8
+          ],
+          "end": 135,
+          "follow_through": 1.3
+        }
+      ],
+      "id": "zarcal-oct7",
+      "label": "Zarcal Oct7",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "d8b4690d7cd8bc72e387fff6c39f483b4204f67c042679008b3330ce9a208d56"
+    },
+    {
+      "file": "Screen Recording 2026-10-07 204820.mp4",
+      "crop": [
+        0,
+        0,
+        782,
+        1390
+      ],
+      "start": 199,
+      "end": 208,
+      "catalog_id": "S_f1001",
+      "transform": [
+        [
+          0.9974424552429667,
+          0,
+          0
+        ],
+        [
+          0,
+          0.9978417266187051,
+          0
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            202.6,
+            202.7
+          ],
+          "end": 205.5,
+          "follow_through": 1.3
+        }
+      ],
+      "id": "saris-oct7",
+      "label": "Saris Oct7",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "d8b4690d7cd8bc72e387fff6c39f483b4204f67c042679008b3330ce9a208d56"
+    },
+    {
+      "file": "Screen Recording 2026-10-07 204820.mp4",
+      "crop": [
+        0,
+        0,
+        782,
+        1390
+      ],
+      "start": 263,
+      "end": 305,
+      "catalog_id": "S_f1001",
+      "transform": [
+        [
+          0.9974424552429667,
+          0,
+          0
+        ],
+        [
+          0,
+          0.9978417266187051,
+          0
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            274.3,
+            274.4
+          ],
+          "end": 277,
+          "follow_through": 1.3
+        },
+        {
+          "onset": [
+            299.7,
+            299.8
+          ],
+          "end": 303,
+          "follow_through": 1.3
+        }
+      ],
+      "id": "ragmar-oct7",
+      "label": "Ragmar Oct7",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "d8b4690d7cd8bc72e387fff6c39f483b4204f67c042679008b3330ce9a208d56"
+    },
+    {
+      "file": "Screen Recording 2026-10-07 003106.mp4",
+      "crop": [
+        0,
+        0,
+        784,
+        1392
+      ],
+      "start": 0,
+      "end": 69,
+      "catalog_id": "S_f1003",
+      "transform": [
+        [
+          0.9948979591836735,
+          0,
+          0
+        ],
+        [
+          0,
+          0.9964080459770115,
+          0
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            20.7,
+            20.8
+          ],
+          "end": 24,
+          "follow_through": 1.3
+        },
+        {
+          "onset": [
+            46.367,
+            46.433
+          ],
+          "end": 53,
+          "follow_through": 1.3
+        }
+      ],
+      "id": "ed-van-oct7",
+      "label": "Ed Van Oct7",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d"
+    },
+    {
+      "file": "Screen Recording 2026-10-06 205159.mp4",
+      "crop": [
+        0,
+        0,
+        784,
+        1392
+      ],
+      "start": 388,
+      "end": 399,
+      "catalog_id": "S_f1003",
+      "transform": [
+        [
+          0.9948979591836735,
+          0,
+          0
+        ],
+        [
+          0,
+          0.9964080459770115,
+          0
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            391.933,
+            392.0
+          ],
+          "end": 399
+        }
+      ],
+      "id": "harrfka-dim-mine",
+      "label": "Harrfka Dim Mine",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "8737fd723f3652c9326dc007a4d0e11d890f73e2e3f5c744907a9e52607dc30b"
+    },
+    {
+      "file": "Screen Recording 2026-10-06 203243.mp4",
+      "crop": [
+        0,
+        0,
+        788,
+        1390
+      ],
+      "start": 224,
+      "end": 234,
+      "transform": [
+        [
+          0.993656758,
+          -2.8628921e-05,
+          -2.95469236
+        ],
+        [
+          -3.31618212e-06,
+          0.99425385,
+          1.00558737
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            227.833,
+            227.9
+          ],
+          "end": 234
+        }
+      ],
+      "id": "vexis-oct6",
+      "label": "Vexis Oct6",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "729c64eb8b9da7c7ac412a4102171371e4a5de23217f6bed37017825c8ef26ee"
+    },
+    {
+      "file": "Screen Recording 2026-10-06 203243.mp4",
+      "crop": [
+        0,
+        0,
+        788,
+        1390
+      ],
+      "start": 310,
+      "end": 323,
+      "transform": [
+        [
+          0.993656758,
+          -2.8628921e-05,
+          -2.95469236
+        ],
+        [
+          -3.31618212e-06,
+          0.99425385,
+          1.00558737
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            316.8,
+            316.9
+          ],
+          "end": 323
+        }
+      ],
+      "id": "algar-oct6",
+      "label": "Algar Oct6",
+      "annotation": "Manual first-visible onset intervals inherited from frame review; a movement command is not escape proof.",
+      "sha256": "729c64eb8b9da7c7ac412a4102171371e4a5de23217f6bed37017825c8ef26ee"
+    },
+    {
+      "id": "sareal-second-oct10",
+      "label": "sareal-second-oct10",
+      "file": "Screen Recording 2026-10-10 153005.mp4",
+      "sha256": "c7fdd7ac87894125fb085e60b1fc2018f270a85c6fd9fa046338bb86d0dc243c",
+      "crop": [
+        0,
+        0,
+        580,
+        1028
+      ],
+      "start": 68,
+      "end": 88,
+      "catalog_id": "f1002",
+      "transform": [
+        [
+          1.3373712128870543,
+          -0.0016251141457292021,
+          1.4144391308960762
+        ],
+        [
+          0.0016251141457292021,
+          1.3373712128870543,
+          -2.278260367561943
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            68,
+            68
+          ],
+          "end": 88
+        }
+      ],
+      "annotation_kind": "before-solid",
+      "annotation": "Coarse solid-fill times from independent frame review recorded in VALIDATION.json rc53. No exact first-flash annotation; this checks dispatch before fill, not 0.5 second reaction speed.",
+      "solid_at": 85,
+      "reaction_limit": 16.75,
+      "forbidden_windows": [
+        [
+          68,
+          80
+        ]
+      ]
+    },
+    {
+      "id": "eldrin-oct10",
+      "label": "eldrin-oct10",
+      "file": "Screen Recording 2026-10-10 153005.mp4",
+      "sha256": "c7fdd7ac87894125fb085e60b1fc2018f270a85c6fd9fa046338bb86d0dc243c",
+      "crop": [
+        0,
+        0,
+        580,
+        1028
+      ],
+      "start": 569,
+      "end": 582,
+      "catalog_id": "f1002",
+      "transform": [
+        [
+          1.3373712128870543,
+          -0.0016251141457292021,
+          1.4144391308960762
+        ],
+        [
+          0.0016251141457292021,
+          1.3373712128870543,
+          -2.278260367561943
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            569,
+            569
+          ],
+          "end": 582
+        }
+      ],
+      "annotation_kind": "before-solid",
+      "annotation": "Coarse solid-fill times from independent frame review recorded in VALIDATION.json rc53. No exact first-flash annotation; this checks dispatch before fill, not 0.5 second reaction speed.",
+      "solid_at": 577,
+      "reaction_limit": 7.75
+    },
+    {
+      "id": "vorgath-oct10",
+      "label": "vorgath-oct10",
+      "file": "Screen Recording 2026-10-10 153005.mp4",
+      "sha256": "c7fdd7ac87894125fb085e60b1fc2018f270a85c6fd9fa046338bb86d0dc243c",
+      "crop": [
+        0,
+        0,
+        580,
+        1028
+      ],
+      "start": 815,
+      "end": 827,
+      "catalog_id": "f1002",
+      "transform": [
+        [
+          1.3373712128870543,
+          -0.0016251141457292021,
+          1.4144391308960762
+        ],
+        [
+          0.0016251141457292021,
+          1.3373712128870543,
+          -2.278260367561943
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            815,
+            815
+          ],
+          "end": 827
+        }
+      ],
+      "annotation_kind": "before-solid",
+      "annotation": "Coarse solid-fill times from independent frame review recorded in VALIDATION.json rc53. No exact first-flash annotation; this checks dispatch before fill, not 0.5 second reaction speed.",
+      "solid_at": 823,
+      "reaction_limit": 7.75
+    },
+    {
+      "id": "vexis-oct10",
+      "label": "vexis-oct10",
+      "file": "Screen Recording 2026-10-10 153005.mp4",
+      "sha256": "c7fdd7ac87894125fb085e60b1fc2018f270a85c6fd9fa046338bb86d0dc243c",
+      "crop": [
+        0,
+        0,
+        580,
+        1028
+      ],
+      "start": 971,
+      "end": 984,
+      "catalog_id": "f1002",
+      "transform": [
+        [
+          1.3373712128870543,
+          -0.0016251141457292021,
+          1.4144391308960762
+        ],
+        [
+          0.0016251141457292021,
+          1.3373712128870543,
+          -2.278260367561943
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            971,
+            971
+          ],
+          "end": 984
+        }
+      ],
+      "annotation_kind": "before-solid",
+      "annotation": "Coarse solid-fill times from independent frame review recorded in VALIDATION.json rc53. No exact first-flash annotation; this checks dispatch before fill, not 0.5 second reaction speed.",
+      "solid_at": 979,
+      "reaction_limit": 7.75
+    },
+    {
+      "id": "algar-oct10",
+      "label": "algar-oct10",
+      "file": "Screen Recording 2026-10-10 153005.mp4",
+      "sha256": "c7fdd7ac87894125fb085e60b1fc2018f270a85c6fd9fa046338bb86d0dc243c",
+      "crop": [
+        0,
+        0,
+        580,
+        1028
+      ],
+      "start": 1218,
+      "end": 1230,
+      "catalog_id": "f1002",
+      "transform": [
+        [
+          1.3373712128870543,
+          -0.0016251141457292021,
+          1.4144391308960762
+        ],
+        [
+          0.0016251141457292021,
+          1.3373712128870543,
+          -2.278260367561943
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            1218,
+            1218
+          ],
+          "end": 1230
+        }
+      ],
+      "annotation_kind": "before-solid",
+      "annotation": "Coarse solid-fill times from independent frame review recorded in VALIDATION.json rc53. No exact first-flash annotation; this checks dispatch before fill, not 0.5 second reaction speed.",
+      "solid_at": 1225,
+      "reaction_limit": 6.75
+    },
+    {
+      "id": "ed-van-second-oct10",
+      "label": "ed-van-second-oct10",
+      "file": "Screen Recording 2026-10-10 133922.mp4",
+      "sha256": "613ab23f8045a38918bd7431aff0b99200cc71d1d998e894cc5b9ef169531d92",
+      "crop": [
+        0,
+        0,
+        572,
+        1034
+      ],
+      "start": 832,
+      "end": 843,
+      "catalog_id": "f1003",
+      "transform": [
+        [
+          1.335558594457888,
+          -0.0005689302534243196,
+          3.687446714098935
+        ],
+        [
+          0.0005689302534243196,
+          1.335558594457888,
+          8.004284266484584
+        ]
+      ],
+      "episodes": [
+        {
+          "onset": [
+            832,
+            832
+          ],
+          "end": 843
+        }
+      ],
+      "annotation_kind": "before-solid",
+      "annotation": "Coarse solid-fill times from independent frame review recorded in VALIDATION.json rc53. No exact first-flash annotation; this checks dispatch before fill, not 0.5 second reaction speed.",
+      "solid_at": 838,
+      "reaction_limit": 5.75
+    },
+    {
+      "id": "zarcal-quiet-oct10",
+      "label": "zarcal-quiet-oct10",
+      "file": "Screen Recording 2026-10-10 132134.mp4",
+      "sha256": "51bdf0cd44223038433f1475111587f916f0717cbea395d09cc7f3a5e6c6869e",
+      "crop": [
+        0,
+        0,
+        576,
+        1024
+      ],
+      "start": 132,
+      "end": 148,
+      "catalog_id": "f1001",
+      "transform": [
+        [
+          1.339534815425882,
+          0.0009672339107730366,
+          3.7654851511944054
+        ],
+        [
+          -0.0009672339107730366,
+          1.339534815425882,
+          -0.5732259673680582
+        ]
+      ],
+      "episodes": [],
+      "annotation_kind": "quiet",
+      "annotation": "Reviewed quiet tail after Zarcal warning; no escape movement expected."
+    }
+  ]
+}
