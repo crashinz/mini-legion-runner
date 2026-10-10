@@ -69,7 +69,7 @@ class NewMapTests(unittest.TestCase):
             if minimum:self.assertGreaterEqual(count,minimum)
             else:self.assertEqual(count,0)
 
-    def test_staging_renews_one_held_contact_and_releases_at_stop(self):
+    def test_staging_keeps_one_contact_through_arrival_and_gather_then_releases(self):
         import threading,time
         from legion.engine import Runner
         from test_runner import config,Device,FastControl
@@ -93,6 +93,14 @@ class NewMapTests(unittest.TestCase):
         actions=[c.args[0] for c in capture.joystick_touch.call_args_list]
         self.assertEqual(actions[0],0);self.assertEqual(actions[-1],1)
         self.assertEqual(actions.count(0),1);self.assertGreaterEqual(actions.count(2),3)
+        # Arrival centres the existing floating base; it does not release,
+        # re-detect another centre, or keep steering past the reached stop.
+        contact=capture.joystick_touch.call_args_list[0].args[1:]
+        centered=[i for i,c in enumerate(capture.joystick_touch.call_args_list)
+                  if c.args[0]==2 and c.args[1:]==contact]
+        self.assertGreaterEqual(len(centered),2)
+        for call in capture.joystick_touch.call_args_list[centered[0]:-1]:
+            self.assertEqual(call.args,(2,*contact))
         self.assertFalse(device.swipes or device.taps);self.assertIsNone(runner.held_joystick)
 
     def test_three_maps_and_hero_variants_select_distinct_assets(self):
@@ -287,6 +295,61 @@ class GatherTests(unittest.TestCase):
 
 
 class MobClearTests(unittest.TestCase):
+    def test_go_handoff_approach_and_gather_share_contact_then_combat_releases(self):
+        import threading,time
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        class Clock(FastControl):
+            elapsed=0.
+            def active_time(self):self.elapsed+=.25;return self.elapsed
+        image=scene();events=[];ctrl=Clock()
+        capture=SimpleNamespace(joystick=True,stopped=threading.Event(),status=None,
+            joystick_touch=Mock(side_effect=lambda *a:events.append((ctrl.elapsed,a))),
+            latest=lambda **kw:(image,time.monotonic()),close=Mock())
+        class VideoDevice(Device):
+            def start_capture(self,size):return capture
+        cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
+        device=VideoDevice([image]);runner=Runner(device,cfg,ctrl);runner.panel_policy.hidden=True
+        runner.ensure_combat_screen=Mock();runner.restore_boss_panel=Mock()
+        runner.start_encounter=Mock(return_value=object())
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(image))
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
+        points=iter([(390,500),(390,570),(390,640),(390,750)])
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.LeaderPosition.locate',side_effect=lambda *a:next(points,(390,750))),\
+             patch('legion.preclear.enemy_bars',side_effect=lambda *a,**kw:2 if ctrl.elapsed<8 else 0),\
+             patch('legion.preclear.near_staging',return_value=False),\
+             patch('legion.leader.read_coordinates',return_value=(6,12)),\
+             patch('legion.preclear.approaching_staging',return_value=True),\
+             patch('legion.joystick.joystick_center',side_effect=[(390,967)]) as center:
+            self.assertTrue(runner.clear_approach(0))
+        runner.start_encounter.assert_called_once_with(0);center.assert_called_once()
+        actions=[args[0] for _,args in events]
+        self.assertEqual(actions.count(0),1);self.assertEqual(actions.count(1),1)
+        self.assertEqual(actions[-1],1)
+        # Release happens while enemies remain, so held movement cannot stop
+        # Auto from fighting them; no position correction restarts the touch.
+        self.assertLess(events[-1][0],8)
+        self.assertGreaterEqual(sum(args==(2,390.,967.) for _,args in events),3)
+        self.assertFalse(device.swipes or device.taps)
+
+    def test_arrival_gathers_once_then_combat_drift_does_not_restart_steering(self):
+        state=MobClearance([2000,1000]);state.travel_to([1000,1000])
+        self.assertEqual(state.update([1000,1000],1,3),'stop')
+        state.input_stopped(1)
+        self.assertTrue(state.gathering(2.9))
+        self.assertEqual(state.update([1100,1000],2.9,3),'settle')
+        self.assertFalse(state.gathering(3))
+        for t in (3,8,12,25):
+            self.assertEqual(state.update([1250,1000],t,2),'fight')
+            self.assertIsNone(state.clear_since)
+            self.assertEqual(state.stopped_at,1)
+        # Once combat ends, recover the stop if needed, then still require
+        # quiet enemy observations. Fighting never implies clearance.
+        self.assertEqual(state.update([1250,1000],26,0),'return')
+        self.assertEqual(state.update([1000,1000],27,0),'settle')
+        self.assertEqual(state.update([1000,1000],30,0),'cleared')
+
     def test_go_handoff_anticipates_motion_but_rejects_stale_or_implausible_readings(self):
         from legion.preclear import approaching_staging
         stop=np.array([1200,0])

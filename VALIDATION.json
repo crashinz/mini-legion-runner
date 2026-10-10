@@ -10886,5 +10886,249 @@
       "executable_sha256": "531cb345fbdb229f4ef0658f7914e4e86289404a808c2d83fc727a6f10cbc599",
       "archive_sha256": "c78878d5d2bd7c3a1306d1eafdde1c290bc30485a193463859bb7ca125aea2ad"
     }
+  },
+  "snakebog_retreat_and_mob_hold_0.3.0rc47": {
+    "recording": "Screen Recording 2026-10-10 104443.mp4",
+    "recording_transform": {
+      "inliers": 1188,
+      "median_error_pixels": 0.177,
+      "affine": [
+        [
+          1.3378913595624915,
+          5.634545518553569e-05,
+          -1.286159152045493
+        ],
+        [
+          -8.070737930105675e-05,
+          1.3387940927262738,
+          1.465837329745185
+        ]
+      ]
+    },
+    "observed_rc46_run": {
+      "catalog": "f1002",
+      "mode": "normal Snakebog, solo",
+      "finished": "2026-10-10 10:44:36 America/Chicago",
+      "manual_intervention": "Reopened DG Goal after Liora; the runner verified the skull at 10:35:55 and rewards at 10:36:08, then completed the remaining bosses.",
+      "not_unaided_success": true,
+      "stall_cause": "Remembered blocked retreat vetoed the skull inspection after more than 50 seconds without a boss HUD or new warning.",
+      "movement_cause": "Old escape goals continued steering for about 13-22 seconds on Thalion, Eldrin and Vorgath. Arrival drift could restart goal chasing."
+    },
+    "changes": [
+      "Old retreat permits only guarded skull inspection: previously seen boss, six seconds absent HUD, three seconds fresh quiet checks after movement grace, and no framed battlefield enemy. Two skull observations still establish defeat.",
+      "Old retreat steering ends after six seconds and centred hold after eight when no confirmed warning occurred for 2.5 seconds. Reached escape points remain complete despite later drift. A new confirmed warning starts another escape window.",
+      "Do not force a return to an old hazard that is offscreen. Retain return verification and release movement to existing Auto.",
+      "Clear mobs retains the floating joystick origin and one contact through Go handoff, final approach and two-second centred gathering pause while fresh position remains available.",
+      "Release movement once for mob combat; visible enemies suppress position corrections during fighting. Never call mobs defeated from elapsed time alone."
+    ],
+    "tests": {
+      "count": 546,
+      "seconds": 167.302,
+      "result": "passed",
+      "mob_clearance_focused": "43 tests passed, 11.640 seconds",
+      "new_regressions": [
+        "Liora stall fixture and quiet skull inspection",
+        "Living enemy bars still block old-retreat inspection after movement release",
+        "Expired escape and fresh long-cast/new-warning handling",
+        "Completed arrival remains complete after drift",
+        "One joystick contact through Go handoff and gather, one release for combat",
+        "Combat drift does not restart position corrections"
+      ]
+    },
+    "replays": [
+      {
+        "boss": "thalion",
+        "first_input": 332.4220000000205,
+        "last_input": 338.09399999980815,
+        "directional_intervals": [
+          [
+            332.485,
+            333.282
+          ],
+          [
+            333.766,
+            335.625
+          ],
+          [
+            335.797,
+            338.282
+          ]
+        ],
+        "reasons": [
+          "Retreat steering complete; briefly holding position through the warning window.",
+          "Old retreat ended; movement released to existing Auto. Forced return remains unverified."
+        ],
+        "guards": [
+          {
+            "seconds": 31.666666666744277,
+            "reason": "Combat screen or collapsed DG Goal control is covered; waiting."
+          }
+        ],
+        "scanner": {
+          "frames": 287,
+          "confirmed_frames": 3,
+          "confirmation_sources": {
+            "ring": 1,
+            "floor": 2,
+            "fragment": 1
+          },
+          "map_frames": 242,
+          "map_rejections": {
+            "no-reference": 10,
+            "scenery-track-lost": 31,
+            "expired-reference": 4
+          },
+          "health_readable_frames": 100,
+          "checks_per_second": 8.7,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 496,
+          "max_delivery_age": 0.196333333151415,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06586254999274388,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "boss": "eldrin",
+        "first_input": 428.3120000001509,
+        "last_input": 434.280999999959,
+        "directional_intervals": [
+          [
+            428.312,
+            430.234
+          ],
+          [
+            432.265,
+            433.625
+          ],
+          [
+            434.281,
+            434.437
+          ]
+        ],
+        "reasons": [
+          "Retreat steering complete; briefly holding position through the warning window.",
+          "Old retreat ended; movement released to existing Auto. Forced return remains unverified."
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 294,
+          "confirmed_frames": 10,
+          "confirmation_sources": {
+            "ring": 7,
+            "floor": 3,
+            "fragment": 1
+          },
+          "map_frames": 229,
+          "map_rejections": {
+            "no-reference": 6,
+            "scenery-track-lost": 36,
+            "expired-reference": 23
+          },
+          "health_readable_frames": 96,
+          "checks_per_second": 9.2,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 481,
+          "max_delivery_age": 0.1976666667032987,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.0625969001557678,
+          "p95_delivery_age": 0.19233333319425583
+        }
+      },
+      {
+        "boss": "vorgath",
+        "first_input": 534.2339999999385,
+        "last_input": 538.530999999959,
+        "directional_intervals": [
+          [
+            534.234,
+            538.672
+          ]
+        ],
+        "reasons": [
+          "Retreat steering complete; briefly holding position through the warning window.",
+          "Old retreat ended; movement released to existing Auto. Forced return remains unverified."
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 308,
+          "confirmed_frames": 15,
+          "confirmation_sources": {
+            "ring": 12,
+            "fragment": 3,
+            "floor": 3
+          },
+          "map_frames": 218,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 61,
+            "expired-reference": 25
+          },
+          "health_readable_frames": 95,
+          "checks_per_second": 9.3,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 496,
+          "max_delivery_age": 0.19833333347924054,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06591800000751391,
+          "p95_delivery_age": 0.19183333328692243
+        }
+      }
+    ],
+    "replay_guard_review": "Thalion at recording 357.667s shows the chest after defeat and a yellow pointer covering the collapsed DG Goal icon; the single screen guard withheld input. No Eldrin or Vorgath guards.",
+    "limitations": [
+      "Recorded motion cannot respond to simulated input. These checks prove bounded dispatch and contact sequencing, not live Android movement or whole-party avoidance.",
+      "Thalion and Eldrin still have route/visibility gaps between some directional intervals; safety freshness and lost-route release remain unchanged.",
+      "Clear mobs still releases if position or fresh video is unavailable, and skips an optional unverified stop after its existing bounded recovery. A continuous contact is conditional on fresh verified frames.",
+      "No new dungeon entry was used to validate rc47. Its complete live dungeon flow and mob gathering need supervised confirmation."
+    ],
+    "packaging": {
+      "version": "0.3.0rc47",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1226,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc47",
+      "executable_sha256": "eeff8dad93b920d05feab5df16349247beb638a3f006009ebc1775e11669af26",
+      "archive_sha256": "f782d17396510dbb00f00c9b7afc9d7f4639eb744c0ab0548f66a5f298b2784d"
+    }
   }
 }

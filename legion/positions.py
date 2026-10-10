@@ -127,6 +127,11 @@ class PositionController:
         self.fight_input_seconds=0.
         self.return_clear_since=None;self.return_checked_at=None
 
+    def retreat_expired(self,now,hold=False):
+        """Old route memory alone must not keep issuing movement forever."""
+        return (self.phase=='escape' and self.phase_at is not None and self.warning_at is not None
+                and now-self.phase_at>=(8 if hold else 6) and now-self.warning_at>=2.5)
+
     def return_area_clear(self,image,view,observed,now):
         """Require visible, quiet ground at the old hazard, not just at the leader."""
         if self.return_checked_at is None or now-self.return_checked_at>.75:
@@ -207,7 +212,8 @@ class PositionController:
                 if prepared:self.prepared_profile=prepared
         if confirmed:
             self.return_clear_since=None
-            if self.phase!='escape':self.phase_at=now;self.arrived_at=None;self.gather_at=None
+            if self.phase!='escape' or self.retreat_expired(now):
+                self.phase_at=now;self.arrived_at=None;self.gather_at=None
             self.phase='escape'
             # Retained flicker evidence may steer through a brief off phase,
             # but must not restart the follower hold on every remembered frame.
@@ -237,6 +243,18 @@ class PositionController:
                 self.phase='fight' if self.profile else 'idle'
                 self.phase_at=now;self.arrived_at=None;self.auto_goal=None
                 self.fight_input_seconds=0.
+        settled=(self.phase=='escape' and self.arrived_at is not None and now-self.arrived_at>1.2)
+        if not confirmed and (settled or self.retreat_expired(now)):
+            # Failure to see the old hazard clear blocks a forced return. It is
+            # not permission to chase its escape point back and forth forever.
+            # End directional input first, then the short centred hold. Leave
+            # Auto unchanged and continue watching for a genuinely new warning.
+            if plan.state=='checking':return plan
+            holding=not self.retreat_expired(now,hold=True)
+            return DodgePlan('holding' if holding else 'clear',plan.danger,plan.anchor,
+                reason=('Retreat steering complete; briefly holding position through the warning window.' if holding else
+                        'Old retreat ended; movement released to existing Auto. Forced return remains unverified.'),
+                party=plan.party,screen_to_map=view.screen_to_map,purpose='wait')
         if self.phase=='idle' or (self.phase=='fight' and plan.state!='clear'):return plan
         goal=(self.profile.get(self.phase) if self.profile else self.auto_goal)
         if goal is None:return plan

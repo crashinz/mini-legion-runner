@@ -12,6 +12,68 @@ from test_runner import config,Device,FastControl,fixture
 from test_avoidance import scene,PANEL
 
 
+class StaleRetreatInspectionTests(unittest.TestCase):
+    def test_live_stall_frame_has_no_boss_hud_and_exposes_goal_control(self):
+        image=Image.open(Path(__file__).parent/'fixtures/snakebog-post-liora-stall.png')
+        self.assertTrue(dungeon_visible(image));self.assertFalse(boss_bar(image))
+        self.assertIsNotNone(control(image,PANEL,'expand'))
+
+    def test_quiet_inspection_respects_warning_motion_video_and_boss_return(self):
+        policy=PanelPolicy();policy.update(True,0,boss=True);policy.changed(True,0)
+        policy.update(False,.5,boss=False)
+        for now in np.arange(.5,6.5,.5):
+            self.assertFalse(policy.stale_retreat_inspection(now,False,True))
+        self.assertTrue(policy.stale_retreat_inspection(6.5,False,True))
+        self.assertFalse(policy.stale_retreat_inspection(7,True,True))
+        for now in (7.5,8,8.5,9,9.5,10):self.assertFalse(policy.stale_retreat_inspection(now,False,True))
+        self.assertTrue(policy.stale_retreat_inspection(10.5,False,True))
+        self.assertFalse(policy.stale_retreat_inspection(11,False,False))
+        self.assertFalse(policy.stale_retreat_inspection(20,False,True))
+        policy.dodge_input(20)
+        self.assertFalse(policy.stale_retreat_inspection(21,False,True))
+        policy.update(True,22,boss=True)
+        self.assertFalse(policy.stale_retreat_inspection(22,False,True))
+        policy.begin_encounter()
+        self.assertIsNone(policy.inspection_quiet_since)
+
+    def test_stale_retreat_opens_list_and_requires_two_skulls_to_finish(self):
+        from types import SimpleNamespace
+        image=Image.open(Path(__file__).parent/'fixtures/snakebog-post-liora-stall.png')
+        cfg=config();cfg['avoidance_mode']='Dodge'
+        runner=Runner(Device([image]),cfg,FastControl())
+        now=[10.];runner.control.active_time=lambda:now[0]
+        runner.panel_policy.update(True,9,boss=True);runner.panel_policy.changed(True,9)
+        def screen():
+            now[0]+=.5
+            self.assertLess(now[0],20,'Old retreat still blocks skull inspection')
+            runner.capture_started=now[0];return image
+        runner.screen=screen;runner.ensure_combat_screen=Mock()
+        runner.observe_warning=Mock(return_value=SimpleNamespace(state='blocked'))
+        runner.visible=Mock(return_value={1:object()});runner.row_status=Mock(return_value=('skull',None))
+        runner.seek=Mock();runner.wait_combat_frame=Mock()
+        def toggle(im,kind,**kw):
+            self.assertEqual(kind,'expand');self.assertGreaterEqual(now[0],16.5)
+            runner.panel_policy.changed(False,now[0]);return True
+        runner.toggle_boss_panel=Mock(side_effect=toggle)
+        with patch('legion.engine.time.monotonic',side_effect=lambda:now[0]):runner.wait_with_avoidance(1)
+        runner.toggle_boss_panel.assert_called_once();self.assertEqual(runner.row_status.call_count,2)
+        runner.seek.assert_not_called();self.assertFalse(runner.adb.taps or runner.adb.swipes)
+
+    def test_living_battlefield_enemy_still_blocks_stale_retreat_inspection(self):
+        from types import SimpleNamespace
+        for state in ('blocked','clear'):
+            runner=Runner(Device([scene()]),config(),FastControl());runner.avoidance_mode='Dodge'
+            runner.positioning=SimpleNamespace(phase='escape')
+            runner.panel_policy.hidden=True;runner.panel_policy.boss_seen=True
+            runner.ensure_combat_screen=Mock();runner.observe_warning=Mock(return_value=SimpleNamespace(state=state))
+            runner.panel_policy.update=Mock(return_value='expand')
+            runner.panel_policy.stale_retreat_inspection=Mock(return_value=True)
+            runner.toggle_boss_panel=Mock();runner.wait_combat_frame=Mock(side_effect=Stopped)
+            with patch('legion.engine.boss_bar',return_value=False),patch('legion.preclear.enemy_bars',return_value=1):
+                with self.assertRaises(Stopped):runner.wait_with_avoidance(1)
+            runner.toggle_boss_panel.assert_not_called()
+
+
 class CombatPanelTests(unittest.TestCase):
     def test_failed_go_is_retried_for_same_boss_but_never_during_warning_or_enemy(self):
         from types import SimpleNamespace

@@ -20,6 +20,39 @@ def scene():
 
 
 class PositionTests(unittest.TestCase):
+    def test_old_offscreen_hazard_stops_steering_without_authorizing_return(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,0,warning_seen=0)
+        clear=DodgePlan('clear',np.zeros_like(danger),(200,500))
+        shifted=MapView(np.float64([[1,0,1000],[0,1,0]]),view.walkable,30,0,view.background)
+        for t in (6,6.5,7,7.5):
+            result=controller.update(image,clear,shifted,t)
+            self.assertEqual(result.state,'holding');self.assertIsNone(result.destination)
+        for t in (8,9,15,60):
+            result=controller.update(image,clear,shifted,t)
+            self.assertEqual(result.state,'clear');self.assertIsNone(result.destination)
+            self.assertEqual(controller.phase,'escape');self.assertNotEqual(result.purpose,'fight')
+            self.assertTrue(controller.retreat_expired(t,hold=True))
+        # A real new warning starts a fresh escape window rather than inheriting
+        # the already exhausted time budget from the preceding cast.
+        controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,61,warning_seen=61)
+        self.assertEqual(controller.phase_at,61);self.assertFalse(controller.retreat_expired(62))
+
+    def test_new_warning_evidence_keeps_a_long_cast_escape_active(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        for t in range(10):
+            controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,t,warning_seen=t)
+            self.assertFalse(controller.retreat_expired(t,hold=True))
+
+    def test_arrival_stays_complete_when_character_drifts_outside_arrival_radius(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,0)
+        controller.update(image,DodgePlan('clear',np.zeros_like(danger),(200,500)),view,1)
+        result=controller.update(image,DodgePlan('clear',np.zeros_like(danger),(260,500)),view,2.3)
+        self.assertEqual(result.state,'holding');self.assertIsNone(result.destination)
     def test_map_outage_does_not_spend_fight_position_input_budget(self):
         image,view,nav=scene()
         controller=PositionController(PANEL,nav,{'fight':[500,450],'escape':[500,350]},gather_enabled=True)

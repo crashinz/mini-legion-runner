@@ -17,7 +17,10 @@ class HeldJoystickTests(unittest.TestCase):
     def test_retreat_wait_centres_same_contact_and_still_requires_fresh_pixels(self):
         runner=Runner(Device([]),config(),FastControl())
         runner.avoidance_mode='Dodge';runner.held_joystick=self.hold
-        runner.positioning=SimpleNamespace(phase='escape',last_escape_input=9.8,warning_at=9.8)
+        from legion.positions import PositionController
+        runner.positioning=PositionController(None,None)
+        runner.positioning.phase='escape';runner.positioning.phase_at=9.8
+        runner.positioning.last_escape_input=9.8;runner.positioning.warning_at=9.8
         runner.native_size=(780,1387);runner.capture_started=9.9
         image=Image.new('RGB',(780,1387))
         self.hold.steer((390,965),(450,965),9.9,'escape')
@@ -26,6 +29,8 @@ class HeldJoystickTests(unittest.TestCase):
             self.assertEqual([c.args[0] for c in self.capture.joystick_touch.call_args_list],[0,2,2])
             self.assertEqual(self.capture.joystick_touch.call_args.args,(2,390.,965.))
             runner.capture_started=9.
+            self.assertFalse(runner.hold_retreat_position(image))
+            runner.capture_started=9.9;runner.positioning.phase_at=0;runner.positioning.warning_at=5
             self.assertFalse(runner.hold_retreat_position(image))
             runner.capture_started=9.9;runner.positioning.phase='fight'
             self.assertFalse(runner.hold_retreat_position(image))

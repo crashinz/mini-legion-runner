@@ -923,6 +923,7 @@ class Runner:
         if (self.avoidance_mode!='Dodge' or not self.held_joystick or not position or
                 position.phase!='escape' or position.last_escape_input is None or
                 position.warning_at is None or time.monotonic()-position.warning_at>8):return False
+        if position.retreat_expired(time.monotonic(),hold=True):return False
         if time.monotonic()-self.capture_started>.4:return False
         from .joystick import joystick_center
         from .capture import InputNotReady
@@ -1012,7 +1013,11 @@ class Runner:
             enemies=boss_visible or (enemy_bars(image,None if hidden else self.cfg['panel']) if not self.panel_policy.boss_seen else 0)
             action=self.panel_policy.update(enemies,time.monotonic(),boss=boss_visible,framed_enemies=True)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
-            warning_pending=getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
+            warning_pending=(getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
+                or getattr(self.positioning,'phase',None)=='escape')
+            inspect_retreat=self.panel_policy.stale_retreat_inspection(
+                time.monotonic(),recent_warning or self.fast_warning_mask is not None or getattr(plan,'state',None)=='checking',
+                time.monotonic()-self.capture_started<=.4)
             # A Go click is not proof that travel started. Revalidate this same
             # row after sustained inactivity, never during enemies or a retreat.
             approach_idle=(not self.panel_policy.boss_seen and not enemies and not hidden
@@ -1030,8 +1035,15 @@ class Runner:
                     # new Go, just as for the first approach or a safe revival.
                     raise RunError(f'Boss {index+1}: Go retried; refreshing encounter monitoring.')
             else:approach_idle_since=None
-            if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and not warning_pending and self.fast_warning_mask is None:
+            can_inspect=action=='expand' and inspect_retreat
+            if can_inspect and warning_pending:
+                # A dodge can deselect a living boss, hiding only its top HUD.
+                # Framed battlefield HP bars still mean combat is in progress.
+                can_inspect=enemy_bars(image,None if hidden else self.cfg['panel'])==0
+            if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and (not warning_pending or can_inspect) and self.fast_warning_mask is None:
                 if self.toggle_boss_panel(image,action,deferred=True):
+                    if warning_pending and can_inspect:
+                        self.log(f'Boss {index+1}: boss bar absent and fresh warning checks quiet; reopening DG Goal to verify the skull despite an unfinished retreat.')
                     consecutive=missing=0
                     continue
             missing=missing+1 if not hidden and index not in visible else 0
@@ -1376,7 +1388,15 @@ class Runner:
                     self.control.check()
                     if center is not None and time.monotonic()-self.capture_started<=.9:
                         factor=self.native_size[0]/780
-                        self.adb.swipe(*(float(v)*factor for v in (*center,*center)),625)
+                        if self.held_joystick:
+                            from .capture import InputNotReady
+                            contact=tuple(float(v)*factor for v in center)
+                            try:sent=self.held_joystick.steer(contact,contact,self.capture_started,'preclear')
+                            except InputNotReady:
+                                self.held_joystick.release();sent=False
+                            if not sent:
+                                self.control.wait(.05);continue
+                        else:self.adb.swipe(*(float(v)*factor for v in (*center,*center)),625)
                         self.control.check();go_travel=False
                         leader=LeaderPosition(max_gap=1.5)
                         self.log(f'Boss {index+1}: stopped Go near the mob stop; using joystick for the final approach.' if close else
@@ -1438,9 +1458,10 @@ class Runner:
                 bar_details={}
                 enemies=enemy_bars(image,panel,details=bar_details)
                 phase=state.update(world,now,enemies)
-                if self.held_joystick and phase not in ('stop','return'):
+                gathering=phase=='settle' and state.gathering(now) and self.held_joystick is not None
+                if self.held_joystick and phase not in ('stop','return') and not gathering:
                     self.held_joystick.release()
-                if phase=='settle' and world is not None and now-last_status>=5:
+                if phase in ('settle','fight') and world is not None and now-last_status>=5:
                     self.log(f"Mob stop: waiting for trailing mobs; {enemies} enemy bar(s), "
                              f"{bar_details.get('friendly_pets',0)} recognized pet bar(s) ignored.")
                     last_status=now
@@ -1450,7 +1471,7 @@ class Runner:
                 if phase=='cleared':
                     self.log(f'Boss {index+1}: waited for trailing mobs and saw no framed enemy HP bars for three seconds; continuing to boss.')
                     return True
-                if phase in ('stop','return') and anchor is not None:
+                if (phase in ('stop','return') or gathering) and anchor is not None:
                     if phase=='return' and travel_progress.stalled(world,state.hold,now):
                         self.log(f'Boss {index+1}: optional mob stop made no position progress for 15 seconds; continuing with Go. Mob clearance unverified.')
                         return False
@@ -1460,13 +1481,14 @@ class Runner:
                         return False
                     danger=np.zeros((image.height,image.width),np.uint8)
                     plan=DodgePlan('candidate',danger,anchor,mapped_ground=view.walkable,screen_to_map=view.screen_to_map,purpose='preclear')
-                    result=waypoint(image,plan,view,nav,state.hold,panel,danger,joystick=True)
+                    result=waypoint(image,plan,view,nav,state.hold,panel,danger,joystick=True) if phase=='return' else None
                     gesture=None
+                    origin=self.active_joystick_origin()
                     if result:
                         plan.destination,plan.clickable_ground=result
-                        gesture=escape_gesture(image,plan)
-                    if phase=='stop' and gesture is None:
-                        center=joystick_center(image)
+                        gesture=escape_gesture(image,plan,held_origin=origin)
+                    if phase=='stop' or gathering:
+                        center=origin or joystick_center(image)
                         # A stationary joystick hold cancels navigation without
                         # selecting an actor or sending a ground tap.
                         if center is not None:gesture=(*center,*center,625)
@@ -1481,12 +1503,12 @@ class Runner:
                             x1,y1,x2,y2,ms=gesture;factor=self.native_size[0]/780
                             if self.held_joystick:
                                 from .capture import InputNotReady
-                                try:sent=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,'preclear')
+                                try:sent=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,'preclear',
+                                    expected_origin=tuple(v*factor for v in origin) if origin else None)
                                 except InputNotReady:
                                     self.held_joystick.release();sent=False
                                 if not sent:
                                     self.control.wait(.05);continue
-                                if phase=='stop':self.held_joystick.release()
                             else:self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
                             movement_wait_since=None
                             self.control.check();state.last_input=self.control.active_time()
@@ -1497,7 +1519,7 @@ class Runner:
                             if phase=='stop':
                                 state.input_stopped(self.control.active_time())
                                 self.emit('stage',f'Clearing trailing mobs before boss {index+1}')
-                                self.log(f'Boss {index+1}: reached the mob stop; waiting for trailing mobs. Auto controls unchanged.')
+                                self.log(f'Boss {index+1}: reached the mob stop; gathering briefly, then releasing movement to fight trailing mobs. Auto controls unchanged.')
                         else:reason='waiting for a fresh movement frame after map analysis'
                 if reason and now-last_status>=5:
                     self.log(f'Mob stop: {reason}; retrying automatically.')

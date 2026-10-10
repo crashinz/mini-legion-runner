@@ -160,16 +160,24 @@ class MobClearance:
                 self.hold=previous.copy();self.state='stop'
             else:self.previous=(now,point.copy())
         elif self.state=='settle':
+            # Let Auto finish enemies already at the stop. Correcting position
+            # during their fight repeatedly interrupts combat and sends the
+            # character back and forth. Arrival gathering is handled once.
+            if enemies:
+                self.clear_since=None
+                return 'settle' if self.gathering(now) else 'fight'
             if np.linalg.norm(point-self.hold)>180:
                 self.clear_since=None;return 'return'
-            if enemies:self.clear_since=None
-            elif self.clear_since is None:self.clear_since=now
+            if self.clear_since is None:self.clear_since=now
             if now-self.stopped_at>=self.settle and self.clear_since is not None and now-self.clear_since>=self.quiet:
                 self.state='cleared'
         return self.state
 
     def input_stopped(self,now):
         self.state='settle';self.stopped_at=now;self.clear_since=None;self.last_input=now
+
+    def gathering(self,now):
+        return self.state=='settle' and self.stopped_at is not None and now-self.stopped_at<2
 
 
 class TravelProgress:

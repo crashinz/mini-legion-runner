@@ -97,6 +97,8 @@ class PanelPolicy:
         self.boss_seen=False
         self.boss_absent_since=None
         self.reopen_after=-float('inf')
+        self.inspection_quiet_since=None
+        self.inspection_checked_at=None
 
     def begin_encounter(self):
         self.boss_seen=False
@@ -104,6 +106,25 @@ class PanelPolicy:
         self.absent_since=None
         self.present_frames=0
         self.reopen_after=-float('inf')
+        self.inspection_quiet_since=None
+        self.inspection_checked_at=None
+
+    def stale_retreat_inspection(self,now,warning,fresh):
+        """Permit only a skull check, never movement or an assumed defeat.
+
+        A remembered escape can stay blocked when its old ground is offscreen.
+        It must not veto inspection forever after the boss HUD disappears.
+        Actual warning evidence, stale video and recent input reset quiet time.
+        """
+        if self.inspection_checked_at is not None and now-self.inspection_checked_at>1:
+            self.inspection_quiet_since=None
+        self.inspection_checked_at=now
+        if (not fresh or warning or not self.boss_seen or self.boss_absent_since is None
+                or now<self.reopen_after):
+            self.inspection_quiet_since=None
+            return False
+        if self.inspection_quiet_since is None:self.inspection_quiet_since=now
+        return now-self.boss_absent_since>=6 and now-self.inspection_quiet_since>=3
 
     def dodge_input(self,now):
         """Each successfully sent movement input renews the three-second grace."""
