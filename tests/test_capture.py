@@ -11,6 +11,21 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_prepared_video_shares_normalization_without_caching_mutable_screenshots(self):
+        from legion.vision import normalized,prepare_video_frame
+        image=Image.new('RGB',(900,1600),'red')
+        expected=normalized(image)
+        self.assertIs(prepare_video_frame(image),image)
+        self.assertIs(normalized(image),normalized(image))
+        self.assertEqual(normalized(image).tobytes(),expected.tobytes())
+        editable=Image.new('RGB',(900,1600),'red')
+        self.assertEqual(normalized(editable).getpixel((0,0)),(255,0,0))
+        editable.paste('blue',(0,0,900,1600))
+        self.assertEqual(normalized(editable).getpixel((0,0)),(0,0,255))
+        native=Image.new('RGB',(780,1387))
+        self.assertIs(prepare_video_frame(native),native)
+        self.assertFalse(hasattr(native,'_legion_normalized_frame'))
+
     def test_joystick_startup_failure_recovers_a_usable_control_socket(self):
         connected=threading.Event();release=threading.Event();attempts=[]
         def stream(capture):
@@ -192,7 +207,7 @@ class CaptureTests(unittest.TestCase):
         config=encoder.extradata;payload=bytes(encoded[0])
         raw=(struct.pack('>QI',CONFIG,len(config))+config+
              struct.pack('>QI',KEY_FRAME|frame.pts,len(payload))+payload)
-        capture=object.__new__(FastCapture)
+        capture=object.__new__(FastCapture);capture.joystick=False
         capture.lock=threading.Lock();capture.stopped=threading.Event()
         capture.frame=None;capture.size=(32,48);capture.touch=False;capture.clock=FrameClock(100,.06)
         capture.decoded_frames=0;capture.connection=Mock()

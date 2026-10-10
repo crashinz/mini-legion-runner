@@ -1,0 +1,120 @@
+import unittest
+from unittest.mock import Mock
+from dataclasses import replace
+import cv2
+import numpy as np
+from PIL import Image
+from legion.avoidance import DodgePlan
+from legion.navigation import MapView
+from legion.steering import refresh_escape
+
+
+class SteeringTests(unittest.TestCase):
+    def scene(self):
+        rng=np.random.default_rng(14)
+        background=rng.integers(90,190,(1387,780,3),dtype=np.uint8)
+        background=cv2.GaussianBlur(background,(5,5),0)
+        image=Image.fromarray(background)
+        ground=np.full((1387,780),255,np.uint8)
+        points=np.float32([(x,y) for y in range(250,1000,80) for x in range(150,600,65)])
+        view=MapView(np.float64([[1,0,0],[0,1,0]]),ground,80,0,background,scenery_points=points)
+        danger=np.zeros_like(ground);danger[680:790,340:450]=255
+        plan=DodgePlan('candidate',danger,(390,735),(500,500),mapped_ground=ground,screen_to_map=view.screen_to_map,leader_verified=True)
+        return image,view,plan
+
+    def test_refresh_tracks_camera_without_changing_world_destination(self):
+        image,view,plan=self.scene()
+        fresh=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float64([[1,0,10],[0,1,4]]),image.size))
+        leader=Mock();leader.locate.return_value=(400,739)
+        result,current=refresh_escape(image,plan,view,10,fresh,10.15,None,leader,(.5,.53))
+        self.assertTrue(np.allclose(result.destination,(510,504),atol=1))
+        self.assertEqual(result.anchor,(400,739));self.assertTrue(result.leader_verified)
+        self.assertTrue(result.danger[739,400]);self.assertFalse(result.danger[500,565])
+        self.assertTrue(np.allclose(current.screen_to_map@[*result.destination,1],plan.destination,atol=1))
+        self.assertTrue(np.array_equal(view.screen_to_map,np.float64([[1,0,0],[0,1,0]])))
+
+    def test_blank_teleport_old_frame_and_non_escape_never_refresh(self):
+        image,view,plan=self.scene();leader=Mock();leader.locate.return_value=(390,735)
+        for fresh,at,attempt in ((Image.new('RGB',image.size),10.15,plan),
+                                  (image,10.51,plan),(image,10,plan),
+                                  (image,10.1,replace(plan,purpose='fight')),
+                                  (image,10.1,replace(plan,screen_to_map=None))):
+            self.assertIsNone(refresh_escape(image,attempt,view,10,fresh,at,None,leader,(.5,.53)))
+
+    def test_missing_verified_leader_and_covered_destination_block_refresh(self):
+        image,view,plan=self.scene();leader=Mock();leader.locate.return_value=None
+        self.assertIsNone(refresh_escape(image,plan,view,10,image,10.1,None,leader,(.5,.53)))
+        leader.locate.return_value=(390,735)
+        for point in ((690,970),(390,735)):
+            self.assertIsNone(refresh_escape(image,replace(plan,destination=point),view,10,image,10.1,None,leader,(.5,.53)))
+        view.walkable[490:511,490:511]=0
+        self.assertIsNone(refresh_escape(image,plan,view,10,image,10.1,None,leader,(.5,.53)))
+
+
+    def test_newly_confirmed_expansion_blocks_old_destination(self):
+        image,view,plan=self.scene();leader=Mock();leader.locate.return_value=(390,735)
+        expanded=np.zeros_like(plan.danger);expanded[495:505,495:505]=255
+        evidence=Mock(return_value=(expanded,10.05))
+        self.assertIsNone(refresh_escape(image,plan,view,10,image,10.1,None,leader,(.5,.53),evidence=evidence))
+        evidence.assert_called_once()
+
+    def test_longer_planning_gap_still_requires_registered_fresh_scenery(self):
+        image,view,plan=self.scene();leader=Mock();leader.locate.return_value=(390,735)
+        self.assertIsNotNone(refresh_escape(image,plan,view,10,image,10.45,None,leader,(.5,.53)))
+        unrelated=Image.fromarray(np.random.default_rng(9).integers(0,256,(1387,780,3),dtype=np.uint8))
+        self.assertIsNone(refresh_escape(image,plan,view,10,unrelated,10.45,None,leader,(.5,.53)))
+
+
+class RunnerSteeringTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        from legion.engine import Runner
+        from test_runner import config,Device,FastControl
+        self.runner=Runner(Device([]),config(),FastControl())
+        self.runner.avoidance_mode='Dodge';self.runner.held_joystick=Mock()
+        self.old,self.view,self.plan=SteeringTests().scene()
+        self.fresh=self.old.copy();r=self.runner
+        r.capture_started=10.;r.native_size=self.old.size
+        r.live_capture=SimpleNamespace(latest=Mock(return_value=(self.fresh,10.25)))
+        r.avoidance.current_view=self.view;r.avoidance.leader=Mock()
+        r.avoidance.leader.locate.return_value=(390,735)
+        r.ensure_combat_screen=Mock()
+
+    def test_refresh_preserves_source_time_and_never_rewinds_scanner_cursor(self):
+        from unittest.mock import patch
+        r=self.runner;r.last_scan_frame=10.1;r.last_video_frame=10.2
+        with patch('legion.engine.time.monotonic',return_value=10.4),patch('legion.defeat.defeat_screen',return_value=None):
+            image,plan=r.refresh_escape_plan(self.old,self.plan)
+        self.assertIs(image,self.fresh);self.assertEqual(r.capture_started,10.25)
+        self.assertEqual(r.last_scan_frame,10.25);self.assertEqual(r.last_video_frame,10.25)
+        self.assertEqual(r.avoidance.diagnostic['steering_refreshed_from'],10.)
+        r.held_joystick.release.assert_not_called()
+
+    def test_death_modal_resolution_and_panel_change_release_without_steering(self):
+        from unittest.mock import patch
+        from legion.engine import RunError,SetupError
+        r=self.runner
+        with patch('legion.engine.time.monotonic',return_value=10.4):
+            with patch('legion.defeat.defeat_screen',return_value='death'):
+                self.assertIsNone(r.refresh_escape_plan(self.old,self.plan))
+            r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+            with patch('legion.defeat.defeat_screen',return_value=None):
+                r.ensure_combat_screen.side_effect=RunError('menu open')
+                with self.assertRaises(RunError):r.refresh_escape_plan(self.old,self.plan)
+                r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+                r.ensure_combat_screen.side_effect=lambda image:setattr(r.panel_policy,'hidden',not r.panel_policy.hidden)
+                self.assertIsNone(r.refresh_escape_plan(self.old,self.plan))
+                r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+            r.live_capture.latest.return_value=(Image.new('RGB',(900,1600)),10.25)
+            with self.assertRaises(SetupError):r.refresh_escape_plan(self.old,self.plan)
+            r.held_joystick.release.assert_called_once()
+        self.assertEqual(r.capture_started,10.)
+        r.held_joystick.steer.assert_not_called()
+
+    def test_no_new_frame_does_not_relabel_or_make_old_plan_fresh(self):
+        from unittest.mock import patch
+        r=self.runner;r.live_capture.latest.return_value=None
+        with patch('legion.engine.time.monotonic',return_value=10.6):
+            image,plan=r.refresh_escape_plan(self.old,self.plan)
+        self.assertIs(image,self.old);self.assertEqual(r.capture_started,10.)
+        r.held_joystick.steer.assert_not_called()

@@ -8,6 +8,9 @@ movement with the recorded panel visibility, not dungeon/restart navigation.
 import argparse
 import json
 import threading
+import tempfile
+import zlib
+import queue
 import time
 from pathlib import Path
 import av
@@ -19,21 +22,96 @@ from legion.config import defaults,assets,apply_catalog_roster
 from legion.engine import Runner,Control,Stopped,RunError
 from legion.positions import PositionController
 from legion.warning_scan import FastWarningScanner,MapTracker
-from legion.vision import normalized
+from legion.vision import normalized,prepare_video_frame
 
 
 class ReplayCapture:
-    def __init__(self,path,crop,start,end,transform=None,max_fps=30):
+    def __init__(self,path,crop,start,end,transform=None,max_fps=30,source_delay=0.,native_size=None):
         self.path,self.crop,self.begin,self.end=path,crop,start,end
         self.transform=transform
+        if not 0<=source_delay<=1:raise ValueError('Source delay must be between zero and one second.')
+        self.source_delay=source_delay
+        self.native_size=native_size
         if not 1<=max_fps<=60:raise ValueError('Replay frame rate must be 1 to 60.')
         self.frame_interval=.95/max_fps
         self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
         self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
         self.skipped_late=0;self.delivery_ages=[]
+        self.prefetch_seconds=[];self.prefetch_underruns=0
         self.thread=threading.Thread(target=self.play,daemon=True)
 
+    def prepare(self):
+        """Render native replay pixels before the timed test, using a disk spool.
+
+        Video export scaling is not part of the live capture pipeline. Keeping
+        it off the timed producer avoids silently adding latency to the test.
+        Source times remain unchanged; only playback delivery is scheduled.
+        """
+        self.spool=tempfile.TemporaryFile();self.prepared=[]
+        with av.open(str(self.path)) as container:
+            container.streams.video[0].codec_context.thread_count=1
+            if self.begin:container.seek(int(self.begin*av.time_base))
+            last=-float('inf')
+            for frame in container.decode(video=0):
+                t=float(frame.time)
+                if t<self.begin:continue
+                if t>self.end:break
+                if t-last<self.frame_interval:continue
+                last=t
+                raw=frame.to_image().crop(self.crop).convert('RGB')
+                image=(Image.fromarray(cv2.warpAffine(np.asarray(raw),self.transform,(780,1387)))
+                       if self.transform is not None else normalized(raw))
+                if self.native_size:image=image.resize(self.native_size,Image.Resampling.LANCZOS)
+                prepared=normalized(image)
+                offset=self.spool.tell()
+                packed=zlib.compress(image.tobytes()+prepared.tobytes(),1)
+                self.spool.write(packed)
+                self.prepared.append((t,offset,len(packed),image.size,prepared.size))
+        self.spool.flush()
+
+    def _prefetch_prepared(self):
+        """Keep bounded disk/decompression work off the delivery deadline."""
+        try:
+            for index,(t,offset,length,size,normal_size) in enumerate(self.prepared):
+                if self.stopped.is_set():break
+                read_started=time.perf_counter()
+                self.spool.seek(offset)
+                pixels=zlib.decompress(self.spool.read(length));split=size[0]*size[1]*3
+                image=Image.frombytes('RGB',size,pixels[:split])
+                image._legion_normalized_frame=Image.frombytes('RGB',normal_size,pixels[split:])
+                self.prefetch_seconds.append(time.perf_counter()-read_started)
+                while not self.stopped.is_set():
+                    try:self.prefetched.put((t,image),timeout=.05);break
+                    except queue.Full:pass
+                if index>=2:self.prefetch_ready.set()
+        except Exception as exc:self.error=str(exc)
+        finally:self.prefetch_done.set();self.prefetch_ready.set()
+
     def play(self):
+        if hasattr(self,'spool'):
+            try:
+                self.prefetched=queue.Queue(maxsize=3)
+                self.prefetch_ready=threading.Event();self.prefetch_done=threading.Event()
+                self.prefetch_thread=threading.Thread(target=self._prefetch_prepared,daemon=True)
+                self.prefetch_thread.start()
+                while not self.prefetch_ready.wait(.05):
+                    if self.stopped.is_set():return
+                self.started=time.monotonic()
+                while not self.stopped.is_set():
+                    try:t,image=self.prefetched.get(timeout=.05)
+                    except queue.Empty:
+                        if self.prefetch_done.is_set():break
+                        self.prefetch_underruns+=1
+                        continue
+                    target=self.started+t-self.begin
+                    if time.monotonic()-(target+self.source_delay)>self.frame_interval:
+                        self.skipped_late+=1;continue
+                    if self.stopped.wait(max(0,target+self.source_delay-time.monotonic())):break
+                    with self.lock:self.frame=(image,target)
+                    self.delivery_ages.append(time.monotonic()-target);self.ready.set()
+            except Exception as exc:self.error=str(exc)
+            finally:self.done.set();self.ready.set()
+            return
         try:
             with av.open(str(self.path)) as container:
                 # Match the live decoder's bounded worker count. Automatic
@@ -51,15 +129,17 @@ class ReplayCapture:
                     # Decode through overdue pictures without spending another
                     # RGB conversion on each one. Keep the original source
                     # timestamp; never relabel a delayed picture as current.
-                    if self.started is not None and time.monotonic()-(self.started+t-self.begin)>self.frame_interval:
+                    if self.started is not None and time.monotonic()-(self.started+t-self.begin+self.source_delay)>self.frame_interval:
                         self.skipped_late+=1
                         continue
                     raw=frame.to_image().crop(self.crop).convert('RGB')
                     image=(Image.fromarray(cv2.warpAffine(np.asarray(raw),self.transform,(780,1387)))
                            if self.transform is not None else normalized(raw))
+                    if self.native_size:image=image.resize(self.native_size,Image.Resampling.LANCZOS)
+                    prepare_video_frame(image)
                     if self.started is None:self.started=time.monotonic()
                     target=self.started+t-self.begin
-                    if self.stopped.wait(max(0,target-time.monotonic())):break
+                    if self.stopped.wait(max(0,target+self.source_delay-time.monotonic())):break
                     with self.lock:
                         self.frame=(image,target)
                     self.delivery_ages.append(time.monotonic()-target)
@@ -72,11 +152,18 @@ class ReplayCapture:
         if frame is None or frame[1]<=after or time.monotonic()-frame[1]>max_age:return None
         return frame
 
-    def close(self):self.stopped.set();self.thread.join(timeout=2)
+    def close(self):
+        self.stopped.set()
+        if self.thread.ident is not None:self.thread.join(timeout=2)
+        prefetch=getattr(self,'prefetch_thread',None)
+        if prefetch is not None:prefetch.join(timeout=2)
+        if hasattr(self,'spool') and not self.thread.is_alive() and not (prefetch and prefetch.is_alive()):self.spool.close()
 
     def stats(self):
         return dict(skipped_late=self.skipped_late,published=len(self.delivery_ages),
                     max_delivery_age=max(self.delivery_ages,default=0),
+                    prefetch_underruns=self.prefetch_underruns,
+                    p95_prefetch_seconds=float(np.percentile(self.prefetch_seconds,95)) if self.prefetch_seconds else None,
                     p95_delivery_age=float(np.percentile(self.delivery_ages,95)) if self.delivery_ages else None)
 
 
@@ -100,12 +187,12 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
-def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30,direct_hold=False,combat_loop=False,boss_index=0):
+def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30,direct_hold=False,combat_loop=False,boss_index=0,source_delay=0.,native_size=None,live_diagnostics=False):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     catalog=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))['dungeons']
     apply_catalog_roster(cfg,next(row for row in catalog if row['id']==catalog_id))
     cfg.update(avoidance_mode='Dodge',catalog_id=catalog_id,screen_ratio=1387/780)
-    capture=ReplayCapture(path,crop,start,end,transform,max_fps);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
+    capture=ReplayCapture(path,crop,start,end,transform,max_fps,source_delay,native_size);device=RecordedDevice(capture);logs=[];checks=[];frames=[]
     runner=Runner(device,cfg,Control(),lambda kind,value:logs.append(str(value)) if kind=='log' else None)
     if direct_hold:
         from legion.held_joystick import HeldJoystick
@@ -116,7 +203,12 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         runner.held_joystick=HeldJoystick(capture,runner.control)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
     runner.positioning.gather_enabled=True
+    production_record=runner.record_warning if live_diagnostics else None
+    if live_diagnostics:
+        from legion.diagnostics import FightDiagnostics
+        runner.diagnostics=FightDiagnostics(output/'live-diagnostics',boss_index+1)
     def record(image,plan,processing,sent):
+        if live_diagnostics:production_record(image,plan,processing,sent)
         for action in device.inputs[-sent:] if sent else ():
             action['purpose']=plan.purpose
         checks.append(dict(seconds=runner.capture_started-capture.started,state=plan.state,
@@ -128,12 +220,13 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         changed=len(checks)==1 or checks[-2]['state']!=plan.state
         frames.append(image if save_frames and (sent or changed) else None)
     runner.record_warning=record
+    if native_size:capture.prepare()
     capture.thread.start();capture.ready.wait(5)
     if capture.error:raise RuntimeError(capture.error)
     if combat_loop:
         # Ordered runs learn these face patches before pressing Go. Reproduce
         # that setup from the visible recorded list, not a catalog portrait.
-        snapshot=capture.latest()[0]
+        snapshot=normalized(capture.latest()[0])
         rows=runner.status_rows(snapshot)
         if len(rows)<=boss_index:raise RuntimeError('Replay needs the selected boss row visible in its first frame.')
         from legion.vision import pixel_box
@@ -165,6 +258,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
     finally:
         if getattr(runner,'held_joystick',None):runner.held_joystick.close()
         runner.map_tracker.close();runner.warning_scanner.close();capture.close()
+        if live_diagnostics:runner.diagnostics.close()
         # The recorder closure captures runner; retaining it on runner creates
         # a cycle holding the map and frame buffers after every replay. Break
         # that cycle before the next timed trial rather than waiting for GC.
@@ -174,7 +268,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
     for i,(row,image) in enumerate(zip(checks,frames)):
         if image is not None:
             row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
-    result=dict(source=path.name,clip_start=start,clip_end=end,feed_max_fps=max_fps,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
+    result=dict(source=path.name,clip_start=start,clip_end=end,feed_max_fps=max_fps,source_delay=source_delay,native_size=native_size,live_diagnostics=live_diagnostics,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
         recording_feed=capture.stats(),
         scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
         limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
@@ -189,4 +283,16 @@ if __name__=='__main__':
     p.add_argument('--no-frames',action='store_true',help='Keep timing records only; never changes replay processing.')
     p.add_argument('--catalog-id',default='S_f1002')
     p.add_argument('--max-fps',type=int,default=30,help='Feed rate cap; 30 matches the live scrcpy setting.')
-    args=p.parse_args();replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames,catalog_id=args.catalog_id,max_fps=args.max_fps)
+    p.add_argument('--source-delay',type=float,default=0.,help='Delay delivery while retaining original source timestamps.')
+    p.add_argument('--native-size',nargs=2,type=int,help='Replay native capture dimensions; prepare export scaling before timing.')
+    p.add_argument('--transform',nargs=6,type=float,help='Measured 2x3 affine transform from crop to normalized viewport.')
+    p.add_argument('--direct-hold',action='store_true',help='Record the production held joystick contact instead of simulated swipes.')
+    p.add_argument('--combat-loop',action='store_true',help='Include normal boss-list and panel checks; selected row must be visible initially.')
+    p.add_argument('--boss-index',type=int,default=0,help='Zero-based boss row for combat-loop replay.')
+    p.add_argument('--live-diagnostics',action='store_true',help='Include normal health reads and diagnostic compression cost.')
+    args=p.parse_args()
+    replay(args.video,args.crop,args.start,args.end,args.output,not args.no_frames,
+           np.array(args.transform,np.float32).reshape(2,3) if args.transform else None,
+           catalog_id=args.catalog_id,max_fps=args.max_fps,direct_hold=args.direct_hold,
+           combat_loop=args.combat_loop,boss_index=args.boss_index,source_delay=args.source_delay,
+           native_size=tuple(args.native_size) if args.native_size else None,live_diagnostics=args.live_diagnostics)

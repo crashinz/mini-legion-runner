@@ -655,6 +655,49 @@ class Runner:
             elapsed += max(1.2,self.control.active_time()-started)
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
+    def refresh_escape_plan(self,image,plan):
+        """Revalidate delayed planning against genuinely newer camera pixels.
+
+        Return None to withhold input after a failed fresh-frame check. Source
+        timestamps stay attached to their pixels; the 400ms input limit and
+        independent release watchdog do not change.
+        """
+        if not (self.avoidance_mode=='Dodge' and self.held_joystick and self.live_capture and
+                plan.state=='candidate' and plan.purpose in ('escape','gather') and
+                time.monotonic()-self.capture_started>.25):return image,plan
+        video=self.live_capture.latest(after=self.capture_started,max_age=.25)
+        if video is None:return image,plan
+        native,captured=video
+        if native.size!=self.native_size:
+            self.held_joystick.release()
+            raise SetupError('LDPlayer resolution changed during retreat.')
+        fresh=normalized(native)
+        previous_hidden=self.panel_policy.hidden
+        from .defeat import defeat_screen
+        if defeat_screen(fresh):
+            self.held_joystick.release();return None
+        try:self.ensure_combat_screen(fresh)
+        except RunError:
+            self.held_joystick.release();raise
+        if previous_hidden!=self.panel_policy.hidden:
+            self.held_joystick.release();return None
+        from .steering import refresh_escape
+        refreshed=refresh_escape(image,plan,self.avoidance.current_view,self.capture_started,
+            fresh,captured,None if self.panel_policy.hidden else self.cfg['panel'],
+            self.avoidance.leader,self.avoidance.anchor_fraction,self.avoidance.diagnostic,
+            self.warning_scanner.evidence if self.warning_scanner else None)
+        if refreshed is None:
+            self.held_joystick.release();return None
+        plan,self.avoidance.current_view=refreshed
+        self.avoidance.diagnostic['steering_refreshed_from']=self.capture_started
+        self.capture_started=captured;self.last_image=fresh
+        self.last_video_frame=max(self.last_video_frame,captured)
+        # Never rewind geometry to a pending scanner frame older than this
+        # registered view. The scanner independently keeps observing flashes
+        # and projects them forward; ordinary raw screen reads do not do this.
+        self.last_scan_frame=max(self.last_scan_frame,captured)
+        return fresh,plan
+
     def observe_warning(self,image):
         if self.held_joystick and self.positioning:
             self.positioning.fight_input_seconds+=self.held_joystick.take_seconds()
@@ -689,7 +732,13 @@ class Runner:
             if self.positioning.route_note:
                 self.log(self.positioning.route_note)
                 self.positioning.route_note=None
-        result=self.movement.observe(plan,now)
+        refreshed=self.refresh_escape_plan(image,plan)
+        if refreshed is None:
+            self.last_warning_state=plan.state
+            self.record_warning(image,plan,time.monotonic()-now,0)
+            return plan
+        image,plan=refreshed
+        result=self.movement.observe(plan,time.monotonic())
         if result:
             self.last_movement_result=result
             self.log(result)
@@ -712,7 +761,8 @@ class Runner:
             return plan
         use_joystick=self.cfg.get('avoidance_input','Joystick drag')=='Joystick drag' and plan.mapped_ground is not None
         eligible=plan.state=='candidate' and plan.destination is not None
-        gesture=escape_gesture(image,plan) if eligible and use_joystick else None
+        held_origin=self.active_joystick_origin()
+        gesture=escape_gesture(image,plan,held_origin=held_origin) if eligible and use_joystick else None
         continuing=bool(self.held_joystick and self.held_joystick.active)
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started,continuation=continuing) if not use_joystick or not eligible or gesture else []
         if self.held_joystick and (not gesture or not points):
@@ -750,7 +800,8 @@ class Runner:
                 if self.held_joystick:
                     from .capture import InputNotReady
                     try:
-                        held=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,plan.purpose)
+                        held=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,plan.purpose,
+                            expected_origin=tuple(v*factor for v in held_origin) if held_origin is not None else None)
                     except InputNotReady:
                         self.held_joystick.release()
                     if not held:
@@ -846,6 +897,14 @@ class Runner:
                 frame_age_seconds=round(time.monotonic()-self.capture_started,3),
                 detection=self.avoidance.diagnostic))
 
+    def active_joystick_origin(self):
+        hold=self.held_joystick
+        if not hold or not hold.active:return None
+        origin=getattr(hold,'origin',None)
+        if not isinstance(origin,(tuple,list)) or len(origin)!=2:return None
+        factor=self.native_size[0]/780
+        return tuple(v/factor for v in origin)
+
     def hold_retreat_position(self,image):
         """Keep the joystick centred so combat cannot immediately pull back."""
         position=self.positioning
@@ -855,12 +914,13 @@ class Runner:
         if time.monotonic()-self.capture_started>.4:return False
         from .joystick import joystick_center
         from .capture import InputNotReady
-        center=joystick_center(image)
+        origin=self.active_joystick_origin()
+        center=origin or joystick_center(image)
         if center is None:return False
         factor=self.native_size[0]/780
         point=tuple(v*factor for v in center)
         was_holding=self.held_joystick.active and self.held_joystick.purpose=='wait'
-        try:sent=self.held_joystick.steer(point,point,self.capture_started,'wait')
+        try:sent=self.held_joystick.steer(point,point,self.capture_started,'wait',expected_origin=point if origin else None)
         except InputNotReady:return False
         if sent:
             self.panel_policy.dodge_input(time.monotonic())
@@ -922,6 +982,10 @@ class Runner:
             # Matching every row first previously aged all warning plans past
             # the direct joystick's 400ms input limit.
             plan=self.observe_warning(image)
+            # A retreat may have registered newer pixels during planning. Keep
+            # subsequent HUD decisions attached to that same verified frame.
+            if self.last_image is not None and self.combat_checked_image is self.last_image:
+                image=self.last_image;hidden=self.panel_policy.hidden
             visible={} if hidden else self.visible(image,only=index)
             defeated=index in visible and self.row_status(image,index,visible[index])[0]=='skull'
             consecutive=consecutive+1 if defeated else 0

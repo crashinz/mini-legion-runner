@@ -233,6 +233,9 @@ class FastCapture:
                     with self.lock:self.input_size=image.size
                 elif image.size != self.size:
                     raise DeviceError('Direct video resolution differs from LDPlayer; using full-size capture.')
+                if self.joystick:
+                    from .vision import prepare_video_frame
+                    prepare_video_frame(image)
                 with self.lock:
                     self.frame = (image, captured)
                     self.source_age=round(time.monotonic()-captured,3)

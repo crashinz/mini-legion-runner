@@ -13,6 +13,14 @@ from test_avoidance import scene,PANEL
 
 
 class CombatPanelTests(unittest.TestCase):
+    def test_lava_background_and_dark_bar_interior_still_identify_boss(self):
+        im=Image.new('RGB',(780,1387),(165,155,140))
+        im.paste(Image.open(Path(__file__).parent/'fixtures/kaelthar-lava-hud.png'),(0,90))
+        self.assertTrue(boss_bar(im))
+        for box in ((20,103,120,159),(503,146,543,191),(265,156,325,186),(115,176,505,190)):
+            obscured=im.copy();ImageDraw.Draw(obscured).rectangle(box,fill=(165,155,140))
+            self.assertFalse(boss_bar(obscured),box)
+
     def test_stale_red_objects_cannot_keep_list_hidden_after_boss_bar_disappears(self):
         policy=PanelPolicy()
         policy.update(4,10,boss=True)

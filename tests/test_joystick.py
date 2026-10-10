@@ -24,6 +24,15 @@ def plan(target=(500,500)):
 
 
 class JoystickTests(unittest.TestCase):
+    def test_existing_contact_can_follow_fresh_route_when_warning_covers_control(self):
+        blank=Image.new('RGB',(780,1387),(160,160,160))
+        self.assertIsNone(escape_gesture(blank,plan()))
+        self.assertIsNotNone(escape_gesture(blank,plan(),held_origin=(390,967)))
+        for point in ((700,960),(390,1100),(float('nan'),967)):
+            self.assertIsNone(escape_gesture(blank,plan(),held_origin=point))
+        blocked=plan();blocked.mapped_ground[600:620,:]=0
+        self.assertIsNone(escape_gesture(blank,blocked,held_origin=(390,967)))
+
     def test_escape_and_travel_holds_are_distance_bounded(self):
         far=plan((390,340));far.screen_to_map=np.float64([[1,0,0],[0,1,0]])
         self.assertEqual(escape_gesture(scene(),far)[-1],450)

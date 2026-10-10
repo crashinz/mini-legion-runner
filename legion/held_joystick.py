@@ -9,6 +9,7 @@ class HeldJoystick:
         self.lock = threading.RLock()
         self.closed = threading.Event()
         self.point = None
+        self.origin = None
         self.deadline = 0.
         self.started = None
         self.accounted = None
@@ -29,11 +30,16 @@ class HeldJoystick:
                 self.capture.stopped.is_set() or
                 bool(getattr(getattr(self.control,'session',None),'immediate_due',False)))
 
-    def steer(self, start, end, captured, purpose='fight'):
+    def steer(self, start, end, captured, purpose='fight', expected_origin=None):
         with self.lock:
             now = self.clock()
             self.tick()
             if self.blocked():return False
+            # A caller using the known base may only renew that exact contact.
+            # If the watchdog released it while planning, require fresh control
+            # recognition on the next frame before sending another down.
+            if expected_origin is not None and (self.origin is None or
+                    any(abs(a-b)>1e-6 for a,b in zip(self.origin,expected_origin))):return False
             if now-captured > .4:return False
             self._account()
             self.purpose = purpose
@@ -41,6 +47,7 @@ class HeldJoystick:
             try:
                 if self.point is None:
                     self.point = start
+                    self.origin = start
                     self.started = self.accounted = now
                     self.capture.joystick_touch(0, *start)
                 self.capture.joystick_touch(2, *end)
@@ -67,6 +74,7 @@ class HeldJoystick:
             if self.point is None:return
             self._account()
             point, self.point = self.point, None
+            self.origin = None
             self.started = self.accounted = None
             try:self.capture.joystick_touch(1, *point)
             except Exception as exc:self.error = str(exc)

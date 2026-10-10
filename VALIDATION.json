@@ -8853,5 +8853,722 @@
       "Chest appearance animates; unmatched frames wait for another observation. No confidence thresholds were lowered.",
       "Live recovery used the new recognition code externally while rc37 remained running; no new dungeon was started."
     ]
+  },
+  "rc40_continuous_avoidance": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc40",
+    "regression_tests": 507,
+    "regression_result": "PASS",
+    "changes": [
+      "Preserve map search hints across DG Goal layout changes; all current scenery and mask checks still apply.",
+      "Recover camera shifts up to 500px on the low-texture fallback path, retaining unique patch, distributed translation and dense map-agreement requirements. Textured scenery uses the smaller patch search before SIFT so Vexis references are not delayed.",
+      "Recognize the pointed boss health-bar outline against bright lava; crest, percentage, and borders remain required.",
+      "Share normalized video pixels across recognition workers and omit return-area work during the mandatory initial retreat.",
+      "Register a genuinely newer frame before dispatching a delayed escape. Merge newer warning expansion and recheck terrain, leader and HUD; do not relabel old pixels or relax the 400ms steering gate.",
+      "Retain the floating joystick base during one continuous contact. Stop, Pause, stale planning, death, menus and lost route still release. An expired contact cannot restart without fresh control recognition."
+    ],
+    "recording_replays": [
+      {
+        "case": "kaelthar",
+        "repeat": 1,
+        "first_warning_movement": 54.797,
+        "filled_by": 56,
+        "impact_by": 57.5,
+        "held_during_warning": 2.282,
+        "contacts": [
+          [
+            54.812,
+            55.016
+          ],
+          [
+            55.422,
+            61.469
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 201,
+          "max_delivery_age": 0.1953333334531635,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.05726559989852831,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 176,
+          "confirmed_frames": 22,
+          "confirmation_sources": {
+            "fragment": 20,
+            "ring": 1,
+            "floor": 15
+          },
+          "map_frames": 173,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 40,
+          "checks_per_second": 13.3,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "zarcal",
+        "repeat": 1,
+        "first_warning_movement": 235.265,
+        "filled_by": 237,
+        "impact_by": 238,
+        "held_during_warning": 2.735,
+        "contacts": [
+          [
+            235.265,
+            243.25
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.1959999999962747,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.057681549922563136,
+          "p95_delivery_age": 0.19233333319425583
+        },
+        "scanner": {
+          "frames": 194,
+          "confirmed_frames": 23,
+          "confirmation_sources": {
+            "ring": 23,
+            "fragment": 3
+          },
+          "map_frames": 191,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 42,
+          "checks_per_second": 13.8,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "saris",
+        "repeat": 1,
+        "first_warning_movement": 363.328,
+        "filled_by": 365,
+        "impact_by": 366,
+        "held_during_warning": 2.39,
+        "contacts": [
+          [
+            363.328,
+            364.375
+          ],
+          [
+            364.657,
+            370.86
+          ],
+          [
+            371.172,
+            374.25
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 256,
+          "max_delivery_age": 0.19933333317749202,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06795785011490807,
+          "p95_delivery_age": 0.19333333312533796
+        },
+        "scanner": {
+          "frames": 160,
+          "confirmed_frames": 13,
+          "confirmation_sources": {
+            "ring": 10,
+            "fragment": 2,
+            "floor": 2
+          },
+          "map_frames": 134,
+          "map_rejections": {
+            "no-reference": 5,
+            "scenery-track-lost": 17,
+            "expired-reference": 4
+          },
+          "health_readable_frames": 52,
+          "checks_per_second": 9.4,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "ragmar",
+        "repeat": 1,
+        "first_warning_movement": 469.172,
+        "filled_by": 470,
+        "impact_by": 471.5,
+        "held_during_warning": 2.584,
+        "contacts": [
+          [
+            466.969,
+            469.609
+          ],
+          [
+            469.875,
+            474.297
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 241,
+          "max_delivery_age": 0.19633333338424563,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.062196899903938174,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 165,
+          "confirmed_frames": 15,
+          "confirmation_sources": {
+            "ring": 12,
+            "floor": 3,
+            "fragment": 3
+          },
+          "map_frames": 127,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 19,
+            "expired-reference": 15
+          },
+          "health_readable_frames": 45,
+          "checks_per_second": 10.2,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "kaelthar",
+        "repeat": 2,
+        "first_warning_movement": 55.218,
+        "filled_by": 56,
+        "impact_by": 57.5,
+        "held_during_warning": 2.282,
+        "contacts": [
+          [
+            55.218,
+            61.484
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 201,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.060402899980545044,
+          "p95_delivery_age": 0.19233333319425583
+        },
+        "scanner": {
+          "frames": 140,
+          "confirmed_frames": 10,
+          "confirmation_sources": {
+            "ring": 1,
+            "floor": 9,
+            "fragment": 8
+          },
+          "map_frames": 136,
+          "map_rejections": {
+            "no-reference": 4
+          },
+          "health_readable_frames": 40,
+          "checks_per_second": 10.5,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "zarcal",
+        "repeat": 2,
+        "first_warning_movement": 235.36,
+        "filled_by": 237,
+        "impact_by": 238,
+        "held_during_warning": 2.64,
+        "contacts": [
+          [
+            235.36,
+            241.375
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19466666667722166,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.058657299960032105,
+          "p95_delivery_age": 0.19333333312533796
+        },
+        "scanner": {
+          "frames": 159,
+          "confirmed_frames": 20,
+          "confirmation_sources": {
+            "ring": 17,
+            "fragment": 4
+          },
+          "map_frames": 152,
+          "map_rejections": {
+            "no-reference": 4,
+            "expired-reference": 3
+          },
+          "health_readable_frames": 41,
+          "checks_per_second": 11.3,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "saris",
+        "repeat": 2,
+        "first_warning_movement": 363.25,
+        "filled_by": 365,
+        "impact_by": 366,
+        "held_during_warning": 3.234,
+        "contacts": [
+          [
+            360.406,
+            362.469
+          ],
+          [
+            362.766,
+            370.484
+          ],
+          [
+            370.984,
+            372.422
+          ],
+          [
+            372.781,
+            374.25
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 256,
+          "max_delivery_age": 0.19233333342708647,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06043352501001209,
+          "p95_delivery_age": 0.19183333334513009
+        },
+        "scanner": {
+          "frames": 177,
+          "confirmed_frames": 25,
+          "confirmation_sources": {
+            "ring": 13,
+            "floor": 12,
+            "fragment": 4
+          },
+          "map_frames": 166,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 3,
+            "expired-reference": 4
+          },
+          "health_readable_frames": 49,
+          "checks_per_second": 10.4,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "ragmar",
+        "repeat": 2,
+        "first_warning_movement": 468.953,
+        "filled_by": 470,
+        "impact_by": 471.5,
+        "held_during_warning": 2.6,
+        "contacts": [
+          [
+            466.828,
+            469.64
+          ],
+          [
+            469.89,
+            474.578
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 241,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.050779499812051654,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 183,
+          "confirmed_frames": 15,
+          "confirmation_sources": {
+            "ring": 12,
+            "floor": 3,
+            "fragment": 3
+          },
+          "map_frames": 148,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 23,
+            "expired-reference": 8
+          },
+          "health_readable_frames": 49,
+          "checks_per_second": 11.4,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Vexis Oct6",
+        "first_warning_movement": 228.484,
+        "onset_lower": 227.833,
+        "delay": 0.651,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.19466666667722166,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06748049997258931,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 88,
+          "confirmed_frames": 19,
+          "confirmation_sources": {
+            "ring": 11,
+            "floor": 10,
+            "fragment": 8
+          },
+          "map_frames": 69,
+          "map_rejections": {
+            "no-reference": 6,
+            "scenery-track-lost": 13
+          },
+          "health_readable_frames": 30,
+          "checks_per_second": 8.7,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Algar Oct6",
+        "first_warning_movement": 317.703,
+        "onset_lower": 316.8,
+        "delay": 0.903,
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.1976666667032987,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.07410195004194975,
+          "p95_delivery_age": 0.19249999994644895
+        },
+        "scanner": {
+          "frames": 113,
+          "confirmed_frames": 2,
+          "confirmation_sources": {
+            "ring": 2
+          },
+          "map_frames": 106,
+          "map_rejections": {
+            "no-reference": 7
+          },
+          "health_readable_frames": 43,
+          "checks_per_second": 8.6,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Ed Van Oct7",
+        "first_warning_movement": 21.265,
+        "onset_lower": 20.7,
+        "delay": 0.565,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.1976666667032987,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.0641046998789534,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 124,
+          "confirmed_frames": 2,
+          "confirmation_sources": {
+            "ring": 2
+          },
+          "map_frames": 87,
+          "map_rejections": {
+            "no-reference": 12,
+            "scenery-track-lost": 25
+          },
+          "health_readable_frames": 29,
+          "checks_per_second": 12.3,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      }
+    ],
+    "replay_feed_repair": {
+      "reason": "Unbuffered spool reads fell behind the specified capture delay on first playback. A bounded three-frame decompression queue now prepares pixels ahead of scheduled delivery, preserving original source timestamps and reporting actual delay.",
+      "superseded_trials": [
+        {
+          "case": "kaelthar",
+          "repeat": 1,
+          "first_warning_movement": 56.547,
+          "filled_by": 56,
+          "impact_by": 57.5,
+          "held_during_warning": 0.953,
+          "contacts": [
+            [
+              56.547,
+              58.875
+            ],
+            [
+              59.797,
+              61.593
+            ]
+          ],
+          "feed": {
+            "skipped_late": 1,
+            "published": 202,
+            "max_delivery_age": 0.2953333333134651,
+            "p95_delivery_age": 0.2505166665418073
+          },
+          "scanner": {
+            "frames": 114,
+            "confirmed_frames": 6,
+            "confirmation_sources": {
+              "floor": 6,
+              "fragment": 5
+            },
+            "map_frames": 109,
+            "map_rejections": {
+              "no-reference": 5
+            },
+            "health_readable_frames": 41,
+            "checks_per_second": 8.5,
+            "error": null
+          },
+          "guards": [],
+          "passed": false
+        },
+        {
+          "case": "Vexis Oct6",
+          "first_warning_movement": null,
+          "onset_lower": 227.833,
+          "delay": null,
+          "feed": {
+            "skipped_late": 4,
+            "published": 147,
+            "max_delivery_age": 0.30000000004656613,
+            "p95_delivery_age": 0.28983333325013516
+          },
+          "scanner": {
+            "frames": 94,
+            "confirmed_frames": 4,
+            "confirmation_sources": {
+              "floor": 4,
+              "fragment": 2
+            },
+            "map_frames": 33,
+            "map_rejections": {
+              "no-reference": 7,
+              "scenery-track-lost": 27,
+              "expired-reference": 27
+            },
+            "health_readable_frames": 27,
+            "checks_per_second": 9.3,
+            "error": null
+          },
+          "guards": [],
+          "passed": false
+        },
+        {
+          "case": "Ed Van Oct7",
+          "first_warning_movement": 24.718,
+          "onset_lower": 20.7,
+          "delay": 4.018,
+          "feed": {
+            "skipped_late": 3,
+            "published": 148,
+            "max_delivery_age": 0.30000000004656613,
+            "p95_delivery_age": 0.2867666666395962
+          },
+          "scanner": {
+            "frames": 99,
+            "confirmed_frames": 1,
+            "confirmation_sources": {
+              "ring": 1
+            },
+            "map_frames": 73,
+            "map_rejections": {
+              "no-reference": 11,
+              "scenery-track-lost": 15
+            },
+            "health_readable_frames": 29,
+            "checks_per_second": 9.9,
+            "error": null
+          },
+          "guards": [],
+          "passed": false
+        }
+      ],
+      "buffered_vexis_failure": [
+        {
+          "case": "Vexis Oct6",
+          "first_warning_movement": 229.828,
+          "onset_lower": 227.833,
+          "delay": 1.995,
+          "feed": {
+            "skipped_late": 0,
+            "published": 151,
+            "max_delivery_age": 0.1959999999962747,
+            "prefetch_underruns": 0,
+            "p95_prefetch_seconds": 0.06637820007745177,
+            "p95_delivery_age": 0.19199999992270023
+          },
+          "scanner": {
+            "frames": 95,
+            "confirmed_frames": 6,
+            "confirmation_sources": {
+              "floor": 6,
+              "ring": 1,
+              "fragment": 3
+            },
+            "map_frames": 55,
+            "map_rejections": {
+              "no-reference": 6,
+              "scenery-track-lost": 14,
+              "expired-reference": 20
+            },
+            "health_readable_frames": 30,
+            "checks_per_second": 9.4,
+            "error": null
+          },
+          "guards": [],
+          "passed": false,
+          "replay_prefetch": true
+        }
+      ],
+      "outcome": "Buffered Vexis still failed. Tracing found the wide map search delaying fresh references; restricting wide searches to low-texture scenery fixed that gap. The complete final suite was rerun on the resulting source. All scored trials meet the measured delay gate."
+    },
+    "replay_conditions": {
+      "source_delay_seconds": 0.18,
+      "native_size": [
+        900,
+        1600
+      ],
+      "max_feed_fps": 20,
+      "production_diagnostics": true,
+      "direct_held_joystick": true,
+      "latest_run_combat_loop": true,
+      "visual_bounds": "Latest-run onset/fill/impact boundaries are coarse manually inspected video times; these checks do not claim exact first-flash latency.",
+      "latest_gate": "Two repeats: fresh steering before full fill, at least one second of contact in the warning-to-impact interval, no worker/guard failures, 95th-percentile delivery age below 220ms.",
+      "older_gate": "One repeat each of Vexis Oct6, Algar Oct6 and Ed Van Oct7: command within one second of previously annotated onset; no worker/guard failures and 95th-percentile delivery age below 220ms."
+    },
+    "capture_only": {
+      "input_events_sent": 0,
+      "native_size": [
+        900,
+        1600
+      ],
+      "frames": 215,
+      "mean_age": 0.12558967911443392,
+      "p95_age": 0.15031290003098544,
+      "stats": {
+        "clock": "android-uptime estimate",
+        "clock_uncertainty_seconds": 0.06600000008940697,
+        "latest_source_age_seconds": 0.122,
+        "decoded_frames": 217,
+        "reconnections": 0,
+        "last_recovery": null,
+        "fallback": false
+      }
+    },
+    "packaging": {
+      "version": "0.3.0rc40",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1222,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc40",
+      "executable_sha256": "cd2ab0000dfe9e24c711f2ce5344f4c9744503eeb4278bb5abecaecdbce206b0",
+      "archive_sha256": "a162d5454e8c16ece9915eb7c68e7ba5f1bc1ffb4dbaeab21a268239ce15310b"
+    },
+    "desktop_launch": {
+      "version": "0.3.0rc40",
+      "verified_in_window": true,
+      "no_run_started": true,
+      "avoid_damage_enabled": true,
+      "bosses": 4,
+      "dungeons": 1,
+      "shortcut": {
+        "sha256": "cd2ab0000dfe9e24c711f2ce5344f4c9744503eeb4278bb5abecaecdbce206b0",
+        "target": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc40\\Mini Legion Runner.exe",
+        "previous": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc39\\Mini Legion Runner.exe"
+      }
+    },
+    "source_sha256": {
+      "legion/capture.py": "a63c1589ccc59a40101875ea3a6adb62f0c43139755f67d2a2ae69600bb5625b",
+      "legion/vision.py": "7a9f8364decf7537afa429ee57e117c89bf7ab708e0fd430c383450fe27e9f29",
+      "legion/warning_scan.py": "bdef03a2721e751e8db3a4755dd4f82cc12fa50c48964f8c3a9955cb0f71e724",
+      "legion/steering.py": "455e363fb6cb55381b2a482774699d0a2a1f9bba007488aede65d0bba5599d6e",
+      "legion/engine.py": "bd9e0a50c3fb956ab3af35514c63932001c0e089942c733fb7e788c9b1335498",
+      "legion/positions.py": "558f396571263db335a84d9ba104b52dd17a90aa27a8688553d4871825d8ddfc",
+      "legion/held_joystick.py": "e59f0315d04ba07c42bab3044692dd3a93ec2a4fb8e0bd435d91943a4e8b30e9",
+      "legion/joystick.py": "9e66adf1514f5b8c31968cf62569c6bd27b294a5f0b272b2c5d558786f4422cb",
+      "legion/combat_panel.py": "15579aa3e586f1f61d51e3d1b5021218801b3f839a2e02678f2608338ecd049c",
+      "replay_reactions.py": "230abf17089ed629c33e6de32dc53ecc26b32b0e85a22b9354fe739a79e7d714",
+      "legion/navigation.py": "220b8cdacc1212f48a2ca491334073f7d023ec039cf2003dc2470ad9589d4fb6"
+    },
+    "limits": [
+      "No new dungeon entry or movement was sent during development. Capture-only measurement reads the idle game.",
+      "Recordings cannot respond to simulated steering. Android movement, casting interruption, wall gathering and whole-party clearance require a supervised live recording.",
+      "Ordinary weapon effects can still cause extra retreats, including pre-warning responses in Ragmar and Saris replays. Only inputs after the separately identified actual-warning onset count toward the warning-response gate.",
+      "Tested recordings do not cover every encounter, party, camera or warning shape."
+    ]
   }
 }

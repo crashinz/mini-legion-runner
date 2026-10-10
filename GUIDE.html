@@ -94,3 +94,7 @@
 <p>On defeat, the runner waits for the left <strong>Safe Revive</strong> button to become available, uses it, verifies that your character is alive in the dungeon, and presses the same boss's Go again. It does not spend instant-revival items. Flat-arena tracking now also matches faint floor cracks. After retreating, a brief centred joystick hold can prevent immediate combat re-engagement while the warning clears. Avoidance remains experimental, and weapon effects can still cause extra retreats.</p>
 <p>Version 0.3.0rc38 also recognizes the daily VIP free boss chest opening. The full free label must be visible; paid openings remain excluded.</p>
 <p>Version 0.3.0rc39 also recognizes the exposed left corner of a boss chest behind a warrior, alongside the daily VIP free label fix.</p>
+
+<h2>Avoidance in 0.3.0rc40</h2>
+<p>Map tracking keeps its search hint when DG Goal changes and can recover the larger camera move into Ragmar's arena. The boss health bar is also recognized against bright lava so the list can close during the fight. Newer camera frames can revalidate a delayed retreat before input is sent.</p>
+<p>Once a joystick hold starts, it continues from the same base even if a warning covers the joystick graphic. Each renewal still needs fresh terrain. Stop, Pause, death, menus and stale planning release it; a new hold must recognize the control again. Recording tests include capture delay and normal diagnostic processing. Actual movement and full-party damage avoidance still need live confirmation.</p>

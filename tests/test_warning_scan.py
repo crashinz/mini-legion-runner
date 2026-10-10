@@ -347,6 +347,29 @@ class FastScanTests(unittest.TestCase):
         with patch('legion.warning_scan.time.monotonic',return_value=10.46):
             self.assertIsNone(scanner.sample())
 
+    def test_new_registered_flash_memory_wins_over_older_flash_image(self):
+        scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock()
+        frame=scene();mask=np.ones((1387,780),np.uint8)
+        old=ScanFrame(frame,10,frame,mask,object(),10)
+        current=ScanFrame(frame,10.2,frame,mask,object(),10,True)
+        scanner.latest_warning_sample=old;scanner.latest_sample=current
+        with patch('legion.warning_scan.time.monotonic',return_value=10.35):
+            self.assertIs(scanner.sample(),current)
+            self.assertIsNone(scanner.sample(after=10.2))
+        with patch('legion.warning_scan.time.monotonic',return_value=10.7):
+            self.assertIsNone(scanner.sample())
+
+    def test_clear_or_unregistered_new_frame_does_not_erase_a_flash(self):
+        scanner=object.__new__(FastWarningScanner);scanner.lock=threading.Lock()
+        frame=scene();mask=np.ones((1387,780),np.uint8)
+        old=ScanFrame(frame,10,frame,mask,object(),10)
+        scanner.latest_warning_sample=old
+        for current in (ScanFrame(frame,10.2,frame,None,object(),None),
+                        ScanFrame(frame,10.2,frame,mask,None,10,True)):
+            scanner.latest_sample=current
+            with patch('legion.warning_scan.time.monotonic',return_value=10.35):
+                self.assertIs(scanner.sample(),old)
+
     def test_runner_waits_for_pending_registered_analysis(self):
         from unittest.mock import Mock
         from legion.engine import Runner
@@ -427,6 +450,12 @@ class FastScanTests(unittest.TestCase):
         tracker=MapTracker(Capture(),navigator,scanner,PANEL)
         deadline=time.monotonic()+2
         while not scanner.set_reference.called and time.monotonic()<deadline:time.sleep(.01)
+        tracker.set_panel(None)
+        calls=scanner.set_reference.call_count
+        deadline=time.monotonic()+2
+        while scanner.set_reference.call_count==calls and time.monotonic()<deadline:time.sleep(.01)
+        self.assertGreater(scanner.set_reference.call_count,calls)
+        self.assertIsNone(navigator.locate.call_args.args[1])
         tracker.close()
         self.assertFalse(tracker.thread.is_alive());self.assertIsNone(tracker.error)
         self.assertGreater(tracker.matches,0)

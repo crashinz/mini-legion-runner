@@ -47,9 +47,11 @@ class HeldJoystickTests(unittest.TestCase):
         for _ in range(8):
             self.now+=.2;self.assertTrue(self.steer())
         self.assertEqual([c.args[0] for c in self.capture.joystick_touch.call_args_list],[0]+[2]*9)
+        self.assertEqual(self.hold.origin,(450,1115))
         self.assertAlmostEqual(self.hold.take_seconds(),1.6)
         self.assertAlmostEqual(self.hold.take_seconds(),0)
         self.hold.release()
+        self.assertIsNone(self.hold.origin)
         self.assertEqual(self.capture.joystick_touch.call_args.args[0],1)
 
     def test_warning_redirects_contact_without_waiting_or_fighting_budget(self):
@@ -64,6 +66,12 @@ class HeldJoystickTests(unittest.TestCase):
             self.assertFalse(self.hold.active)
             self.assertEqual(self.capture.joystick_touch.call_args.args[0],1)
             event.clear()
+
+    def test_expired_origin_cannot_silently_start_a_new_contact(self):
+        self.steer();origin=self.hold.origin;self.now+=.7
+        self.assertFalse(self.hold.steer((450,1115),(390,1075),self.now-.1,expected_origin=origin))
+        self.assertEqual([c.args[0] for c in self.capture.joystick_touch.call_args_list],[0,2,1])
+        self.assertIsNone(self.hold.origin)
 
     def test_stalled_planning_releases_without_another_frame(self):
         self.steer();self.now+=.66;self.hold.tick()

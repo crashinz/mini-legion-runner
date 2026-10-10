@@ -69,7 +69,13 @@ def boss_bar(image):
             end=rgb[crest_y+35:crest_y+80,503:543]
             dark_end=(end.max(axis=2)<75).astype(np.uint8)*255
             shape=(np.asarray(template('boss-bar-end')).max(axis=2)<75).astype(np.uint8)*255
-            if cv2.minMaxLoc(cv2.matchTemplate(dark_end,shape,cv2.TM_CCOEFF_NORMED))[1]<.88:return False
+            if cv2.minMaxLoc(cv2.matchTemplate(dark_end,shape,cv2.TM_CCOEFF_NORMED))[1]<.88:
+                # An empty health bar is dark inside on lava backgrounds; the
+                # binary mask then merges its interior with the outline. Match
+                # the pointed outline itself, with the independent crest,
+                # percentage and both long bar borders still required.
+                edge_score=cv2.minMaxLoc(cv2.matchTemplate(edges(end),edges(template('boss-bar-end')),cv2.TM_CCOEFF_NORMED))[1]
+                if edge_score<.80:return False
     # Align to the fixed dragon crest; names, portraits and HP digits vary.
     crest_y=top+y
     area=rgb[crest_y+45:crest_y+75,265:325]

@@ -224,8 +224,16 @@ class PositionController:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 return plan
         elif self.phase=='escape':
-            quiet=self.return_area_clear(image,view,observed_warning if observed_warning is not None else plan.danger,now)
-            if quiet and now-self.warning_at>=2.5 and now-self.phase_at>=6.:
+            eligible_return=now-self.warning_at>=2.5 and now-self.phase_at>=6.
+            # During the mandatory retreat, comparing the whole former hazard
+            # with the floor cannot permit a return. Keep that work out of the
+            # movement deadline during its first seconds. Start confirmation
+            # early enough to preserve the existing six-second return minimum.
+            if now-self.phase_at>=3.5:
+                quiet=self.return_area_clear(image,view,observed_warning if observed_warning is not None else plan.danger,now)
+            else:
+                self.return_clear_since=None;self.return_checked_at=now;quiet=False
+            if quiet and eligible_return:
                 self.phase='fight' if self.profile else 'idle'
                 self.phase_at=now;self.arrived_at=None;self.auto_goal=None
                 self.fight_input_seconds=0.

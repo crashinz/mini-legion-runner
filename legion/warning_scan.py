@@ -39,7 +39,7 @@ def valid_local_translation(source, target, matrix, inliers):
 
 class SceneryReference:
     """Track fresh map-matching floor/wall pixels without running SIFT again."""
-    def __init__(self, image, view, captured, panel):
+    def __init__(self, image, view, captured, panel, reuse_points=False):
         self.captured=captured
         self.background=view.background
         self.walkable=view.walkable
@@ -50,6 +50,22 @@ class SceneryReference:
         self.size=image.size
         small_size=(round(image.width*.5),round(image.height*.5))
         self.gray=cv2.resize(cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2GRAY),small_size,interpolation=cv2.INTER_AREA)
+        matched=getattr(view,'scenery_points',None)
+        if reuse_points and matched is not None:
+            # These are inlier scenery points from this exact registered frame,
+            # just as in rebase(). Track their actual captured pixels; do not run
+            # another corner search on the dispatch deadline. align() still
+            # requires fresh, distributed patch/flow agreement on the new frame.
+            points=np.asarray(matched).reshape(-1,2)
+            xy=np.rint(points).astype(int);w,h=image.size
+            points=points[(xy[:,0]>=2)&(xy[:,0]<w-2)&(xy[:,1]>=2)&(xy[:,1]<h-2)]
+            xy=np.rint(points).astype(int)
+            if len(points):
+                mask=registration_mask(image.size,panel)
+                points=points[mask[xy[:,1],xy[:,0]]>0]
+            if len(points)>=30 and (np.ptp(points,axis=0)>=[130,150]).all():
+                self.points=np.float32(points*np.array(small_size)/np.array(image.size)).reshape(-1,1,2)
+                return
         agreement=colour_distance(np.asarray(image),view.background)<25
         mask=registration_mask(image.size,panel,image)
         mask[~agreement]=0
@@ -647,6 +663,13 @@ class FastWarningScanner:
         with self.lock:
             sample=self.latest_sample
             warning=getattr(self,'latest_warning_sample',None)
+        # The newest registered frame already carries a camera-corrected copy
+        # of an earlier flash. Prefer it over the older flash image so planning
+        # retains the warning without spending the input freshness budget twice.
+        if (sample is not None and sample.captured>after and
+                time.monotonic()-sample.captured<=max_age and sample.view is not None and
+                sample.mask is not None and sample.mask.any()):
+            return sample
         # Preserve one unconsumed flash, together with its own registered view.
         # A later clear/off frame must not erase it before the runner sees it.
         # The same freshness bound applies; this is not a stale-frame queue.
@@ -810,7 +833,8 @@ class MapTracker:
     def _run(self):
         # The caller may already have registered the Go/approach frame. Keep
         # that search hint; every result still matches fresh scenery. A panel
-        # change, unlike initial startup, resets tracking below.
+        # change also keeps the search hint: closing a HUD does not teleport
+        # the camera. locate() rechecks the new mask and current scenery.
         last=0.;generation=0
         try:
             while not self.stopped.is_set():
@@ -819,7 +843,7 @@ class MapTracker:
                 if frame is not None:
                     native,captured=frame;image=normalized(native)
                     with self.lock:panel,current=self.panel,self.generation
-                    if current!=generation:self.navigator.reset();generation=current
+                    if current!=generation:generation=current
                     # The scanner follows short camera steps more frequently.
                     # Its fresh pose may guide the next asset search, but may
                     # not renew the absolute map anchor or publish a new view.

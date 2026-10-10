@@ -8,6 +8,55 @@ from legion.engine import Stopped
 
 
 class ReplayGateTests(unittest.TestCase):
+    def test_prepared_prefetch_stops_even_when_its_bounded_queue_is_full(self):
+        import io,queue,threading,zlib
+        capture=ReplayCapture('unused.mp4',(0,0,1,1),0,1)
+        packed=zlib.compress(bytes([255,0,0])*2)
+        capture.spool=io.BytesIO(packed)
+        capture.prepared=[(i*.05,0,len(packed),(1,1),(1,1)) for i in range(10)]
+        capture.prefetched=queue.Queue(maxsize=3)
+        capture.prefetch_ready=threading.Event();capture.prefetch_done=threading.Event()
+        capture.prefetch_thread=threading.Thread(target=capture._prefetch_prepared)
+        capture.prefetch_thread.start()
+        self.assertTrue(capture.prefetch_ready.wait(1))
+        self.assertEqual(capture.prefetched.qsize(),3)
+        capture.close()
+        self.assertFalse(capture.prefetch_thread.is_alive());self.assertTrue(capture.spool.closed)
+
+    def test_corrupt_prepared_pixels_report_failure_not_an_empty_success(self):
+        import io
+        capture=ReplayCapture('unused.mp4',(0,0,1,1),0,1)
+        capture.spool=io.BytesIO(b'broken')
+        capture.prepared=[(0,0,6,(1,1),(1,1))]
+        try:
+            capture.play()
+            self.assertTrue(capture.error);self.assertIsNone(capture.frame)
+            self.assertEqual(capture.stats()['published'],0)
+        finally:capture.close()
+
+    def test_prepared_native_feed_keeps_source_timestamp_and_exact_pixels(self):
+        from legion.vision import normalized
+        frame=SimpleNamespace(time=0.,to_image=Mock(return_value=Image.new('RGB',(78,139),'red')))
+        codec=SimpleNamespace(thread_count=0)
+        container=Mock();container.__enter__=Mock(return_value=container);container.__exit__=Mock(return_value=False)
+        container.streams=SimpleNamespace(video=[SimpleNamespace(codec_context=codec)])
+        container.decode.return_value=iter([frame])
+        capture=ReplayCapture('unused.mp4',(0,0,78,139),0,1,source_delay=.18,native_size=(900,1600))
+        with patch('replay_reactions.av.open',return_value=container):capture.prepare()
+        now=[20.]
+        def wait(delay):now[0]+=delay;return False
+        try:
+            with patch('replay_reactions.time.monotonic',side_effect=lambda:now[0]),patch.object(capture.stopped,'wait',side_effect=wait):
+                capture.play()
+            self.assertIsNone(capture.error);self.assertEqual(capture.frame[1],20.)
+            self.assertEqual(capture.frame[0].size,(900,1600))
+            self.assertEqual(normalized(capture.frame[0]).size,(780,1387))
+            self.assertEqual(normalized(capture.frame[0]).getpixel((0,0)),(255,0,0))
+            self.assertAlmostEqual(capture.stats()['p95_delivery_age'],.18)
+        finally:capture.close()
+        self.assertTrue(capture.spool.closed)
+
+
     def test_finished_replay_releases_runner_without_waiting_for_cyclic_gc(self):
         import gc,weakref,tempfile
         from pathlib import Path

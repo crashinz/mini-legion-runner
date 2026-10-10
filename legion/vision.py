@@ -9,9 +9,21 @@ WIDTH = 780
 
 
 def normalized(image):
+    prepared=getattr(image,'_legion_normalized_frame',None)
+    if prepared is not None:return prepared
     if image.width == WIDTH:
         return image
     return image.resize((WIDTH, round(image.height * WIDTH / image.width)), Image.Resampling.LANCZOS)
+
+
+def prepare_video_frame(image):
+    """Prepare a newly decoded, read-only frame once before publishing it.
+
+    Recognition workers share captured pixels without mutating them. Ordinary
+    screenshots and editable caller images are not cached by normalized().
+    """
+    if image.width!=WIDTH:image._legion_normalized_frame=normalized(image)
+    return image
 
 
 def pixel_box(box, image):

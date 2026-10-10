@@ -84,11 +84,17 @@ def joystick_center(image):
     return tuple(np.rint(centers[score.argmax()]).astype(int))
 
 
-def escape_gesture(image, plan):
+def escape_gesture(image, plan, held_origin=None):
     """Bound steering to the verified straight route; travel can hold longer."""
     if plan.state != 'candidate' or plan.destination is None or plan.mapped_ground is None:
         return None
-    center = joystick_center(image)
+    # A delivered down establishes the floating base until that exact contact
+    # is released. Its knob/rim can be covered by a floor warning during a hold.
+    # Re-recognition is required to START contact, not to continue that contact.
+    center = held_origin if held_origin is not None else joystick_center(image)
+    if center is not None and (len(center)!=2 or not np.isfinite(center).all() or
+            not .38*image.width<=center[0]<=.62*image.width or
+            not .63*image.height<=center[1]<=.76*image.height):return None
     if center is None:
         return None
     gathering=plan.purpose=='gather'

@@ -50,6 +50,15 @@ def registration_mask(size, panel, image=None):
     return mask
 
 
+def sparse_scenery(gray,mask):
+    """Broad patch recovery helps plain floors, but delays textured scenes."""
+    visible=mask>0
+    count=int(visible.sum())
+    if not count:return False
+    edges=cv2.magnitude(cv2.Sobel(gray,cv2.CV_32F,1,0),cv2.Sobel(gray,cv2.CV_32F,0,1))>40
+    return np.count_nonzero(edges&visible)<count*.20
+
+
 def valid_transform(source, target, matrix, inliers):
     """Require a well-supported, unrotated camera fit in several parts of the view."""
     if matrix is None or inliers is None or not np.isfinite(matrix).all():
@@ -255,7 +264,14 @@ class MapNavigator:
         background=cv2.resize(background,size,interpolation=cv2.INTER_AREA)
         permitted=cv2.resize(mask,size,interpolation=cv2.INTER_NEAREST)
         h,w=gray.shape
-        radius,search=16,50
+        # Entering a flat arena can move the camera more than the normal
+        # 100px patch window before optical tracking recovers. The fallback
+        # searches up to 500px, still requiring unique distributed patches,
+        # consistent translation and dense agreement with the actual map.
+        # Textured scenery has a quicker SIFT recovery below. Searching its
+        # hundreds of patches across the full viewport can consume the whole
+        # early flash before publishing a fresh reference (Vexis).
+        radius,search=16,250 if faint and sparse_scenery(full_gray,mask) else 50
         keys=full_keys/screen_scale if full_keys is not None else None
         if keys is None:return None
         matches=[]
@@ -286,6 +302,16 @@ class MapNavigator:
         shifts=matches[:,2:4]
         distances=np.linalg.norm(shifts[:,None]-shifts[None,:],axis=2)
         selected=distances[np.argmax((distances<1.5).sum(axis=1))]<1.5
+        # The densest seed's neighbours can include one edge match more than
+        # 1.5px from their median. Refine that consensus before validation;
+        # one outlier must not discard dozens of agreeing map patches. Keep
+        # the same residual, majority, spread and dense-agreement requirements.
+        for _ in range(len(matches)):
+            if not selected.any():return None
+            centre=np.median(shifts[selected],axis=0)
+            refined=selected&(np.linalg.norm(shifts-centre,axis=1)<1.5)
+            if np.array_equal(refined,selected):break
+            selected=refined
         if selected.sum()<3 or selected.sum()<len(matches)*.6:return None
         reference=matches[selected,:2]
         if np.ptp(reference[:,0])<200 or np.ptp(reference[:,1])<250:return None

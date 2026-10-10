@@ -1,0 +1,53 @@
+"""Refresh an already confirmed escape against newer, registered camera pixels."""
+from dataclasses import replace
+import cv2
+import numpy as np
+from .avoidance import world_mask
+from .warning_scan import SceneryReference
+
+
+def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None):
+    def blocked(reason):
+        if diagnostic is not None:diagnostic['steering_refresh_blocked']=reason
+        return None
+    # Only carry an existing, confirmed world-space retreat across a short
+    # camera step. This path cannot detect a new warning or renew map tracking.
+    if (plan.state!='candidate' or plan.purpose not in ('escape','gather') or
+            plan.destination is None or view is None or view.background is None or
+            plan.screen_to_map is None or image.size!=fresh.size or
+            not 0<fresh_at-captured<=.5):return blocked('not a recent registered escape')
+    reference=SceneryReference(image,view,captured,panel,reuse_points=True)
+    if not reference.usable(12):return blocked('insufficient scenery points')
+    current=reference.align(fresh,fresh_at,panel)
+    if current is None:return blocked('camera registration: '+str(reference.failure))
+    transform=cv2.invertAffineTransform(current.screen_to_map)@np.vstack((plan.screen_to_map,[0,0,1]))
+    danger=cv2.warpAffine(plan.danger,transform,fresh.size,flags=cv2.INTER_NEAREST)
+    # Include any newly confirmed expansion seen by the independent scanner.
+    # This refresh must never shrink the earlier danger or clear its memory.
+    if evidence is not None:
+        observed,_=evidence(current,fresh_at,fresh.size)
+        if observed is not None and observed.any():
+            expanded=(cv2.distanceTransform((observed==0).astype(np.uint8),cv2.DIST_L2,5)<=90)
+            danger=cv2.bitwise_or(danger,expanded.astype(np.uint8)*255)
+    # Hazards may lie beneath the HUD, but the destination must never be there.
+    target=np.rint(transform@np.array([*plan.destination,1])).astype(int)
+    x,y=target;w,h=fresh.size
+    allowed=world_mask(fresh.size,panel)
+    if not (12<=x<w-12 and 12<=y<h-12) or not allowed[y,x] or danger[y,x]:return blocked('destination covered or in danger')
+    if not current.walkable[y-11:y+12,x-11:x+12].all():return blocked('destination not walkable')
+    anchor=leader.locate(fresh,current,fresh_at)
+    verified=anchor is not None
+    if anchor is None:
+        # A verified leader cannot silently become a guessed position mid-drag.
+        if plan.leader_verified:return blocked('leader coordinates unverified')
+        anchor=tuple(round(v*s) for v,s in zip(anchor_fraction,fresh.size))
+    # The usual escape_gesture and DodgeController independently verify the
+    # complete route, current control, and endpoint immediately before input.
+    direction=plan.gather_direction
+    if direction is not None:
+        direction=transform[:,:2]@direction
+        direction=tuple(direction/np.linalg.norm(direction))
+    result=replace(plan,anchor=anchor,destination=tuple(map(int,target)),danger=danger,
+                   mapped_ground=current.walkable,screen_to_map=current.screen_to_map,
+                   clickable_ground=None,leader_verified=verified,gather_direction=direction)
+    return result,current
