@@ -6,10 +6,21 @@ import numpy as np
 from PIL import Image
 from legion.avoidance import DodgePlan
 from legion.navigation import MapView
-from legion.steering import refresh_escape, refresh_travel_view, RetreatScenery, TravelScenery
+from legion.steering import refresh_escape, refresh_travel_view, refresh_warning_view, RetreatScenery, TravelScenery
 
 
 class SteeringTests(unittest.TestCase):
+    def test_confirmed_warning_moves_with_camera_before_planning(self):
+        image,view,plan=self.scene()
+        fresh=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float64([[1,0,10],[0,1,4]]),image.size))
+        current,mask=refresh_warning_view(image,view,plan.danger,10,fresh,10.2,None)
+        self.assertTrue(np.allclose(current.screen_to_map@np.array([400,739,1]),[390,735],atol=1))
+        self.assertTrue(mask[739,400]);self.assertFalse(mask[681,341])
+        self.assertGreaterEqual(np.count_nonzero(mask),np.count_nonzero(plan.danger)*.99)
+        for new,at,warning in ((fresh,10.6,plan.danger),(fresh,10,plan.danger),
+                (Image.new('RGB',image.size),10.2,plan.danger),(fresh,10.2,np.zeros_like(plan.danger))):
+            self.assertIsNone(refresh_warning_view(image,view,warning,10,new,at,None))
+
     def test_registered_travel_updates_pixels_without_renewing_absolute_match_age(self):
         from legion.navigation import MapNavigator
         image,view,_=self.scene();nav=object.__new__(MapNavigator)
@@ -132,6 +143,49 @@ class RunnerSteeringTests(unittest.TestCase):
         r.avoidance.current_view=self.view;r.avoidance.leader=Mock()
         r.avoidance.leader.locate.return_value=(390,735)
         r.ensure_combat_screen=Mock()
+
+    def test_warning_refresh_preserves_confirmation_and_uses_new_pixels(self):
+        from unittest.mock import patch
+        r=self.runner;r.fast_map_view=self.view;r.fast_warning_mask=self.plan.danger
+        r.warning_observed_at=9.9;r.last_video_frame=10.;r.last_scan_frame=10.
+        with patch('legion.engine.time.monotonic',return_value=10.4),patch('legion.defeat.defeat_screen',return_value=None):
+            result=r.refresh_warning_frame(self.old)
+        self.assertIs(result,self.fresh);self.assertIs(r.last_image,self.fresh)
+        self.assertEqual(r.capture_started,10.25);self.assertEqual(r.warning_observed_at,9.9)
+        self.assertEqual(r.last_scan_frame,10.25);self.assertEqual(r.last_video_frame,10.25)
+        self.assertTrue(r.fast_warning_mask.any());self.assertFalse(r.fast_raw_warning.any())
+        r.ensure_combat_screen.assert_called_once_with(self.fresh)
+        r.held_joystick.steer.assert_not_called()
+
+    def test_unconfirmed_pixels_do_not_start_preplanning_refresh(self):
+        from unittest.mock import patch
+        r=self.runner;r.fast_map_view=self.view;r.fast_warning_mask=np.zeros_like(self.plan.danger)
+        with patch('legion.engine.time.monotonic',return_value=10.4):
+            self.assertIs(r.refresh_warning_frame(self.old),self.old)
+        r.live_capture.latest.assert_not_called()
+        self.assertEqual(r.capture_started,10.)
+
+    def test_warning_refresh_rejects_death_changed_layout_and_missing_new_frame(self):
+        from unittest.mock import patch
+        from legion.engine import RunError,SetupError
+        r=self.runner;r.fast_map_view=self.view;r.fast_warning_mask=self.plan.danger
+        with patch('legion.engine.time.monotonic',return_value=10.4):
+            with patch('legion.defeat.defeat_screen',return_value='death'):
+                with self.assertRaises(RunError):r.refresh_warning_frame(self.old)
+            r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+            with patch('legion.defeat.defeat_screen',return_value=None):
+                r.ensure_combat_screen.side_effect=RunError('menu')
+                with self.assertRaises(RunError):r.refresh_warning_frame(self.old)
+                r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+                r.ensure_combat_screen.side_effect=lambda image:setattr(r.panel_policy,'hidden',True)
+                with self.assertRaises(RunError):r.refresh_warning_frame(self.old)
+                r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+            r.live_capture.latest.return_value=(Image.new('RGB',(900,1600)),10.25)
+            with self.assertRaises(SetupError):r.refresh_warning_frame(self.old)
+            r.live_capture.latest.return_value=None
+            self.assertIs(r.refresh_warning_frame(self.old),self.old)
+        self.assertEqual(r.capture_started,10.)
+        r.held_joystick.steer.assert_not_called()
 
     def test_refresh_preserves_source_time_and_never_rewinds_scanner_cursor(self):
         from unittest.mock import patch

@@ -304,6 +304,20 @@ class LeaderTests(unittest.TestCase):
             ground[730,390]=0;self.assertIsNone(leader.locate(image,view,1.1))
             ground[730,390]=255;self.assertIsNone(leader.locate(image,view,2))
 
+    def test_delayed_scanner_coordinates_cannot_rewind_leader_history(self):
+        image=Image.new('RGB',(780,1387));ground=np.full((1387,780),255,np.uint8)
+        view=MapView(np.float64([[1,0,9000],[0,1,980]]),ground,30,0)
+        leader=LeaderPosition()
+        with patch('legion.leader.read_coordinates',return_value=(156,28)):
+            leader.locate(image,view,1);self.assertIsNotNone(leader.locate(image,view,1.1))
+        with patch('legion.leader.read_coordinates',return_value=(190,28)) as reader:
+            self.assertIsNone(leader.locate(image,view,1.05))
+            self.assertIsNone(leader.locate(image,view,1.1))
+            reader.assert_not_called()
+        self.assertEqual(leader.confirmed,((156,28),1.1))
+        with patch('legion.leader.read_coordinates',return_value=(157,28)):
+            self.assertEqual(leader.locate(image,view,1.2),(450,730))
+
 
 class ReferenceBankTests(unittest.TestCase):
     def test_failed_new_reference_can_fall_back_but_never_reuse_expired_pose(self):

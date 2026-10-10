@@ -19,6 +19,19 @@ def refresh_travel_view(image,view,captured,fresh,fresh_at,panel):
     return reference.align(fresh,fresh_at,panel)
 
 
+def refresh_warning_view(image,view,mask,captured,fresh,fresh_at,panel):
+    """Carry confirmed map-space warning evidence onto a matched newer scene."""
+    if (view is None or view.background is None or mask is None or not mask.any() or
+            mask.shape!=(image.height,image.width) or image.size!=fresh.size or
+            not 0<fresh_at-captured<=.5):return None
+    current=refresh_travel_view(image,view,captured,fresh,fresh_at,panel)
+    if current is None:return None
+    transform=cv2.invertAffineTransform(current.screen_to_map)@np.vstack((view.screen_to_map,[0,0,1]))
+    projected=cv2.warpAffine(mask,transform,fresh.size,flags=cv2.INTER_NEAREST)
+    if not projected.any():return None
+    return current,projected
+
+
 class RetreatScenery:
     """Bridge a scanner outage using freshly matched adjacent retreat frames."""
     def __init__(self):self.frame=None;self.origin=None;self.matrix=None

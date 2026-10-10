@@ -664,9 +664,12 @@ class Runner:
         timestamps stay attached to their pixels; the 400ms input limit and
         independent release watchdog do not change.
         """
+        # Leave 80ms for final route/control checks inside the unchanged 400ms
+        # dispatch limit. Refreshing an already usable 250ms frame repeats work
+        # and can discard a route while the camera moves during that extra work.
         if not (self.avoidance_mode=='Dodge' and self.held_joystick and self.live_capture and
                 plan.state=='candidate' and plan.purpose in ('escape','gather') and
-                time.monotonic()-self.capture_started>.25):return image,plan
+                time.monotonic()-self.capture_started>.32):return image,plan
         video=self.live_capture.latest(after=self.capture_started,max_age=.25)
         if video is None:return image,plan
         native,captured=video
@@ -700,6 +703,52 @@ class Runner:
         self.last_scan_frame=max(self.last_scan_frame,captured)
         return fresh,plan
 
+    def refresh_warning_frame(self,image):
+        """Register newer pixels before spending time planning a confirmed dodge.
+
+        Warning geometry remains historical, projected through the new camera
+        transform. Only the scene timestamp advances; confirmation time does not.
+        The scanner independently continues looking for new/expanding warnings.
+        """
+        view=self.fast_map_view
+        mask=self.fast_warning_mask
+        if not (self.avoidance_mode=='Dodge' and self.held_joystick and self.live_capture and
+                view is not None and mask is not None and mask.any() and
+                time.monotonic()-self.capture_started>.25):return image
+        video=self.live_capture.latest(after=self.capture_started,max_age=.25)
+        if video is None:return image
+        native,captured=video
+        if native.size!=self.native_size:
+            self.held_joystick.release()
+            raise SetupError('LDPlayer resolution changed during retreat.')
+        if not 0<captured-self.capture_started<=.5:return image
+        fresh=normalized(native)
+        from .steering import refresh_warning_view
+        result=refresh_warning_view(image,view,mask,self.capture_started,fresh,captured,
+                                    None if self.panel_policy.hidden else self.cfg['panel'])
+        if result is None:return image
+        from .defeat import defeat_screen
+        if defeat_screen(fresh):
+            self.held_joystick.release()
+            raise RunError('Defeat screen appeared before retreat; rechecking the encounter.')
+        hidden=self.panel_policy.hidden
+        try:self.ensure_combat_screen(fresh)
+        except RunError:
+            self.held_joystick.release();raise
+        if hidden!=self.panel_policy.hidden:
+            self.held_joystick.release()
+            raise RunError('DG Goal layout changed before retreat; rechecking the frame.')
+        self.fast_map_view,self.fast_warning_mask=result
+        # The independent scanner owns new warning detection. This observation
+        # carries only its already-confirmed geometry, never old raw pixels
+        # presented as another flash on the new frame.
+        import numpy as np
+        self.fast_raw_warning=np.zeros_like(self.fast_warning_mask)
+        self.capture_started=captured;self.last_image=fresh
+        self.last_video_frame=max(self.last_video_frame,captured)
+        self.last_scan_frame=max(self.last_scan_frame,captured)
+        return fresh
+
     def observe_warning(self,image):
         if self.held_joystick and self.positioning:
             self.positioning.fight_input_seconds+=self.held_joystick.take_seconds()
@@ -707,6 +756,9 @@ class Runner:
         self.last_input_kind=None
         self.last_input_started=None
         self.last_input_ended=None
+        refresh_started=time.monotonic();original_captured=self.capture_started
+        image=self.refresh_warning_frame(image)
+        preplanning_seconds=time.monotonic()-refresh_started
         if self.combat_checked_image is not image:
             try:self.ensure_combat_screen(image)
             except RunError:
@@ -724,6 +776,9 @@ class Runner:
             view=self.retreat_scenery.observe(image,view,self.capture_started,
                 None if self.panel_policy.hidden else self.cfg['panel'],retreating)
         plan=self.avoidance.update(image,now,self.fast_warning_mask,view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
+        self.avoidance.diagnostic['preplanning_seconds']=round(preplanning_seconds,3)
+        if self.capture_started!=original_captured:
+            self.avoidance.diagnostic['warning_frame_refreshed_from']=original_captured
         self.avoidance.diagnostic['retreat_camera_recovered']=view is not None and self.fast_map_view is None
         plan.leader_verified=getattr(self.avoidance,'leader_verified',False)
         if self.warning_scanner:
@@ -747,14 +802,14 @@ class Runner:
         refreshed=self.refresh_escape_plan(image,plan)
         if refreshed is None:
             self.last_warning_state=plan.state
-            self.record_warning(image,plan,time.monotonic()-now,0)
+            self.record_warning(image,plan,time.monotonic()-now+preplanning_seconds,0)
             return plan
         image,plan=refreshed
         result=self.movement.observe(plan,time.monotonic())
         if result:
             self.last_movement_result=result
             self.log(result)
-        processing=time.monotonic()-now
+        processing=time.monotonic()-now+preplanning_seconds
         self.last_warning_state=plan.state
         self.warning_counts[plan.state]=self.warning_counts.get(plan.state,0)+1
         if plan.state in ('candidate','blocked') and now-self.last_avoidance_log>2:

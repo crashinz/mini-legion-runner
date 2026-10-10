@@ -12024,5 +12024,460 @@
       "executable_sha256": "e1434f927b30145a1fc5a706fb805ff618a088964fb0ea3515f8254f25198b54",
       "archive_sha256": "d0b653141fbc2b8fdce5379da3893668fbbb230b4e2f50a82c919d23c941a1c8"
     }
+  },
+  "reliability_update_0.3.0rc52": {
+    "changes": [
+      "Register new camera pixels before planning a confirmed warning retreat; project only confirmed warning geometry and preserve onset time.",
+      "Avoid a second refresh while at least 80ms remains in the unchanged 400ms input window.",
+      "Ignore duplicate/out-of-order coordinate readings without overwriting newer leader history.",
+      "Include preplanning refresh cost in processing diagnostics."
+    ],
+    "timed_replays": [
+      {
+        "name": "sareal-retry-1",
+        "inputs": [
+          [
+            137.312,
+            138.031
+          ],
+          [
+            138.359,
+            138.875
+          ],
+          [
+            139.625,
+            140.625
+          ],
+          [
+            141.062,
+            141.344
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 100,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 6,
+            "floor": 2,
+            "fragment": 2
+          },
+          "map_frames": 57,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 26,
+            "expired-reference": 13
+          },
+          "health_readable_frames": 44,
+          "checks_per_second": 7.1,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014664100133813918,
+          "p95_delivery_age": 0.19316666666418314
+        }
+      },
+      {
+        "name": "sareal-retry-2",
+        "inputs": [
+          [
+            137.11,
+            137.61
+          ],
+          [
+            138.0,
+            138.532
+          ],
+          [
+            138.563,
+            138.86
+          ],
+          [
+            139.657,
+            139.782
+          ],
+          [
+            142.328,
+            142.422
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 98,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 5,
+            "floor": 2,
+            "fragment": 2
+          },
+          "map_frames": 60,
+          "map_rejections": {
+            "no-reference": 5,
+            "scenery-track-lost": 32,
+            "expired-reference": 1
+          },
+          "health_readable_frames": 42,
+          "checks_per_second": 6.9,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19466666667722166,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.015231200028210878,
+          "p95_delivery_age": 0.19333333312533796
+        }
+      },
+      {
+        "name": "sareal-retry-3",
+        "inputs": [
+          [
+            137.047,
+            137.531
+          ],
+          [
+            137.922,
+            138.469
+          ],
+          [
+            138.5,
+            138.766
+          ],
+          [
+            139.328,
+            139.797
+          ],
+          [
+            140.485,
+            141.078
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 97,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 5,
+            "floor": 3,
+            "fragment": 3
+          },
+          "map_frames": 66,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 27
+          },
+          "health_readable_frames": 42,
+          "checks_per_second": 6.9,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19633333338424563,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.013823999906890094,
+          "p95_delivery_age": 0.1925000000046566
+        }
+      },
+      {
+        "name": "vorgath-first",
+        "inputs": [
+          [
+            728.671,
+            729.656
+          ],
+          [
+            729.671,
+            731.031
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 66,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 6
+          },
+          "map_frames": 60,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 2,
+            "expired-reference": 1
+          },
+          "health_readable_frames": 29,
+          "checks_per_second": 5.9,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 166,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014238425064831972,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "algar-first",
+        "inputs": [
+          [
+            1227.625,
+            1228.328
+          ],
+          [
+            1228.766,
+            1229.328
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 74,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 5
+          },
+          "map_frames": 50,
+          "map_rejections": {
+            "no-reference": 6,
+            "scenery-track-lost": 9,
+            "expired-reference": 9
+          },
+          "health_readable_frames": 31,
+          "checks_per_second": 6.6,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 166,
+          "max_delivery_age": 0.196333333151415,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.01563284988515079,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "saris-first",
+        "inputs": [
+          [
+            228.859,
+            229.406
+          ],
+          [
+            229.625,
+            230.609
+          ],
+          [
+            231.172,
+            231.719
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 85,
+          "confirmed_frames": 7,
+          "confirmation_sources": {
+            "ring": 5,
+            "floor": 2
+          },
+          "map_frames": 72,
+          "map_rejections": {
+            "no-reference": 5,
+            "expired-reference": 8
+          },
+          "health_readable_frames": 43,
+          "checks_per_second": 6.5,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.01441589999012649,
+          "p95_delivery_age": 0.19166666665114462
+        }
+      },
+      {
+        "name": "zarcal-quiet",
+        "inputs": [
+          [
+            128.172,
+            128.406
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 175,
+          "confirmed_frames": 6,
+          "confirmation_sources": {
+            "ring": 6
+          },
+          "map_frames": 158,
+          "map_rejections": {
+            "no-reference": 6,
+            "expired-reference": 11
+          },
+          "health_readable_frames": 66,
+          "checks_per_second": 7.2,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 361,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014725300017744303,
+          "p95_delivery_age": 0.19233333319425583
+        }
+      },
+      {
+        "name": "ed-second",
+        "inputs": [
+          [
+            837.281,
+            838.016
+          ],
+          [
+            838.5,
+            839.703
+          ]
+        ],
+        "guards": [],
+        "scanner": {
+          "frames": 95,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 5
+          },
+          "map_frames": 85,
+          "map_rejections": {
+            "no-reference": 10
+          },
+          "health_readable_frames": 30,
+          "checks_per_second": 8.5,
+          "error": null
+        },
+        "feed": {
+          "skipped_late": 0,
+          "published": 166,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.014721800107508898,
+          "p95_delivery_age": 0.192166666733101
+        }
+      }
+    ],
+    "replay_configuration": {
+      "source_delay_seconds": 0.18,
+      "native_size": [
+        900,
+        1600
+      ],
+      "feed_max_fps": 20,
+      "live_diagnostics": true,
+      "execution": "Sequential, without concurrent tests/builds/video preparation"
+    },
+    "alignment": {
+      "snakebog_affine": [
+        [
+          1.341078236198849,
+          0.0003355075756759871,
+          4.21143417175274
+        ],
+        [
+          -0.0003355075756759871,
+          1.341078236198849,
+          -3.7589702116843893
+        ]
+      ],
+      "snakebog_fixed_ui_inliers": 147,
+      "rageabyss_affine": [
+        [
+          1.339534815425882,
+          0.0009672339107730366,
+          3.7654851511944054
+        ],
+        [
+          -0.0009672339107730366,
+          1.339534815425882,
+          -0.5732259673680582
+        ]
+      ],
+      "rageabyss_fixed_ui_inliers": 158,
+      "note": "Natural scaling of older exports misaligned health/joystick UI. Those exploratory comparisons, including the late Algar result, are excluded from final cross-boss timing evidence."
+    },
+    "sareal_comparison": {
+      "rc51_retry_first_inputs_seconds": [
+        136.984,
+        138.047
+      ],
+      "rc52_final_retry_first_inputs_seconds": [
+        137.312,
+        137.11,
+        137.047
+      ],
+      "early_experiment_late_result_seconds": 138.297,
+      "final_change": "Avoid redundant second refresh of an already usable frame; retain newer leader coordinate history.",
+      "visual_reference": "Thin rim visible about 136.4 seconds, growing pink fill about 137.6, strong fill about 138.0-138.4."
+    },
+    "limitations": [
+      "Recorded input dispatch is not Android movement feedback or proof of sufficient retreat distance.",
+      "Full-party clearance and damage avoidance still need a live test; no live dungeon was started.",
+      "The confirmed warning remains historical map evidence. New timestamps belong only to newly registered camera pixels.",
+      "All final replays had zero feed skips, prefetch underruns, guard failures and scanner errors."
+    ],
+    "regression": {
+      "tests": 574,
+      "result": "PASS",
+      "seconds": 263.983
+    },
+    "source_checks": [
+      "self-test PASS",
+      "UI smoke-test PASS"
+    ],
+    "packaging": {
+      "version": "0.3.0rc52",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1230,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc52",
+      "executable_sha256": "f45e229ada6a48bc1429c759cb31e3f25b85d6a1e38180820efd206c6b07017c",
+      "archive_sha256": "ff31ac111621680ab517e2487bbbb7339603a90f2848f9a016e7e5071f688e11"
+    }
   }
 }

@@ -82,6 +82,10 @@ class LeaderPosition:
     def __init__(self,max_gap=.5):self.previous=None;self.confirmed=None;self.max_gap=max_gap
 
     def locate(self,image,view,captured):
+        # A pending scanner result can arrive after a newer raw/registered
+        # frame. It cannot replace the coordinate history or count as a second
+        # reading; keep the newer evidence for the next real observation.
+        if self.previous is not None and captured<=self.previous[1]:return None
         value=read_coordinates(image)
         old=self.previous;self.previous=(value,captured)
         if value is None or old is None or not .025<=captured-old[1]<=self.max_gap:return None

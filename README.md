@@ -2,6 +2,10 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc52 registers a newer camera frame before planning an already-confirmed retreat. It preserves the warning's map position and original confirmation time, avoids redundant late refreshes when enough input time remains, and prevents delayed scanner coordinates from replacing newer leader observations. The 400ms joystick input limit and independent release watchdog are unchanged.
+
+Three repeated delayed-video Sareal tests began movement at 137.047–137.312 seconds, before the recorded strong red fill. These tests verify simulated dispatch, not actual movement, sufficient retreat distance, or whole-party damage avoidance. Fixed-UI alignment is now measured for the older Snakebog/RageAbyss exports as well; earlier naturally scaled comparisons are not sufficient to judge a regression.
+
 Version 0.3.0rc51 recognizes the compact target HUD used by ordinary mobs, including when their overhead health fills are too small to detect. The optional mob stop requires five seconds of continuous quiet observations; gaps in capture reset that check. Party detection requires bordered green health bars to reject names and scenery that created false followers in a solo Sareal run. A retreat that still gains clearance keeps its verified direction through short warning flickers.
 
 The latest solo Sareal recording confirms premature mob-clearance and a direction change during a warning. Timed replays with the fixes started the retry retreat at 136.984 and 138.047 seconds, compared with 140.468 seconds before these changes. The solid fill is visible at approximately 138 seconds, so response is still variable and full avoidance is not established. These are simulated inputs against recorded video, not a new dungeon run.
