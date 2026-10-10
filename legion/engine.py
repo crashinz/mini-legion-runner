@@ -998,8 +998,8 @@ class Runner:
             if not was_holding:self.log('Holding joystick centred while the warning clears; not returning to the boss yet.')
         return sent
 
-    def resume_after_defeat(self,index):
-        """Use safe revival and reselect the same verified boss after respawn."""
+    def revive_character(self):
+        """Verify safe revival before either approach or combat can resume."""
         from .defeat import defeat_screen,safe_revive
         self.in_combat=False
         image=self.screen()
@@ -1014,6 +1014,10 @@ class Runner:
         health=read_health(image)
         if health is None or health<=0:raise RunError('Waiting to verify health after revival.')
         if not dungeon_visible(image):raise RunError('Waiting for the dungeon after revival.')
+
+    def resume_after_defeat(self,index):
+        """Use safe revival and reselect the same verified boss after respawn."""
+        self.revive_character()
         self.restore_boss_panel()
         if self.cfg.get('clear_mobs',False):
             self.log(f'Boss {index+1}: retrying the optional mob approach after revival.')
@@ -1380,6 +1384,15 @@ class Runner:
             return self.screen(raw=True)
         finally:self.in_combat=was_in_combat
 
+    def approach_with_revival(self,index):
+        """A death during optional travel resumes that stage before another Go."""
+        if getattr(self,'defeat_pending',False):
+            self.revive_character()
+            self.restore_boss_panel()
+            self.defeat_pending=False
+            self.log(f'Boss {index+1}: revived; retrying the same optional mob approach.')
+        return self.clear_approach(index)
+
     def clear_approach(self,index):
         """Move to a saved/route-derived staging point, then wait for mobs.
 
@@ -1426,6 +1439,7 @@ class Runner:
                     self.held_joystick=HeldJoystick(self.live_capture,self.control)
             while True:
                 image=self.position_screen() if lossless_position else self.screen()
+                self.check_defeat(image,index)
                 self.ensure_combat_screen(image)
                 now=self.control.active_time()
                 if boss_bar(image):
@@ -1450,6 +1464,7 @@ class Runner:
                         # Check a lossless reading before interrupting Go far
                         # from the stop; invalid readings still cancel travel.
                         image=self.position_screen()
+                        self.check_defeat(image,index)
                         self.ensure_combat_screen(image)
                         if boss_bar(image):return False
                         cell=read_coordinates(image)
@@ -1467,6 +1482,7 @@ class Runner:
                         if frame is not None:
                             raw,self.capture_started=frame
                             image=normalized(raw)
+                            self.check_defeat(image,index)
                             self.ensure_combat_screen(image)
                     center=joystick_center(image)
                     self.control.check()
@@ -1501,6 +1517,7 @@ class Runner:
                         if native.size!=self.native_size:
                             raise SetupError('LDPlayer resolution changed during the mob approach.')
                         fresh=normalized(native)
+                        self.check_defeat(fresh,index)
                         old_hidden=self.panel_policy.hidden
                         self.ensure_combat_screen(fresh)
                         if old_hidden!=self.panel_policy.hidden:
@@ -1674,7 +1691,7 @@ class Runner:
                         self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                         continue
                     alive_before_approach=True
-                    self.recover(lambda:self.clear_approach(index))
+                    self.recover(lambda:self.approach_with_revival(index))
                     self.recover(self.restore_boss_panel)
                 hit=self.recover(lambda:self.start_encounter(index))
                 if hit is None:
