@@ -8492,5 +8492,241 @@
       "No dungeon entry or gameplay input sent during validation.",
       "Manual-combat panel and held mob-stop behavior have fixture and regression coverage; live confirmation remains pending."
     ]
+  },
+  "rc37_ragmar_recovery_and_retreat": {
+    "date": "2026-10-09",
+    "version": "0.3.0rc37",
+    "regression_tests": 484,
+    "regression_result": "PASS",
+    "source_video": "Screen Recording 2026-10-09 195502.mp4",
+    "calibration": [
+      [
+        1.338576432132622,
+        8.091531436673751e-05,
+        5.153052301113693
+      ],
+      [
+        -8.091531436673751e-05,
+        1.338576432132622,
+        1.6243480405324562
+      ]
+    ],
+    "recorded_replays": [
+      {
+        "boss": "kaelthar",
+        "first_input": 72.484,
+        "sent": 17,
+        "contacts": 1,
+        "scanner": {
+          "frames": 206,
+          "confirmed_frames": 17,
+          "confirmation_sources": {
+            "floor": 17,
+            "fragment": 12
+          },
+          "map_frames": 150,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 43,
+            "expired-reference": 10
+          },
+          "health_readable_frames": 48,
+          "checks_per_second": 12.8,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "zarcal",
+        "first_input": 134.156,
+        "sent": 90,
+        "contacts": 6,
+        "scanner": {
+          "frames": 233,
+          "confirmed_frames": 17,
+          "confirmation_sources": {
+            "ring": 9,
+            "fragment": 4,
+            "floor": 4
+          },
+          "map_frames": 204,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 24,
+            "expired-reference": 1
+          },
+          "health_readable_frames": 60,
+          "checks_per_second": 11.6,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "saris",
+        "first_input": 359.703,
+        "sent": 72,
+        "contacts": 4,
+        "scanner": {
+          "frames": 205,
+          "confirmed_frames": 24,
+          "confirmation_sources": {
+            "ring": 15,
+            "floor": 12,
+            "fragment": 12
+          },
+          "map_frames": 202,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 51,
+          "checks_per_second": 11.3,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "ragmar1",
+        "first_input": 441.813,
+        "sent": 59,
+        "contacts": 1,
+        "scanner": {
+          "frames": 201,
+          "confirmed_frames": 27,
+          "confirmation_sources": {
+            "ring": 18,
+            "floor": 13,
+            "fragment": 13
+          },
+          "map_frames": 190,
+          "map_rejections": {
+            "no-reference": 4,
+            "scenery-track-lost": 7
+          },
+          "health_readable_frames": 51,
+          "checks_per_second": 11.8,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "ragmar2",
+        "first_input": 510.25,
+        "sent": 54,
+        "contacts": 2,
+        "scanner": {
+          "frames": 315,
+          "confirmed_frames": 19,
+          "confirmation_sources": {
+            "ring": 10,
+            "floor": 3,
+            "fragment": 7
+          },
+          "map_frames": 214,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 83,
+            "expired-reference": 15
+          },
+          "health_readable_frames": 74,
+          "checks_per_second": 12.6,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "boss": "ragmar3",
+        "first_input": 546.656,
+        "sent": 24,
+        "contacts": 3,
+        "scanner": {
+          "frames": 277,
+          "confirmed_frames": 12,
+          "confirmation_sources": {
+            "ring": 12
+          },
+          "map_frames": 148,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 74,
+            "expired-reference": 52
+          },
+          "health_readable_frames": 66,
+          "checks_per_second": 12.5,
+          "error": null
+        },
+        "guards": []
+      }
+    ],
+    "observed_previous_version": {
+      "kaelthar": "Warning recognized but no joystick commands: control connection unavailable after startup failure.",
+      "zarcal": "Retreated then returned; chest collection stalled with the lid partly behind the warrior.",
+      "saris": "Retreated; readable leader health remained 88 percent during the matched warning window.",
+      "ragmar": "First actual warning had no sustained retreat; second attempt moved insufficiently; third attempt includes user movement. Defeat did not reselect the boss after revival."
+    },
+    "changes": [
+      "Reconnect joystick control instead of falling back to video-only capture.",
+      "Require six seconds of escape, 2.5 seconds without warning, and 1.5 seconds of visible clear former hazard before planned return.",
+      "Keep fresh centred joystick contact during a brief retreat hold to prevent immediate combat return.",
+      "Recover flat-arena map registration using faint map-asset corners with existing geometry and appearance checks.",
+      "Recognize safe revival and reselect the same boss after verified respawn; never use instant-revival items.",
+      "Recognize the exposed right edge of a partially covered solo chest."
+    ],
+    "packaging": {
+      "version": "0.3.0rc37",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1220,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc37",
+      "executable_sha256": "f86cb0578c79759e03479f5e221fad52ea574907cfe1716f33bcda3bfcd36aef",
+      "archive_sha256": "ece838a09f06dd719d07f3ee807c1dd80316cf0e989633d91b8f8f8e24d1642a"
+    },
+    "source_sha256": {
+      "legion/engine.py": "57765d542a18f090b2013297cc968ffaffe5be3c09d209db876df0201affb9e8",
+      "legion/capture.py": "05a7dfb916e5ae906a3d120c7e67620c7cf0c4abf0bc251a01f474988feb6cc7",
+      "legion/defeat.py": "1a5fc3d9b8147e02623a8000bf0e0b1a3e5af865fe14fc9cb613154e74e9b5c0",
+      "legion/positions.py": "40edbec5d8a63b06d6a7c13be669e751893007f9212647647a5fe8ec2426a960",
+      "legion/avoidance.py": "4dee4141e66ae6ca7e80ec85cadb5ca27ba0bd7a41720d6884d0cf4618a33f71",
+      "legion/navigation.py": "6c15c85ae727df919cc2b8317f1b50b7292c762304e7f988ea4a11b88bf8b34f",
+      "legion/warning_scan.py": "129270e0568e6a219d907e55e305a7376aea26168b3fcbf47350c4ac1cd1a8dd",
+      "legion/solo_loot.py": "e6c81cecb4845b2404532f8d5ed13bfdd3baaa5965b20838bded07f67080b0d6"
+    },
+    "limits": [
+      "Replays record simulated joystick inputs against video that cannot react; they do not establish live escape or full-party protection.",
+      "Ragmar first replay input is triggered by the warrior Bash sweep before the actual warning. Weapon-effect false positives remain possible.",
+      "First-flash movement on every cast is not established; some map frames remain unverified.",
+      "The third Ragmar attempt includes manual movement and cannot count as autonomous success.",
+      "One freshly verified solo-chest tap was sent to unblock the previous run. No new dungeon entry or live avoidance trial was performed.",
+      "Safe revival and centred joystick hold have fixture and input-level tests; their combined live behavior still needs supervised confirmation."
+    ]
   }
 }

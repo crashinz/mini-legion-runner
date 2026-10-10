@@ -125,6 +125,30 @@ class PositionController:
         self.gather_enabled=gather_enabled
         self.last_escape_direction=None;self.last_escape_input=None;self.gather_at=None
         self.fight_input_seconds=0.
+        self.return_clear_since=None;self.return_checked_at=None
+
+    def return_area_clear(self,image,view,observed,now):
+        """Require visible, quiet ground at the old hazard, not just at the leader."""
+        if self.return_checked_at is None or now-self.return_checked_at>.75:
+            self.return_clear_since=None
+        self.return_checked_at=now
+        if view is None or self.hazard is None or view.background is None:
+            self.return_clear_since=None;return False
+        transform=cv2.invertAffineTransform(view.screen_to_map)@np.vstack((self.hazard_matrix,[0,0,1]))
+        region=cv2.warpAffine(self.hazard,transform,image.size,flags=cv2.INTER_NEAREST)>0
+        allowed=world_mask(image.size,self.panel)>0
+        expected=np.count_nonzero(self.hazard)*abs(float(np.linalg.det(transform[:,:2])))
+        visible=region&allowed
+        # An offscreen/covered hazard cannot establish that it has ended.
+        if expected<1 or visible.sum()<expected*.6:
+            self.return_clear_since=None;return False
+        from .avoidance import colour_distance
+        floor=(colour_distance(np.asarray(image),view.background)<30)&(view.walkable>0)
+        blocked=(observed is not None and np.count_nonzero((observed>0)&visible)>60)
+        if blocked or np.count_nonzero(floor&visible)<visible.sum()*.6:
+            self.return_clear_since=None;return False
+        if self.return_clear_since is None:self.return_clear_since=now
+        return now-self.return_clear_since>=1.5
 
     def input_sent(self,plan,now,duration=0.):
         if plan.purpose=='fight':
@@ -160,8 +184,10 @@ class PositionController:
             'Leader is clear beside a mapped edge; continuing brief joystick steering to gather followers.',
             plan.party,False,view.walkable,None,view.screen_to_map,'gather',True,tuple(direction))
 
-    def update(self,image,plan,view,now,warning_seen=None):
-        if view is None or self.navigator is None:return plan
+    def update(self,image,plan,view,now,warning_seen=None,observed_warning=None):
+        if view is None or self.navigator is None:
+            self.return_clear_since=None
+            return plan
         confirmed=plan.state in ('candidate','blocked') and plan.danger.any()
         if not self.route_checked and not self.profile:
             if confirmed:
@@ -180,6 +206,7 @@ class PositionController:
                 prepared=self.trail.positions()
                 if prepared:self.prepared_profile=prepared
         if confirmed:
+            self.return_clear_since=None
             if self.phase!='escape':self.phase_at=now;self.arrived_at=None;self.gather_at=None
             self.phase='escape'
             # Retained flicker evidence may steer through a brief off phase,
@@ -196,10 +223,12 @@ class PositionController:
                 # destination delays the first input without adding evidence.
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 return plan
-        elif self.phase=='escape' and now-self.warning_at>1.3 and now-self.phase_at>3.3:
-            self.phase='fight' if self.profile else 'idle'
-            self.phase_at=now;self.arrived_at=None;self.auto_goal=None
-            self.fight_input_seconds=0.
+        elif self.phase=='escape':
+            quiet=self.return_area_clear(image,view,observed_warning if observed_warning is not None else plan.danger,now)
+            if quiet and now-self.warning_at>=2.5 and now-self.phase_at>=6.:
+                self.phase='fight' if self.profile else 'idle'
+                self.phase_at=now;self.arrived_at=None;self.auto_goal=None
+                self.fight_input_seconds=0.
         if self.phase=='idle' or (self.phase=='fight' and plan.state!='clear'):return plan
         goal=(self.profile.get(self.phase) if self.profile else self.auto_goal)
         if goal is None:return plan

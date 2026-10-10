@@ -174,6 +174,7 @@ class MapNavigator:
             matrix,quality=tracked
             return self.project(matrix,quality,image.size,'tracked')
         patched=self.match_scenery(gray,mask)
+        if patched is None:patched=self.match_scenery(gray,mask,faint=True)
         if patched is not None:
             matrix,quality=patched
             return self.project(matrix,quality,image.size,'scenery')
@@ -222,7 +223,7 @@ class MapNavigator:
         self.tracking=None
         return None
 
-    def match_scenery(self,gray,mask):
+    def match_scenery(self,gray,mask,faint=False):
         """Recover translation from independent patches of the actual map asset.
 
         Sparse floors can lose SIFT keypoints while larger scenery patches stay
@@ -239,6 +240,15 @@ class MapNavigator:
             flags=cv2.INTER_LINEAR|cv2.WARP_INVERSE_MAP),cv2.COLOR_RGB2GRAY)
         full_gray=gray
         full_keys=cv2.goodFeaturesToTrack(background,90,.02,45,mask=mask)
+        if faint:
+            # Flat arenas have faint cracks that the wall-dominated corner
+            # threshold misses. Search additional asset patches only after
+            # ordinary registration fails; keep every matching/fit guard.
+            extra=cv2.goodFeaturesToTrack(background,300,.0002,25,mask=mask)
+            seeds=[] if full_keys is None else list(full_keys.reshape(-1,2))
+            for point in extra.reshape(-1,2) if extra is not None else ():
+                if not seeds or np.linalg.norm(np.asarray(seeds)-point,axis=1).min()>=20:seeds.append(point)
+            if seeds:full_keys=np.float32(seeds).reshape(-1,1,2)
         size=(round(w*.5),round(h*.5))
         screen_scale=np.array([w/size[0],h/size[1]])
         gray=cv2.resize(gray,size,interpolation=cv2.INTER_AREA)

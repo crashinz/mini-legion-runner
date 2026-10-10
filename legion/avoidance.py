@@ -709,6 +709,7 @@ class AvoidanceObserver:
         if fast_confirmed:
             raw=cv2.bitwise_or(raw,cv2.bitwise_and(fast_warning,allowed))
             raw=hidden_warning_extent(raw,allowed,self.panel)
+        self.raw_warning=raw
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         ax,ay=anchor
         party=party_positions(image,allowed,anchor)

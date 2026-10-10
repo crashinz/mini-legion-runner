@@ -2,6 +2,10 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc37 reconnects failed joystick/video connections instead of silently continuing with video but no movement control. Exhausted connection attempts rebuild the current stage automatically. After a dodge, returning toward the fight requires at least six seconds from the initial warning, 2.5 seconds since the last confirmed flash, and 1.5 seconds of fresh observations showing the old warning area clear. Offscreen or obscured ground cannot authorize a return. A fresh, centred joystick hold can briefly prevent immediate combat re-engagement while waiting; Stop, Pause and stale-frame release still apply.
+
+Map recovery also searches faint floor cracks in flat arenas, retaining the existing spatial, uniqueness and alignment checks. Defeat recovery recognizes the enabled left Safe Revive button, waits for health and the dungeon to return, and presses the same boss's verified Go again. It never chooses the item-consuming instant revival. Solo loot recognition handles a chest whose right gold rim is exposed behind a warrior. Regression tests cover these failures; live escape timing and full-party avoidance remain unverified. Weapon effects can still cause extra retreats.
+
 Fishing uses a 960-pixel maximum video dimension to reduce capture delay, with touch coordinates mapped to the encoded frame size. A second predictor learns repeated gauge turns when the straight-motion check cannot find an opportunity. Gauge borders are learned while the fish is clear of them, so S Pond's dark scenery cannot extend the detected bar. One A Pond catch was verified from both logs and recording. S Pond's border correction has read-only and recorded-frame coverage; a live S Pond catch remains unverified.
 
 ## Repeatable quests

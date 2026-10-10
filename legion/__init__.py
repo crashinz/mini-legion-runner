@@ -1,2 +1,2 @@
 """Mini Legion Runner: local Android dungeon automation."""
-__version__ = "0.3.0rc36"
+__version__ = "0.3.0rc37"

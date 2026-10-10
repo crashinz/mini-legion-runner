@@ -820,6 +820,13 @@ class MapTracker:
                     native,captured=frame;image=normalized(native)
                     with self.lock:panel,current=self.panel,self.generation
                     if current!=generation:self.navigator.reset();generation=current
+                    # The scanner follows short camera steps more frequently.
+                    # Its fresh pose may guide the next asset search, but may
+                    # not renew the absolute map anchor or publish a new view.
+                    sample=self.scanner.sample(max_age=.35)
+                    if isinstance(sample,ScanFrame) and sample.view is not None and 0<=captured-sample.captured<=.35:
+                        self.navigator.hint=sample.view.screen_to_map.copy()
+                        self.navigator.hint_at=sample.captured
                     view=self.navigator.locate(image,panel,prefer_recent=True)
                     self.attempts+=1;self.matches+=int(view is not None)
                     with self.lock:

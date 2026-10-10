@@ -227,6 +227,8 @@ class Runner:
 
     def screen(self):
         self.control.check()
+        if getattr(self.live_capture,'joystick',False) is True and isinstance(getattr(self.live_capture,'error',None),str):
+            raise RunError(self.live_capture.error+'; rebuilding the capture/control connection for this stage.')
         status=getattr(self.live_capture,'status',None)
         if isinstance(status,str) and status!=self.capture_status:
             self.log(status)
@@ -551,6 +553,8 @@ class Runner:
         raise RunError(f"Could not verify boss {index+1} after four search passes. Check its taught portrait or list position.")
 
     def wait_for_boss(self, index, hit):
+        if getattr(self,'defeat_pending',False):
+            self.resume_after_defeat(index)
         if self.avoidance_mode in ('Preview','Dodge'):
             from .diagnostics import FightDiagnostics
             self.diagnostics=FightDiagnostics(data_dir()/'avoidance-debug',index+1)
@@ -633,6 +637,7 @@ class Runner:
         while elapsed < budget:
             started=self.control.active_time()
             image = self.screen()
+            self.check_defeat(image,index)
             visible = self.visible(image)
             missing=missing+1 if index not in visible else 0
             if missing >= 3:
@@ -679,7 +684,8 @@ class Runner:
             # Go owns travel to the boss. A saved fighting spot pulls the boss
             # only after engagement; an actual warning always takes precedence.
             if self.positioning_engaged or not self.positioning.profile or plan.state in ('candidate','blocked'):
-                plan=self.positioning.update(image,plan,self.avoidance.current_view,now,warning_seen=seen)
+                plan=self.positioning.update(image,plan,self.avoidance.current_view,now,warning_seen=seen,
+                                             observed_warning=getattr(self.avoidance,'raw_warning',None))
             if self.positioning.route_note:
                 self.log(self.positioning.route_note)
                 self.positioning.route_note=None
@@ -710,7 +716,7 @@ class Runner:
         continuing=bool(self.held_joystick and self.held_joystick.active)
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started,continuation=continuing) if not use_joystick or not eligible or gesture else []
         if self.held_joystick and (not gesture or not points):
-            self.held_joystick.release()
+            if gesture or not self.hold_retreat_position(image):self.held_joystick.release()
         if plan.purpose=='gather' and gesture is None:points=[]
         if eligible and use_joystick and gesture is None:
             if now-self.last_stale_warning_log>2:
@@ -840,6 +846,55 @@ class Runner:
                 frame_age_seconds=round(time.monotonic()-self.capture_started,3),
                 detection=self.avoidance.diagnostic))
 
+    def hold_retreat_position(self,image):
+        """Keep the joystick centred so combat cannot immediately pull back."""
+        position=self.positioning
+        if (self.avoidance_mode!='Dodge' or not self.held_joystick or not position or
+                position.phase!='escape' or position.last_escape_input is None or
+                position.warning_at is None or time.monotonic()-position.warning_at>8):return False
+        if time.monotonic()-self.capture_started>.4:return False
+        from .joystick import joystick_center
+        from .capture import InputNotReady
+        center=joystick_center(image)
+        if center is None:return False
+        factor=self.native_size[0]/780
+        point=tuple(v*factor for v in center)
+        was_holding=self.held_joystick.active and self.held_joystick.purpose=='wait'
+        try:sent=self.held_joystick.steer(point,point,self.capture_started,'wait')
+        except InputNotReady:return False
+        if sent:
+            self.panel_policy.dodge_input(time.monotonic())
+            if not was_holding:self.log('Holding joystick centred while the warning clears; not returning to the boss yet.')
+        return sent
+
+    def resume_after_defeat(self,index):
+        """Use safe revival and reselect the same verified boss after respawn."""
+        from .defeat import defeat_screen,safe_revive
+        self.in_combat=False
+        image=self.screen()
+        if defeat_screen(image):
+            hit=safe_revive(image)
+            if hit:
+                def validate(fresh):
+                    current=safe_revive(fresh)
+                    return (current.x,current.y) if current else None
+                if self.tap(hit.x,hit.y,validate):self.log('Choosing safe revival; instant-revival items are not used.')
+            raise RunError('Waiting for safe revival before retrying the same boss.')
+        health=read_health(image)
+        if health is None or health<=0:raise RunError('Waiting to verify health after revival.')
+        if not dungeon_visible(image):raise RunError('Waiting for the dungeon after revival.')
+        self.restore_boss_panel()
+        self.start_encounter(index)
+        self.defeat_pending=False
+        self.log(f'Boss {index+1}: revived; resuming this boss without repeating cleared bosses.')
+
+    def check_defeat(self,image,index):
+        from .defeat import defeat_screen
+        if defeat_screen(image):
+            if self.held_joystick:self.held_joystick.release()
+            self.defeat_pending=True
+            raise RunError(f'Character defeated at boss {index+1}; preparing safe revival and retry.')
+
     def wait_with_avoidance(self,index):
         timed=self.cfg['mode']=='Per-boss timers'
         low,high=self.cfg['waits'][index]
@@ -852,6 +907,7 @@ class Runner:
         obscured=0
         while self.control.active_time()-started<budget:
             image=self.screen()
+            self.check_defeat(image,index)
             try:
                 self.ensure_combat_screen(image)
                 obscured=0

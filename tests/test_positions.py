@@ -169,6 +169,8 @@ class PositionTests(unittest.TestCase):
         p=controller.update(image,clear,view,1.5)
         self.assertEqual(controller.phase,'escape');self.assertEqual(p.destination,(500,450))
         p=controller.update(image,clear,view,3.5)
+        self.assertEqual(controller.phase,'escape')
+        for t in (4.5,5.,5.5,6.1):p=controller.update(image,clear,view,t)
         self.assertEqual(controller.phase,'fight');self.assertEqual(p.destination,(390,735))
 
     def test_remembered_flash_does_not_extend_follower_hold(self):
@@ -181,7 +183,36 @@ class PositionTests(unittest.TestCase):
         self.assertEqual(controller.warning_at,2.8)
         clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
         controller.update(image,clear,view,4.2,warning_seen=2.8)
+        self.assertEqual(controller.phase,'escape')
+        for t in (4.7,5.2,5.7,6.1):controller.update(image,clear,view,t,warning_seen=2.8)
         self.assertEqual(controller.phase,'fight')
+
+    def test_warning_left_behind_leader_still_blocks_return(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,0)
+        clear=DodgePlan('clear',np.zeros_like(danger),(200,500))
+        for t in (4,6,8,10):
+            result=controller.update(image,clear,view,t,observed_warning=danger)
+            self.assertEqual(controller.phase,'escape');self.assertNotEqual(result.purpose,'fight')
+        for t in (10.1,10.6,11.1,11.7):controller.update(image,clear,view,t)
+        self.assertEqual(controller.phase,'fight')
+
+    def test_map_outage_or_offscreen_hazard_cannot_complete_clear_observation(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,0)
+        clear=DodgePlan('clear',np.zeros_like(danger),(200,500))
+        controller.update(image,clear,view,5)
+        controller.update(image,clear,None,7)
+        controller.update(image,clear,view,8)
+        self.assertEqual(controller.phase,'escape')
+        # Missing observations cannot count as a continuously clear area.
+        controller.update(image,clear,view,9.5)
+        self.assertEqual(controller.phase,'escape')
+        shifted=MapView(np.float64([[1,0,1000],[0,1,0]]),view.walkable,30,0,view.background)
+        controller.update(image,clear,shifted,10)
+        self.assertEqual(controller.phase,'escape');self.assertIsNone(controller.return_clear_since)
 
     def test_follower_clicks_continue_when_camera_is_stationary(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[800:950,400:550]=255

@@ -354,23 +354,25 @@ class FastCapture:
             finally:
                 self._cleanup()
             if self.stopped.is_set():break
-            if self.touch:
+            if self.touch or self.joystick:
                 consecutive_failures = 1 if self.decoded_frames>previous_frames else consecutive_failures+1
                 if consecutive_failures>=3:
-                    self.error = f'Fishing connection failed after 3 consecutive attempts: {failure}'
+                    activity='Fishing' if self.touch else 'Joystick'
+                    self.error = f'{activity} connection failed after 3 consecutive attempts: {failure}'
                     self.status = self.error
                     return
             elif not delayed:
                 break
             # Retry only our helper connection, never LDPlayer or the game.
-            # No stale image is relabeled as fresh; fishing also needs a new
-            # control socket and never enters the video-only fallback below.
+            # No stale image is relabeled as fresh. Fishing and joystick modes
+            # need a control socket and cannot use a video-only fallback.
             self.reconnections += 1
             self.last_recovery = failure
-            self.status = (f'Fishing connection interrupted ({failure}); reconnecting automatically '
-                           f'({consecutive_failures}/2).' if self.touch else
+            activity='Fishing' if self.touch else 'Joystick'
+            self.status = (f'{activity} connection interrupted ({failure}); reconnecting automatically '
+                           f'({consecutive_failures}/2).' if self.touch or self.joystick else
                            'Capture delayed: avoidance has no fresh video. Reconnecting the video feed automatically.')
-            if self.stopped.wait(.5*consecutive_failures if self.touch else .5):
+            if self.stopped.wait(.5*consecutive_failures if self.touch or self.joystick else .5):
                 return
             self.scid = f'{secrets.randbits(31):08x}'
             self.remote_pid = None
@@ -381,7 +383,7 @@ class FastCapture:
         with self.lock:
             if self.stopped.is_set():
                 return
-            if self.touch:return
+            if self.touch or self.joystick:return
             self.status = f'Capture: direct feed unavailable ({failure}); using slower screenrecord fallback.'
             try:
                 self.fallback = LiveCapture(self.adb.executable, self.adb.serial, self.size)

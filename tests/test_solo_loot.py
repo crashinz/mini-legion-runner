@@ -12,6 +12,14 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_chest_behind_warrior_uses_exposed_gold_right_lid(self):
+        image=Image.open(ROOT/'zarcal-chest-behind-warrior.png')
+        hit=world_chest(image,None)
+        self.assertIsNotNone(hit)
+        self.assertTrue(431<hit.x<470 and 613<hit.y<658)
+        ImageDraw.Draw(image).rectangle((425,604,478,735),fill='black')
+        self.assertIsNone(world_chest(image,None))
+
     def test_mana_shard_details_on_recorded_rewards_can_be_dismissed(self):
         for stamp in (180,300):
             image=Image.open(ROOT/f'mana-tooltip-{stamp}.png')

@@ -14,6 +14,21 @@ from test_runner import config, fixture, Device, FastControl
 
 
 class MapTests(unittest.TestCase):
+    def test_ragmar_faint_floor_patches_keep_map_through_warning(self):
+        import time
+        nav=MapNavigator(assets()/'navigation/rageabyss.npz')
+        nav.hint=np.array([[.9616035,.000071,1102.5778],[-.000071,.9616035,2104.7489]])
+        nav.hint_at=time.monotonic()
+        view=nav.locate(fixture('rage-ragmar-short-scenery'),None)
+        self.assertIsNotNone(view);self.assertEqual(view.method,'scenery')
+        np.testing.assert_allclose(view.screen_to_map[:,2],[1125.5,2074.6],atol=2)
+        self.assertIsNotNone(nav.locate(fixture('rage-ragmar-steady-scenery'),None))
+        view=nav.locate(fixture('rage-ragmar-solo-warning'),None)
+        self.assertIsNotNone(view)
+        np.testing.assert_allclose(view.screen_to_map[:,2],[1128.7,2070.8],atol=2)
+        nav.tracking=None
+        self.assertIsNone(nav.locate(Image.new('RGB',(780,1387),(181,143,99)),None))
+
     def test_manual_ragmar_registers_upper_scenery_when_boss_hud_absent(self):
         from legion.navigation import registration_mask
         from legion.combat_panel import boss_bar

@@ -11,6 +11,41 @@ from legion.capture import FastCapture, FreshnessWatch, DelayedVideo, available_
 
 
 class CaptureTests(unittest.TestCase):
+    def test_joystick_startup_failure_recovers_a_usable_control_socket(self):
+        connected=threading.Event();release=threading.Event();attempts=[]
+        def stream(capture):
+            attempts.append(capture.scid)
+            if len(attempts)==1:raise DeviceError('Direct video helper did not produce a stream.')
+            with capture.lock:
+                capture.touch_connection=Mock();capture.frame=('fresh',100)
+            connected.set();release.wait(3);capture.stopped.set()
+        with patch.object(FastCapture,'_stream',stream),patch.object(FastCapture,'_cleanup'),patch('legion.capture.LiveCapture') as fallback:
+            capture=FastCapture(SimpleNamespace(),(900,1600),joystick=True)
+            try:
+                self.assertTrue(connected.wait(3))
+                self.assertEqual(capture.reconnections,1);self.assertNotEqual(*attempts)
+                with patch('legion.capture.time.monotonic',return_value=100.1):
+                    capture.joystick_touch(0,450,1115)
+                    capture.joystick_touch(2,390,1075)
+                    capture.joystick_touch(1,390,1075)
+                self.assertEqual(capture.touch_connection.sendall.call_count,3)
+            finally:release.set();capture.close()
+            fallback.assert_not_called()
+
+    def test_joystick_exhaustion_requests_stage_recovery_instead_of_video_only(self):
+        from legion.engine import Runner,RunError
+        with patch.object(FastCapture,'_stream',side_effect=DeviceError('no stream')) as stream,patch.object(FastCapture,'_cleanup'),patch('legion.capture.LiveCapture') as fallback:
+            capture=FastCapture(SimpleNamespace(),(900,1600),joystick=True)
+            try:
+                capture.thread.join(4)
+                self.assertFalse(capture.thread.is_alive());self.assertEqual(stream.call_count,3)
+                self.assertIn('Joystick connection failed',capture.error)
+                runner=object.__new__(Runner);runner.control=Mock();runner.live_capture=capture
+                with self.assertRaisesRegex(RunError,'rebuilding the capture/control'):
+                    runner.screen()
+                fallback.assert_not_called()
+            finally:capture.close()
+
     def test_travel_factory_enables_continuous_joystick_control(self):
         from legion.adb import Adb
         adb=Adb('adb.exe','device')
