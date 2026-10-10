@@ -13,6 +13,27 @@ from test_avoidance import scene,PANEL
 
 
 class CombatPanelTests(unittest.TestCase):
+    def test_failed_go_is_retried_for_same_boss_but_never_during_warning_or_enemy(self):
+        from types import SimpleNamespace
+        for state,enemies,expected in [('clear',0,True),('candidate',0,False),('clear',1,False)]:
+            runner=Runner(Device([scene()]),config(),FastControl())
+            runner.cfg['max_wait']=100
+            now=[0]
+            def screen():
+                now[0]+=1
+                if now[0]>25:raise Stopped()
+                return scene()
+            runner.screen=screen;runner.control.active_time=lambda:now[0]
+            runner.ensure_combat_screen=Mock();runner.observe_warning=Mock(return_value=SimpleNamespace(state=state))
+            runner.visible=Mock(return_value={3:object()});runner.row_status=Mock(return_value=('go',None))
+            runner.panel_policy.update=Mock(return_value=None)
+            runner.start_encounter=Mock(side_effect=Stopped)
+            runner.wait_combat_frame=Mock()
+            with patch('legion.engine.boss_bar',return_value=False),patch('legion.preclear.enemy_bars',return_value=enemies):
+                with self.assertRaises(Stopped):runner.wait_with_avoidance(3)
+            if expected:runner.start_encounter.assert_called_once_with(3)
+            else:runner.start_encounter.assert_not_called()
+
     def test_lava_background_and_dark_bar_interior_still_identify_boss(self):
         im=Image.new('RGB',(780,1387),(165,155,140))
         im.paste(Image.open(Path(__file__).parent/'fixtures/kaelthar-lava-hud.png'),(0,90))

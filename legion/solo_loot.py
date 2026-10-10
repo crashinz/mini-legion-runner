@@ -9,7 +9,7 @@ def solo_dungeon(config):
     return config.get('catalog_id') in ('f1001','f1002','f1003')
 
 
-@lru_cache(maxsize=12)
+@lru_cache(maxsize=32)
 def template(name):
     return Image.open(assets()/'solo-loot'/f'{name}.png').convert('RGB')
 
@@ -42,7 +42,13 @@ def reward_action(image):
     return None,None
 
 
-def world_chest(image,panel):
+def unavailable_close(image):
+    if reward_action(image)[0]!='not-free':return None
+    hits=matches(image,template('dialog-close'),(.84,.23,.95,.29),.92,scales=(.95,1,1.05))
+    return max(hits,key=lambda h:h.score) if hits else None
+
+
+def world_chest(image,panel,candidate_index=None):
     # DG Goal's little chest opens a drops preview, not the collectible chest.
     # The spawned chest can be partly behind the mage; recognize its wooden
     # side or gold lock and click that same visible part, outside all HUD areas.
@@ -57,6 +63,14 @@ def world_chest(image,panel):
             x,y=round(hit.x),round(hit.y)
             if allowed[y,x]:found.append(hit)
     if not found:return None
+    if candidate_index is not None:
+        # Inspect one distinct world chest at a time. This only opens its
+        # dialog; the separate visible Free check still authorizes payment-free loot.
+        groups=[]
+        for hit in sorted(found,key=lambda h:-h.score):
+            if all(abs(hit.x-old.x)>90 or abs(hit.y-old.y)>90 for old in groups):groups.append(hit)
+        groups.sort(key=lambda h:(h.x-image.width*.5)**2+(h.y-image.height*.53)**2)
+        return groups[candidate_index] if candidate_index<len(groups) else None
     best=max(found,key=lambda h:h.score)
     # Multiple distinct chests need disambiguation; never choose an arbitrary one.
     if any(abs(h.x-best.x)>120 or abs(h.y-best.y)>110 for h in found):return None

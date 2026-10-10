@@ -9630,5 +9630,88 @@
       "tests/test_solo_loot.py": "9ae85febe577c67056ec3b79824a1247d402b60bd212ebb1e4a78d3464f91a51",
       "tests/fixtures/snakebog-chest-health-overlap.png": "611787171861712980dacf8507204edcdeec2236196b168c5c33f86b4150a8a8"
     }
+  },
+  "rc42_multiple_chests_and_go_retry": {
+    "version": "0.3.0rc42",
+    "date": "2026-10-09",
+    "regression_tests": 514,
+    "result": "PASS",
+    "packaging": {
+      "version": "0.3.0rc42",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1224,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc42",
+      "executable_sha256": "1f5b28fd0d86477904c73b9a23cd55e48580289c15428c928d1db37bd03e197c",
+      "archive_sha256": "c172168ced1c11e12f25f2db28e56ec5a41d3673917a008fae54c822e0e99929"
+    },
+    "changes": [
+      "Inspect multiple distinct world chests nearest first after defeated-skull verification. Opening the dialog does not authorize Open; the free label must match.",
+      "After reward confirmation, scan for additional chests until two seconds of observations have no eligible candidate. Close a verified non-free dialog using its recognized cross, then inspect the next chest.",
+      "After 15 seconds of no enemies or warning during an approach with the boss HUD never observed and the expected live row visible, reverify and retry the same Go. Rebuild capture and positioning afterward."
+    ],
+    "recording_review": {
+      "recording": "Screen Recording 2026-10-09 225648.mp4",
+      "duration_seconds": 1454.733,
+      "double_boss": {
+        "13:10": "Vexis still alive; Korsen nearby.",
+        "13:25": "Vexis chest present while Korsen is at full health.",
+        "13:55": "Two world chests visible.",
+        "log": "No intervening Go to boss 7; its later row was already defeated."
+      },
+      "bosses": {
+        "Sareal": "Appears to clear large circle before impact; no complete damage attribution.",
+        "Liora": "Appears to clear circle; 4 percentage-point health drop around warning can include ordinary attacks.",
+        "Thalion": "Cone visible; zero scanner confirmations and zero avoidance inputs. 17 percentage-point health drop near this interval.",
+        "Eldrin": "First input 1.50s after detection; remains in filled circle, then 22 percentage-point health loss around warning.",
+        "Vorgath": "First input 0.68s after detection; short movement and interrupted holds; 20 percentage-point health loss around warning.",
+        "Vexis": "Mixed: later circle visibly cleared; earlier attempt not established as successful.",
+        "Korsen": "No separately verified warning cast in reviewed frames; encounter overlapped Vexis monitoring.",
+        "Algar": "First input 1.90s after detection; 85% to 35% near warning, followed by death. Manual second attempt is not runner avoidance evidence."
+      }
+    },
+    "limits": [
+      "Offline tests cover the observed recognition/state failures, not end-to-end live automatic collection.",
+      "Avoidance algorithm is unchanged. Late movement, interrupted steering and the missed Thalion cone remain unresolved."
+    ],
+    "source_sha256": {
+      "legion/engine.py": "d76a2918bc3c3fd9c24241dc77f993cd63c5e1b001449242c021875686cb4214",
+      "legion/solo_loot.py": "a4d7b31b89719d31dbe3959c053f46b43bf798adf710f2e01d68ca3ceacd6a84",
+      "legion/__init__.py": "48426fa61673c3405819f145a43d0853ca019ed833b14a86b4a40ac783ffa9e6",
+      "tests/test_solo_loot.py": "a944ed9b25bcfbc5d0f73320e94d366c4763176ceed9237b9c978a9b589ebad2",
+      "tests/test_combat_panel.py": "7141918882431be1035b0d389d670d88adee1cdc470f0a3da219a40ef47738da",
+      "assets/solo-loot/dialog-close.png": "b83c5f824e6db918f12ad34b711b61d26c380b8ca54fd7b189e3660ee233c158",
+      "tests/fixtures/snakebog-two-chests.png": "d7abc77837e9aba166c1292c32338b0570cf409cca7b5321b1b9af57c949d077"
+    }
   }
 }

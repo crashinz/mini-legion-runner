@@ -2,6 +2,8 @@
 
 A Windows helper for repeating Mini Legion dungeons and repeatable quests in LDPlayer.
 
+Version 0.3.0rc42 checks multiple visible solo chests individually, nearest first, and scans for remaining rewards after confirmation. A recognized chest without a visible free opening is closed before inspecting the next candidate; it never authorizes a paid opening. During avoidance monitoring, 15 seconds without enemies, warnings, or the boss HUD triggers a fresh verification and Go retry for the same boss. Capture and positioning are then rebuilt from the new approach. These fixes address the recorded two-chest stall and idle Algar approach; they do not establish reliable damage avoidance.
+
 Version 0.3.0rc41 recognizes the exposed lower front of Snakebog's solo chest when a party health bar covers its lid and lock. This fixes the observed first-boss reward stall. Defeated-skull verification, HUD exclusion, ambiguous-chest rejection, and free-opening verification remain required. Avoidance behavior is unchanged from rc40; recording tests do not establish end-to-end live reliability.
 
 Version 0.3.0rc40 keeps the map search hint when DG Goal opens or closes, recognizes the boss HUD against bright lava, recovers larger camera moves when entering a flat arena, and shares normalized video frames between recognition workers. If planning has aged a warning frame, it registers newer scenery and rechecks the retreat against those newer pixels before steering. The 400 ms input limit and independent Stop/Pause/stale-frame release remain in force.

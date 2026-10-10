@@ -965,6 +965,7 @@ class Runner:
         started=self.control.active_time()
         consecutive=missing=0
         obscured=0
+        approach_idle_since=None
         while self.control.active_time()-started<budget:
             image=self.screen()
             self.check_defeat(image,index)
@@ -1000,6 +1001,23 @@ class Runner:
             action=self.panel_policy.update(enemies,time.monotonic(),boss=boss_visible,framed_enemies=True)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
             warning_pending=getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
+            # A Go click is not proof that travel started. Revalidate this same
+            # row after sustained inactivity, never during enemies or a retreat.
+            approach_idle=(not self.panel_policy.boss_seen and not enemies and not hidden
+                and not defeated and index in visible and not recent_warning and not warning_pending
+                and self.fast_warning_mask is None and time.monotonic()>=self.panel_policy.reopen_after)
+            if approach_idle:
+                if approach_idle_since is None:approach_idle_since=self.control.active_time()
+                elif self.control.active_time()-approach_idle_since>=15:
+                    self.log(f'Boss {index+1}: no combat after Go; rechecking and retrying this same boss.')
+                    if self.held_joystick:self.held_joystick.release()
+                    self.in_combat=False
+                    try:self.start_encounter(index)
+                    finally:self.in_combat=True
+                    # Rebuild capture, route history and positioning from this
+                    # new Go, just as for the first approach or a safe revival.
+                    raise RunError(f'Boss {index+1}: Go retried; refreshing encounter monitoring.')
+            else:approach_idle_since=None
             if action and self.avoidance_mode=='Dodge' and not defeated and not recent_warning and not warning_pending and self.fast_warning_mask is None:
                 if self.toggle_boss_panel(image,action,deferred=True):
                     consecutive=missing=0
@@ -1030,18 +1048,21 @@ class Runner:
             restarted=restarted or index>=3
         if restarted:self.control.wait(self.cfg["load_wait"])
 
-    def collect_solo_chest(self,index):
-        from .solo_loot import reward_action,world_chest
+    def collect_solo_chest(self,index,drain=True):
+        from .solo_loot import reward_action,world_chest,unavailable_close
         self.emit('stage',f'Collecting solo boss {index+1} chest')
         if not hasattr(self,'solo_loot_progress'):self.solo_loot_progress={}
         progress=self.solo_loot_progress.setdefault(index,dict(opened=False,confirmed=False,
             skull_verified=False,chest_clicked_at=-float('inf')))
-        previous=None;last_click=-float('inf')
+        previous=None;last_click=-float('inf');empty_since=None
         for _ in range(60):
             image=self.screen()
             action,hit=reward_action(image)
             if action=='not-free':
-                raise RunError(f'Boss {index+1}: chest is not visibly free. No paid opening sent; checking again.')
+                hit=unavailable_close(image) if progress.get('inspecting') else None
+                if hit is None:
+                    raise RunError(f'Boss {index+1}: chest is not visibly free. No paid opening sent; checking again.')
+                action='skip-chest'
             if action is None:
                 if not progress['skull_verified']:
                     # A retry may begin with the list hidden by the previous
@@ -1059,11 +1080,11 @@ class Runner:
                     progress['skull_verified']=True
                 if not dungeon_visible(image):
                     previous=None;self.control.wait(.2);continue
-                if progress['confirmed']:
+                if progress['confirmed'] and not progress.get('scan_remaining'):
                     self.restore_boss_panel()
                     self.log(f'Boss {index+1}: solo reward confirmation closed; continuing.')
                     return
-                if progress['opened']:
+                if progress.get('awaiting_reward',progress['opened'] and not progress['confirmed']):
                     # Wait for its rewards, rather than double-clicking Open.
                     self.control.wait(.2);continue
                 # DG Goal can cover the entire collectible chest. Its skull
@@ -1074,7 +1095,15 @@ class Runner:
                     previous=None;continue
                 if panel_control(image,self.cfg['panel'],'expand') is None:
                     previous=None;self.control.wait(.2);continue
-                action='chest';hit=world_chest(image,None)
+                action='chest';hit=world_chest(image,None,progress.get('candidate_index',0))
+                if hit is None and progress['confirmed']:
+                    if empty_since is None:empty_since=time.monotonic()
+                    if time.monotonic()-empty_since>=2:
+                        progress['scan_remaining']=False
+                        self.restore_boss_panel()
+                        self.log(f'Boss {index+1}: rewards confirmed; no additional eligible chest visible. Continuing.')
+                        return
+                else:empty_since=None
             if hit is not None:
                 # Collection has an animation before GRATZ. A second chest tap
                 # during that transition can open the reward item's tooltip.
@@ -1089,9 +1118,24 @@ class Runner:
                     last_click=time.monotonic();previous=None
                     progress['opened']|=action=='open'
                     progress['confirmed']|=action=='confirm'
-                    if action=='chest':progress['chest_clicked_at']=last_click
+                    if action=='open':progress['awaiting_reward']=True
+                    if action=='chest':
+                        progress['chest_clicked_at']=last_click
+                        progress['inspecting']=True
+                        progress['opened']=False
+                    if action=='confirm':
+                        progress['awaiting_reward']=False
+                        progress['opened']=False
+                        progress['scan_remaining']=drain
+                        progress['inspecting']=False
+                        progress['candidate_index']=0
+                    if action=='skip-chest':
+                        progress['candidate_index']=progress.get('candidate_index',0)+1
+                        progress['inspecting']=False
+                        progress['chest_clicked_at']=-float('inf')
                     label={'chest':'collecting world chest','open':'opening free chest',
-                           'confirm':'confirming rewards','dismiss-item':'closing reward item details'}[action]
+                           'confirm':'confirming rewards','dismiss-item':'closing reward item details',
+                           'skip-chest':'closing a chest without a verified free opening; checking the next chest'}[action]
                     self.log(f'Boss {index+1}: {label}.')
             else:previous=None
             self.control.wait(.2)

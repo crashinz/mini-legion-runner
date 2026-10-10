@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
 from PIL import Image,ImageDraw
-from legion.solo_loot import reward_action,world_chest,solo_dungeon
+from legion.solo_loot import reward_action,world_chest,solo_dungeon,unavailable_close
 from legion.vision import matches
 from legion.config import assets
 from legion.engine import Runner,RunError
@@ -12,6 +12,56 @@ PANEL=(.01,.57,.46,.73)
 
 
 class SoloLootTests(unittest.TestCase):
+    def test_live_two_chests_can_be_inspected_nearest_first(self):
+        image=Image.open(ROOT/'snakebog-two-chests.png')
+        self.assertIsNone(world_chest(image,None))
+        first=world_chest(image,None,0);second=world_chest(image,None,1)
+        self.assertTrue(640<first.y<740)
+        self.assertTrue(510<second.y<600)
+        self.assertIsNone(world_chest(image,None,2))
+
+    def test_unavailable_chest_close_requires_title_and_visible_cross(self):
+        image=Image.open(ROOT/'solo-loot-108.png').copy()
+        self.assertIsNone(unavailable_close(image))
+        ImageDraw.Draw(image).rectangle((315,885,465,925),fill=(223,205,181))
+        self.assertIsNotNone(unavailable_close(image))
+        ImageDraw.Draw(image).rectangle((670,330,725,390),fill='black')
+        self.assertIsNone(unavailable_close(image))
+
+    def test_collects_two_rewards_before_continuing_and_waits_through_animation(self):
+        runner=self.loot_runner()
+        runner.screen=Mock(side_effect=['first']*2+['open']*2+['animation']*2+['reward']*2+
+            ['second']*2+['open']*2+['reward']*2+['empty']*10)
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,chest_clicked_at=-float('inf'))}
+        hits={name:Mock(x=x,y=600) for name,x in [('first',10),('second',20),('open',30),('reward',50)]}
+        def reward(im):return {'open':('open',hits['open']),'reward':('confirm',hits['reward'])}.get(im,(None,None))
+        def chest(im,*args):
+            self.assertNotEqual(im,'animation')
+            return hits.get(im)
+        with patch('legion.solo_loot.reward_action',side_effect=reward), \
+             patch('legion.solo_loot.world_chest',side_effect=chest), \
+             patch('legion.engine.panel_control',side_effect=lambda im,p,k:Mock() if k=='expand' else None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.time.monotonic',side_effect=range(100,300)):
+            runner.collect_solo_chest(0)
+        self.assertEqual([c.args[0] for c in runner.tap.call_args_list],[10,30,50,20,30,50])
+        runner.restore_boss_panel.assert_called_once()
+
+    def test_paid_chest_is_closed_then_next_free_chest_is_collected(self):
+        runner=self.loot_runner()
+        runner.screen=Mock(side_effect=['world']*2+['paid']*2+['world']*2+['free']*2+['reward']*2+['empty']*10)
+        runner.solo_loot_progress={0:dict(opened=False,confirmed=False,skull_verified=True,chest_clicked_at=-float('inf'))}
+        hit=lambda x:Mock(x=x,y=600)
+        def reward(im):return {'paid':('not-free',None),'free':('open',hit(30)),'reward':('confirm',hit(50))}.get(im,(None,None))
+        with patch('legion.solo_loot.reward_action',side_effect=reward), \
+             patch('legion.solo_loot.unavailable_close',return_value=hit(90)), \
+             patch('legion.solo_loot.world_chest',side_effect=lambda im,p,i:hit(10+10*i) if im=='world' else None), \
+             patch('legion.engine.panel_control',side_effect=lambda im,p,k:Mock() if k=='expand' else None), \
+             patch('legion.engine.dungeon_visible',return_value=True), \
+             patch('legion.engine.time.monotonic',side_effect=range(100,300)):
+            runner.collect_solo_chest(0)
+        self.assertEqual([c.args[0] for c in runner.tap.call_args_list],[10,90,20,30,50])
+
     def test_snakebog_chest_front_below_overlapping_health_bar(self):
         image=Image.open(ROOT/'snakebog-chest-health-overlap.png')
         hit=world_chest(image,None)
@@ -93,8 +143,8 @@ class SoloLootTests(unittest.TestCase):
              patch('legion.engine.panel_control',return_value=None), \
              patch('legion.engine.dungeon_visible',return_value=True), \
              patch('legion.solo_loot.world_chest') as chest:
-            with self.assertRaises(RunError):runner.collect_solo_chest(0)
-            runner.collect_solo_chest(0)
+            with self.assertRaises(RunError):runner.collect_solo_chest(0,drain=False)
+            runner.collect_solo_chest(0,drain=False)
         self.assertEqual(runner.tap.call_count,1)
         self.assertEqual(runner.restore_boss_panel.call_count,2)
         chest.assert_not_called()
@@ -107,7 +157,7 @@ class SoloLootTests(unittest.TestCase):
              patch('legion.engine.panel_control',return_value=None), \
              patch('legion.engine.dungeon_visible',return_value=True), \
              patch('legion.engine.time.monotonic',side_effect=range(100,140)):
-            runner.collect_solo_chest(0)
+            runner.collect_solo_chest(0,drain=False)
         self.assertEqual(runner.tap.call_count,2)
         self.assertTrue(runner.solo_loot_progress[0]['confirmed'])
 
@@ -122,7 +172,7 @@ class SoloLootTests(unittest.TestCase):
              patch('legion.engine.dungeon_visible',return_value=True), \
              patch('legion.solo_loot.world_chest',return_value=hit), \
              patch('legion.engine.time.monotonic',side_effect=lambda:now[0]):
-            runner.collect_solo_chest(0)
+            runner.collect_solo_chest(0,drain=False)
         self.assertEqual(runner.tap.call_count,2)  # One chest, then Confirm.
 
     def test_recorded_free_open_and_reward_confirmation(self):
@@ -167,7 +217,7 @@ class SoloLootTests(unittest.TestCase):
         with patch('legion.engine.time.monotonic',side_effect=range(100,150)), \
                 patch('legion.engine.dungeon_visible',return_value=True), \
                 patch('legion.engine.panel_control',side_effect=lambda *a:next(controls)):
-            runner.collect_solo_chest(0)
+            runner.collect_solo_chest(0,drain=False)
         self.assertEqual(runner.tap.call_count,3)
         self.assertIn('confirmation closed',runner.log.call_args.args[0])
 
@@ -188,7 +238,7 @@ class SoloLootTests(unittest.TestCase):
                 patch('legion.solo_loot.reward_action',side_effect=reward), \
                 patch('legion.solo_loot.world_chest',return_value=hit) as chest, \
                 patch('legion.engine.time.monotonic',side_effect=range(100,150)):
-            runner.collect_solo_chest(1)
+            runner.collect_solo_chest(1,drain=False)
         runner.toggle_boss_panel.assert_called_once_with('covered','collapse')
         self.assertEqual(runner.row_status.call_count,1)
         runner.seek.assert_not_called()
@@ -203,7 +253,7 @@ class SoloLootTests(unittest.TestCase):
         runner.screen=Mock(return_value=Image.open(ROOT/'solo-loot-102.png'))
         runner.ensure_dungeon_screen=Mock();runner.visible=Mock(return_value={0:None})
         runner.row_status=Mock(return_value=('go',None))
-        with self.assertRaises(RunError):runner.collect_solo_chest(0)
+        with self.assertRaises(RunError):runner.collect_solo_chest(0,drain=False)
         runner.tap.assert_not_called()
 
     def test_final_solo_run_does_not_search_for_hero_reward_chest(self):
