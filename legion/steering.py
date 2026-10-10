@@ -6,6 +6,30 @@ from .avoidance import world_mask
 from .warning_scan import SceneryReference
 
 
+class RetreatScenery:
+    """Bridge a scanner outage using freshly matched adjacent retreat frames."""
+    def __init__(self):self.frame=None;self.origin=None;self.matrix=None
+
+    def observe(self,image,view,captured,panel,retreating):
+        if view is not None:
+            self.frame=(image,view,captured);self.origin=captured
+            self.matrix=view.screen_to_map.copy()
+            return view
+        if not retreating or self.frame is None or self.origin is None:return None
+        old,previous,at=self.frame
+        if not 0<captured-at<=.5 or captured-self.origin>2 or image.size!=old.size:return None
+        reference=SceneryReference(old,previous,at,panel,reuse_points=True)
+        if not reference.usable(12):return None
+        current=reference.align(image,captured,panel)
+        if current is None:return None
+        relative=current.screen_to_map[:,:2]@np.linalg.inv(self.matrix[:,:2])
+        scale=float(np.linalg.norm(relative[:,0]))
+        angle=float(np.degrees(np.arctan2(relative[1,0],relative[0,0])))
+        if not .985<=scale<=1.015 or abs(angle)>.3:return None
+        self.frame=(image,current,captured)
+        return current
+
+
 def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None):
     def blocked(reason):
         if diagnostic is not None:diagnostic['steering_refresh_blocked']=reason

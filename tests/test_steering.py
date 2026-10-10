@@ -6,10 +6,29 @@ import numpy as np
 from PIL import Image
 from legion.avoidance import DodgePlan
 from legion.navigation import MapView
-from legion.steering import refresh_escape
+from legion.steering import refresh_escape, RetreatScenery
 
 
 class SteeringTests(unittest.TestCase):
+    def test_retreat_camera_gap_tracks_fresh_pixels_without_renewing_absolute_age(self):
+        image,view,plan=self.scene();track=RetreatScenery()
+        self.assertIs(track.observe(image,view,10,None,False),view)
+        for n in range(1,6):
+            fresh=Image.fromarray(cv2.warpAffine(np.asarray(image),np.float64([[1,0,n*5],[0,1,n*2]]),image.size))
+            recovered=track.observe(fresh,None,10+n*.35,None,True)
+            self.assertIsNotNone(recovered)
+            self.assertTrue(np.allclose(recovered.screen_to_map@np.array([390+n*5,735+n*2,1]),[390,735],atol=2))
+        self.assertIsNone(track.observe(fresh,None,12.01,None,True))
+        self.assertEqual(track.origin,10)
+
+    def test_retreat_camera_recovery_rejects_unknown_pixels_gaps_and_idle(self):
+        image,view,plan=self.scene()
+        for fresh,at,retreating in ((image,10.6,True),(image,10.1,False),
+                                   (Image.new('RGB',image.size),10.1,True),
+                                   (Image.new('RGB',(400,600)),10.1,True)):
+            track=RetreatScenery();track.observe(image,view,10,None,True)
+            self.assertIsNone(track.observe(fresh,None,at,None,retreating))
+
     def scene(self):
         rng=np.random.default_rng(14)
         background=rng.integers(90,190,(1387,780,3),dtype=np.uint8)

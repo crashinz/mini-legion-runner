@@ -437,6 +437,40 @@ class PartialWarnings:
         return result
 
 
+class RimOnsets:
+    """Disambiguate off-centre arcs on stone from white-edged attack strokes."""
+    def __init__(self):self.history=[]
+
+    def observe(self,onsets,view,captured,size,anchor):
+        result=np.zeros((size[1],size[0]),np.uint8)
+        self.history=[row for row in self.history if .025<=captured-row[0]<=.25]
+        if view is None:self.history=[];return result
+        scale=float(np.linalg.norm(view.screen_to_map[:,0]));current=[]
+        for x,y,radius in onsets:
+            world=view.screen_to_map@np.array([x,y,1.])
+            centred=anchor is not None and np.linalg.norm(np.array([x,y])-anchor)<=40
+            # On bright stone a white attack edge can falsely resemble the
+            # clear inner floor required by an onset. Yellow deck/sand rims
+            # retain the existing first-observation path: their independently
+            # verified green/blue floor ratios do not have that ambiguity.
+            background=getattr(view,'background',None);warm=False
+            if background is not None:
+                angles=np.arange(0,360,15)*np.pi/180
+                points=np.rint(np.array([x,y])+radius*np.column_stack((np.cos(angles),np.sin(angles)))).astype(int)
+                h,w=background.shape[:2]
+                inside=(points[:,0]>=0)&(points[:,0]<w)&(points[:,1]>=0)&(points[:,1]<h)
+                if inside.all():
+                    r,g,b=background[points[:,1],points[:,0]].astype(np.float32).T
+                    warm=np.mean((g>b*2)&(r-g>25))>=.75
+            supported=any(np.linalg.norm(world-old)/scale<=8 and
+                          -3<=(radius-old_radius/scale)<=260*(captured-at)
+                          for at,old,old_radius in self.history)
+            if centred or warm or supported:cv2.circle(result,(round(x),round(y)),round(radius),255,cv2.FILLED)
+            current.append((captured,world,radius*scale))
+        self.history.extend(current)
+        return result
+
+
 class FlashEvidence:
     def __init__(self, panel, anchor=(.5,.53), executor=None):
         self.panel = panel
@@ -444,6 +478,8 @@ class FlashEvidence:
         self.previous = None
         self.previous_at = None
         self.rings=GrowingRings()
+        self.sectors=GrowingRings()
+        self.onsets=RimOnsets()
         from .floor_scan import FloorEvidence
         self.floor=FloorEvidence()
         self.executor=executor
@@ -514,8 +550,14 @@ class FlashEvidence:
             anchor=np.array(image.size)*self.anchor
             ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor,
                 [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in arcs])
-            for x,y,r in onsets:
-                cv2.circle(ring_mask,(round(x*sx),round(y*sy)),round(r*sx),255,cv2.FILLED)
+            from .avoidance import sector_rim_arcs
+            sector_arcs=sector_rim_arcs(np.asarray(small_image),small_background,small_allowed,
+                small_walkable,tuple(anchor/[sx,sy]))
+            sector_mask=self.sectors.coherent_arcs(
+                [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in sector_arcs],aligned,captured,image.size,anchor)
+            ring_mask=cv2.bitwise_or(ring_mask,sector_mask)
+            onset_mask=self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],aligned,captured,image.size,anchor)
+            ring_mask=cv2.bitwise_or(ring_mask,onset_mask)
             ring_mask=cv2.bitwise_and(ring_mask,allowed)
             projected_rings=detailed.project(aligned,captured,image.size) if detailed is not None else None
             if projected_rings is not None:
@@ -590,7 +632,13 @@ class WarningMemory:
 
     def observe(self,mask,view,captured):
         if mask is None:return
-        if self.seen is None or captured-self.seen>1.2:self.onset=captured
+        continuing=self.seen is not None and 0<=captured-self.seen<=1.2
+        if not continuing:self.onset=captured
+        # A flash can reveal only one side of a larger warning. Do not shrink
+        # its footprint when another actor, spell or off-phase hides that side.
+        # Only registered map-space pixels can carry forward between frames.
+        previous=self.project(view,captured,(mask.shape[1],mask.shape[0])) if continuing else None
+        if previous is not None:mask=cv2.bitwise_or(mask,previous)
         self.seen=captured
         # Unregistered observations cannot support camera-corrected retention.
         self.mask=mask.copy() if view is not None else None

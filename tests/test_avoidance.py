@@ -34,6 +34,21 @@ def scene(shape=None,ground=(180,180,185)):
 
 
 class WarningTests(unittest.TestCase):
+    def test_partial_retreat_keeps_progress_instead_of_changing_direction(self):
+        from legion.avoidance import mapped_destination
+        safe=np.ones((300,300),bool);clearance=np.full((300,300),10,np.float32)
+        anchor=(150,150);preferred=(150,260)
+        points=np.array([[150,260],[30,150]]);distances=np.array([110,120])
+        clearance[260,150]=100;clearance[150,30]=125
+        target,complete=mapped_destination(safe,clearance,anchor,(),140,preferred,(points,distances))
+        self.assertEqual(target,preferred);self.assertFalse(complete)
+        clearance[150,30]=200
+        target,complete=mapped_destination(safe,clearance,anchor,(),140,preferred,(points,distances))
+        self.assertEqual(target,(30,150));self.assertTrue(complete)
+        safe[260,150]=False
+        target,_=mapped_destination(safe,clearance,anchor,(),140,preferred,(points,distances))
+        self.assertEqual(target,(30,150))
+
     def test_large_flashing_outline_detected_before_fill(self):
         for kind in ('circle','triangle','rectangle'):
             image=scene();draw=ImageDraw.Draw(image)

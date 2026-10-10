@@ -9,11 +9,36 @@ from PIL import Image, ImageDraw
 from legion.avoidance import colour_distance, prepare_escape_routes, warning_rings, target_marker_pixels, warning_regions
 from legion.floor_scan import FloorResult, remove_target_ovals
 from legion.navigation import MapView
-from legion.warning_scan import FlashEvidence, GrowingRings
+from legion.warning_scan import FlashEvidence, GrowingRings, RimOnsets
 from legion.vision import TemplateLocator
 
 
 class EarlyRimTests(unittest.TestCase):
+    def test_recorded_cone_leadin_confirms_before_fill_but_attack_stroke_does_not(self):
+        for name,expected in [('thalion-cone-leadin',True),('thalion-attack-stroke',False)]:
+            detector=FlashEvidence(None);hits=[]
+            with np.load(Path(__file__).parent/f'fixtures/{name}.npz',allow_pickle=False) as data:
+                for i,at in enumerate(data['times']):
+                    view=MapView(data['matrix'][i],data['walkable'][i],40,0,data['background'][i])
+                    reference=SimpleNamespace(align=lambda *args:view)
+                    hit=detector.observe(Image.fromarray(data['rgb'][i]),float(at),reference)
+                    hits.append(hit is not None and bool(hit.any()))
+            self.assertEqual(any(hits),expected,(name,hits))
+
+    def test_offcentre_onsets_need_another_fresh_registered_observation(self):
+        view=SimpleNamespace(screen_to_map=np.eye(2,3));anchor=(390,735)
+        for second,at,expected in [((420,630,105),10.1,True),((440,630,105),10.1,False),
+                                   ((420,630,105),10.3,False),((420,630,105),10,False)]:
+            tracker=RimOnsets()
+            self.assertFalse(tracker.observe([(420,630,100)],view,10,(780,1387),anchor).any())
+            self.assertEqual(bool(tracker.observe([second],view,at,(780,1387),anchor).any()),expected)
+        tracker=RimOnsets()
+        self.assertTrue(tracker.observe([(390,735,100)],view,10,(780,1387),anchor).any())
+        for colour,expected in [((233,161,31),True),((210,200,180),False)]:
+            tracker=RimOnsets()
+            floor=SimpleNamespace(screen_to_map=np.eye(2,3),background=np.full((1387,780,3),colour,np.uint8))
+            self.assertEqual(bool(tracker.observe([(420,630,100)],floor,10,(780,1387),anchor).any()),expected)
+
     def test_recorded_broken_algar_rim_needs_matching_expansion(self):
         tracker=GrowingRings();view=SimpleNamespace(screen_to_map=np.eye(2,3));hits=[]
         for name,at in [('start',10.),('expanded',10.133)]:

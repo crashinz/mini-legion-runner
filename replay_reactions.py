@@ -187,6 +187,25 @@ class RecordedDevice:
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
 
 
+def directional_intervals(inputs):
+    """Actual off-centre contact only; a centred hold never counts as travel."""
+    origin=None;began=None;result=[]
+    for row in inputs:
+        if row.get('kind')!='joystick_contact':continue
+        action=row['action'];at=row['seconds']
+        if action==0:
+            if began is not None:result.append((began,at))
+            origin=np.array([row['x'],row['y']]);began=None
+        elif action==2 and origin is not None:
+            moving=np.linalg.norm(np.array([row['x'],row['y']])-origin)>=20
+            if moving and began is None:began=at
+            elif not moving and began is not None:result.append((began,at));began=None
+        elif action==1:
+            if began is not None:result.append((began,at))
+            origin=None;began=None
+    return result
+
+
 def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id='S_f1002',max_fps=30,direct_hold=False,combat_loop=False,boss_index=0,source_delay=0.,native_size=None,live_diagnostics=False):
     cfg=defaults();cfg.update(json.loads((assets()/'snakebog.json').read_text(encoding='utf8')))
     catalog=json.loads((assets()/'dungeons.json').read_text(encoding='utf8'))['dungeons']
@@ -269,7 +288,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         if image is not None:
             row['image']=f'frame-{i:03}.png';image.save(output/row['image'])
     result=dict(source=path.name,clip_start=start,clip_end=end,feed_max_fps=max_fps,source_delay=source_delay,native_size=native_size,live_diagnostics=live_diagnostics,checks=checks,taps=device.taps,swipes=device.swipes,inputs=device.inputs,
-        recording_feed=capture.stats(),
+        directional_intervals=directional_intervals(device.inputs),recording_feed=capture.stats(),
         scanner=runner.warning_scanner.stats(),map_tracker=runner.map_tracker.stats(),logs=logs+runner.warning_scanner.events(),guard_failures=guards,
         limits='Simulated dispatch only. No ADB, movement response, panel toggles, or damage-avoidance proof.')
     (output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf8')

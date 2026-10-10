@@ -45,9 +45,10 @@ class FloorEvidence:
     """One worker owns this temporal state; results contain the frame's map pose."""
     def __init__(self):
         # Local import avoids coupling the scanner's thread lifecycle to this module.
-        from .warning_scan import PartialWarnings, GrowingRings
+        from .warning_scan import PartialWarnings, GrowingRings, RimOnsets
         self.partials=PartialWarnings()
         self.rings=GrowingRings()
+        self.onsets=RimOnsets()
         self.previous=None
         self.latest_rings=None
         self.clear_history=[]
@@ -123,7 +124,6 @@ class FloorEvidence:
         full_allowed=cv2.resize(allowed,size,interpolation=cv2.INTER_NEAREST)
         full_rings=[(x*sx,y*sy,r*sx,n,run) for x,y,r,n,run in rings]
         mask=self.rings.observe(full_rings,view,captured,size,full_allowed,np.array(anchor)*[sx,sy])
-        for x,y,r in onsets:
-            cv2.circle(mask,(round(x*sx),round(y*sy)),round(r*sx),255,cv2.FILLED)
+        mask=cv2.bitwise_or(mask,self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],view,captured,size,np.array(anchor)*[sx,sy]))
         mask=cv2.bitwise_and(mask,full_allowed)
         return FloorResult(captured,view,mask,mask,('ring',) if mask.any() else ())

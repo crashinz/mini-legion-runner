@@ -9713,5 +9713,632 @@
       "assets/solo-loot/dialog-close.png": "b83c5f824e6db918f12ad34b711b61d26c380b8ca54fd7b189e3660ee233c158",
       "tests/fixtures/snakebog-two-chests.png": "d7abc77837e9aba166c1292c32338b0570cf409cca7b5321b1b9af57c949d077"
     }
+  },
+  "rc43_cone_and_retreat_continuity": {
+    "version": "0.3.0rc43",
+    "date": "2026-10-09",
+    "regression_tests": 521,
+    "result": "PASS",
+    "packaging": {
+      "version": "0.3.0rc43",
+      "checks": [
+        {
+          "stage": "built",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "built",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "installed",
+          "check": "--smoke-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--self-test",
+          "exit": 0
+        },
+        {
+          "stage": "extracted",
+          "check": "--smoke-test",
+          "exit": 0
+        }
+      ],
+      "hash_verified_files": 1224,
+      "installed": "C:\\Users\\PCTime\\AppData\\Local\\Programs\\MiniLegionRunner\\0.3.0rc43",
+      "executable_sha256": "a8ef144773b5f0eafa783f98fba8d8f64fda4b452d522498555295ec4d7a8c39",
+      "archive_sha256": "473a146e3344e934db33539b3410b5b3e890441df21ba93feaab2df1f6ca3b48"
+    },
+    "changes": [
+      "Recognize the saturated expanding cone lead-in with mapped outer floor and distinct-frame radial growth.",
+      "Keep the union of registered warning fragments through a warning episode; retain a useful straight retreat preference only when no fully clear candidate exists.",
+      "Recover a short missing scanner view from freshly matched retreat scenery, without renewing its two-second origin lifetime; normal input freshness, terrain and control checks remain mandatory.",
+      "Require a second observation for ambiguous off-centre stone-floor onsets; preserve verified yellow deck/sand onset handling.",
+      "Measure directional joystick intervals separately from centred holds in replay reports."
+    ],
+    "latest_recording": "Screen Recording 2026-10-09 225648.mp4",
+    "latest_recording_trials": [
+      {
+        "case": "thalion",
+        "trial": "accepted",
+        "first_directional_input": 478.907,
+        "visually_estimated_onset": 478.2,
+        "visually_estimated_fill": 479.3,
+        "visually_estimated_impact": 481.5,
+        "directional_seconds_before_impact": 2.547,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 121,
+          "max_delivery_age": 0.1939999999012798,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.05940059991553426,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 72,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 1,
+            "floor": 7,
+            "fragment": 3
+          },
+          "map_frames": 66,
+          "map_rejections": {
+            "no-reference": 6
+          },
+          "health_readable_frames": 27,
+          "checks_per_second": 8.9,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "eldrin",
+        "trial": "accepted",
+        "first_directional_input": 581.89,
+        "visually_estimated_onset": 580.8,
+        "visually_estimated_fill": 582,
+        "visually_estimated_impact": 584,
+        "directional_seconds_before_impact": 2.11,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 136,
+          "max_delivery_age": 0.19999999995343387,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06621099996846169,
+          "p95_delivery_age": 0.19183333328692243
+        },
+        "scanner": {
+          "frames": 67,
+          "confirmed_frames": 10,
+          "confirmation_sources": {
+            "ring": 9,
+            "floor": 2,
+            "fragment": 2
+          },
+          "map_frames": 55,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 9
+          },
+          "health_readable_frames": 26,
+          "checks_per_second": 7.3,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "vorgath",
+        "trial": "accepted",
+        "first_directional_input": 689.953,
+        "visually_estimated_onset": 689,
+        "visually_estimated_fill": 690.5,
+        "visually_estimated_impact": 693,
+        "directional_seconds_before_impact": 3.047,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06389450002461672,
+          "p95_delivery_age": 0.19300000020302832
+        },
+        "scanner": {
+          "frames": 79,
+          "confirmed_frames": 10,
+          "confirmation_sources": {
+            "ring": 10
+          },
+          "map_frames": 70,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 6
+          },
+          "health_readable_frames": 30,
+          "checks_per_second": 7.8,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "algar",
+        "trial": "accepted",
+        "first_directional_input": 1355.125,
+        "visually_estimated_onset": 1354.4,
+        "visually_estimated_fill": 1355.7,
+        "visually_estimated_impact": 1357.5,
+        "directional_seconds_before_impact": 2.375,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.0643273500027135,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 118,
+          "confirmed_frames": 13,
+          "confirmation_sources": {
+            "ring": 12,
+            "floor": 2,
+            "fragment": 2
+          },
+          "map_frames": 110,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 5
+          },
+          "health_readable_frames": 40,
+          "checks_per_second": 8.4,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "thalion",
+        "trial": "verified",
+        "first_directional_input": 478.828,
+        "visually_estimated_onset": 478.2,
+        "visually_estimated_fill": 479.3,
+        "visually_estimated_impact": 481.5,
+        "directional_seconds_before_impact": 2.64,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 121,
+          "max_delivery_age": 0.1946666669100523,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06333289993926883,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 76,
+          "confirmed_frames": 8,
+          "confirmation_sources": {
+            "ring": 1,
+            "floor": 7,
+            "fragment": 5
+          },
+          "map_frames": 70,
+          "map_rejections": {
+            "no-reference": 6
+          },
+          "health_readable_frames": 27,
+          "checks_per_second": 9.4,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "eldrin",
+        "trial": "verified",
+        "first_directional_input": 581.859,
+        "visually_estimated_onset": 580.8,
+        "visually_estimated_fill": 582,
+        "visually_estimated_impact": 584,
+        "directional_seconds_before_impact": 2.141,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 136,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06135107506997883,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 73,
+          "confirmed_frames": 14,
+          "confirmation_sources": {
+            "ring": 10,
+            "floor": 4,
+            "fragment": 2
+          },
+          "map_frames": 63,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 7
+          },
+          "health_readable_frames": 28,
+          "checks_per_second": 8.0,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "vorgath",
+        "trial": "verified",
+        "first_directional_input": 690.015,
+        "visually_estimated_onset": 689,
+        "visually_estimated_fill": 690.5,
+        "visually_estimated_impact": 693,
+        "directional_seconds_before_impact": 2.969,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.19533333322033286,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06379319995176047,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 82,
+          "confirmed_frames": 15,
+          "confirmation_sources": {
+            "ring": 11,
+            "fragment": 3,
+            "floor": 3
+          },
+          "map_frames": 73,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 6
+          },
+          "health_readable_frames": 31,
+          "checks_per_second": 8.1,
+          "error": null
+        },
+        "guards": []
+      },
+      {
+        "case": "algar",
+        "trial": "verified",
+        "first_directional_input": 1355.078,
+        "visually_estimated_onset": 1354.4,
+        "visually_estimated_fill": 1355.7,
+        "visually_estimated_impact": 1357.5,
+        "directional_seconds_before_impact": 2.422,
+        "passed": true,
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.1959999999962747,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06263824994675815,
+          "p95_delivery_age": 0.19233333319425583
+        },
+        "scanner": {
+          "frames": 117,
+          "confirmed_frames": 14,
+          "confirmation_sources": {
+            "ring": 12,
+            "floor": 3,
+            "fragment": 2
+          },
+          "map_frames": 112,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 2
+          },
+          "health_readable_frames": 45,
+          "checks_per_second": 8.3,
+          "error": null
+        },
+        "guards": []
+      }
+    ],
+    "older_recording_trials": [
+      {
+        "case": "kaelthar",
+        "repeat": 1,
+        "first_warning_movement": 54.266,
+        "filled_by": 56,
+        "impact_by": 57.5,
+        "held_during_warning": 3.187,
+        "contacts": [
+          [
+            54.313,
+            61.453
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 203,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.05906148504000157,
+          "p95_delivery_age": 0.19100000010803342
+        },
+        "scanner": {
+          "frames": 134,
+          "confirmed_frames": 11,
+          "confirmation_sources": {
+            "ring": 2,
+            "floor": 9,
+            "fragment": 9
+          },
+          "map_frames": 131,
+          "map_rejections": {
+            "no-reference": 3
+          },
+          "health_readable_frames": 41,
+          "checks_per_second": 10.0,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "zarcal",
+        "repeat": 1,
+        "first_warning_movement": 235.344,
+        "filled_by": 237,
+        "impact_by": 238,
+        "held_during_warning": 2.656,
+        "contacts": [
+          [
+            235.344,
+            243.281
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 211,
+          "max_delivery_age": 0.19633333338424563,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.05797960003837943,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 140,
+          "confirmed_frames": 16,
+          "confirmation_sources": {
+            "ring": 13,
+            "fragment": 3
+          },
+          "map_frames": 136,
+          "map_rejections": {
+            "no-reference": 4
+          },
+          "health_readable_frames": 44,
+          "checks_per_second": 9.9,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "saris",
+        "repeat": 1,
+        "first_warning_movement": 363.204,
+        "filled_by": 365,
+        "impact_by": 366,
+        "held_during_warning": 2.796,
+        "contacts": [
+          [
+            363.204,
+            366.719
+          ],
+          [
+            369.36,
+            372.344
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 256,
+          "max_delivery_age": 0.19566666660830379,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06197365012485534,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 182,
+          "confirmed_frames": 13,
+          "confirmation_sources": {
+            "ring": 8,
+            "fragment": 3,
+            "floor": 4
+          },
+          "map_frames": 138,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 18,
+            "expired-reference": 23
+          },
+          "health_readable_frames": 46,
+          "checks_per_second": 10.6,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "ragmar",
+        "repeat": 1,
+        "first_warning_movement": 468.984,
+        "filled_by": 470,
+        "impact_by": 471.5,
+        "held_during_warning": 2.282,
+        "contacts": [
+          [
+            468.984,
+            469.594
+          ],
+          [
+            469.828,
+            475.109
+          ]
+        ],
+        "feed": {
+          "skipped_late": 0,
+          "published": 241,
+          "max_delivery_age": 0.19699999992735684,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.04831400001421571,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 172,
+          "confirmed_frames": 17,
+          "confirmation_sources": {
+            "ring": 9,
+            "floor": 9,
+            "fragment": 8
+          },
+          "map_frames": 140,
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 20,
+            "expired-reference": 9
+          },
+          "health_readable_frames": 43,
+          "checks_per_second": 10.7,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Vexis Oct6",
+        "first_warning_movement": 228.828,
+        "onset_lower": 227.833,
+        "delay": 0.995,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.1939999999012798,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06418945000041276,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 76,
+          "confirmed_frames": 12,
+          "confirmation_sources": {
+            "ring": 7,
+            "floor": 7,
+            "fragment": 5
+          },
+          "map_frames": 61,
+          "map_rejections": {
+            "no-reference": 5,
+            "scenery-track-lost": 10
+          },
+          "health_readable_frames": 30,
+          "checks_per_second": 7.5,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Algar Oct6",
+        "first_warning_movement": 317.5,
+        "onset_lower": 316.8,
+        "delay": 0.7,
+        "feed": {
+          "skipped_late": 0,
+          "published": 196,
+          "max_delivery_age": 0.19633333338424563,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06336137506878003,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "scanner": {
+          "frames": 110,
+          "confirmed_frames": 5,
+          "confirmation_sources": {
+            "ring": 5
+          },
+          "map_frames": 104,
+          "map_rejections": {
+            "no-reference": 6
+          },
+          "health_readable_frames": 39,
+          "checks_per_second": 8.4,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      },
+      {
+        "case": "Ed Van Oct7",
+        "first_warning_movement": 21.266,
+        "onset_lower": 20.7,
+        "delay": 0.566,
+        "feed": {
+          "skipped_late": 0,
+          "published": 151,
+          "max_delivery_age": 0.1939999999012798,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.06396934995427728,
+          "p95_delivery_age": 0.19099999987520278
+        },
+        "scanner": {
+          "frames": 110,
+          "confirmed_frames": 1,
+          "confirmation_sources": {
+            "ring": 1
+          },
+          "map_frames": 75,
+          "map_rejections": {
+            "no-reference": 10,
+            "scenery-track-lost": 25
+          },
+          "health_readable_frames": 27,
+          "checks_per_second": 10.9,
+          "error": null
+        },
+        "guards": [],
+        "passed": true
+      }
+    ],
+    "negative_checks": [
+      "Recorded Thalion attack stroke does not confirm a warning.",
+      "Recorded Thalion cone lead-in confirms before fill.",
+      "Unrelated pixels, changed resolution, expired references and idle states cannot recover retreat scenery.",
+      "Warning union expires and reprojects with camera movement.",
+      "Full clearance takes precedence over partial progress."
+    ],
+    "limits": [
+      "No new live dungeon entry used. Recorded pixels cannot respond to simulated inputs; these checks do not prove movement distance or damage prevention.",
+      "Fill and impact bounds are visual estimates, not internal game timestamps.",
+      "The initial broader off-centre filter and map-reference shortcut failed older replays; the filter was narrowed to ambiguous stone floor and the map shortcut removed before packaging."
+    ],
+    "source_sha256": {
+      "legion\\avoidance.py": "a9d1ca3563a236d187d22c3d492c1e7cef5f9f341c46cf1dbe76973d7c329160",
+      "legion\\engine.py": "ff7cef54a77651d0064c5121d9a5af691be9b31520c2448ee36244489f8e219f",
+      "legion\\steering.py": "ce83231a16a36c19ad6fd3a7f810270ac0fe4019d524bda4bc7281214969176b",
+      "legion\\floor_scan.py": "33f274c625c8c2837ec91c62c5a17501b3aaab1298d030c2793a9286bf4bf987",
+      "legion\\warning_scan.py": "98a82e26f3996ead0f07a0972f88981e8039a2d6d08475bfe7230dae607b2eac",
+      "legion\\__init__.py": "1f48bb41bcd3b5e356768941b2624b7531544ea4a81c41a40e5d07287b464819",
+      "replay_reactions.py": "9c6553c78b882aee1fc7d096fc1f5a11c4c203f5747dc6b065dc63e3c1aa89de"
+    }
   }
 }

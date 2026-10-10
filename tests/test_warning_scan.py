@@ -15,6 +15,20 @@ from test_avoidance import scene, PANEL
 
 
 class FastScanTests(unittest.TestCase):
+    def test_warning_memory_unions_occluded_shapes_in_map_space_then_expires(self):
+        memory=WarningMemory();view=self.ring_view()
+        first=np.zeros((300,400),np.uint8);first[100:150,100:160]=255
+        second=np.zeros_like(first);second[110:160,170:200]=255
+        memory.observe(first,view,10)
+        shifted=SimpleNamespace(screen_to_map=np.float64([[1,0,20],[0,1,0]]))
+        memory.observe(second,shifted,10.2)
+        combined=memory.project(shifted,10.3,(400,300))
+        self.assertTrue(combined[120,90]);self.assertTrue(combined[120,190])
+        self.assertFalse(combined[120,150]);self.assertEqual(memory.onset,10)
+        memory.observe(second,shifted,12)
+        self.assertFalse(memory.project(shifted,12,(400,300))[120,90])
+        self.assertEqual(memory.onset,12)
+
     def test_idle_runner_wakes_immediately_for_confirmed_warning(self):
         from unittest.mock import Mock
         from legion.engine import Runner

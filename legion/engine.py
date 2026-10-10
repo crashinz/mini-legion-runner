@@ -115,6 +115,8 @@ class Runner:
         self.last_stale_warning_log=0.
         self.live_capture=None
         self.held_joystick=None
+        from .steering import RetreatScenery
+        self.retreat_scenery=RetreatScenery()
         self.capture_status=None
         self.warning_scanner=None
         self.map_tracker=None
@@ -712,7 +714,17 @@ class Runner:
                 raise
         now=time.monotonic()
         evidence=self.warning_scanner.evidence if self.warning_scanner else None
-        plan=self.avoidance.update(image,now,self.fast_warning_mask,self.fast_map_view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
+        view=self.fast_map_view
+        retreating=bool(self.positioning and self.positioning.phase=='escape' and
+                       self.positioning.warning_at is not None and now-self.positioning.warning_at<=6)
+        # Do not centre a valid retreat solely because the parallel scanner
+        # missed this camera step. Match current pixels and recheck the route;
+        # there is no renewal from an old timestamp or an unverified pose.
+        if self.map_tracker is not None and self.held_joystick:
+            view=self.retreat_scenery.observe(image,view,self.capture_started,
+                None if self.panel_policy.hidden else self.cfg['panel'],retreating)
+        plan=self.avoidance.update(image,now,self.fast_warning_mask,view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
+        self.avoidance.diagnostic['retreat_camera_recovered']=view is not None and self.fast_map_view is None
         plan.leader_verified=getattr(self.avoidance,'leader_verified',False)
         if self.warning_scanner:
             for event in self.warning_scanner.events():self.log(event)
@@ -1234,6 +1246,8 @@ class Runner:
                 self.go_at=time.monotonic()
                 self.panel_policy.begin_encounter()
                 self.positioning=None
+                from .steering import RetreatScenery
+                self.retreat_scenery=RetreatScenery()
                 self.go_capture=(self.last_image,self.capture_started) if self.last_image is not None else None
                 self.log(f"Boss {index+1}/{self.cfg['bosses']}: portrait and Go verified; starting encounter.")
                 return hit

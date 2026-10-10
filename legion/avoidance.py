@@ -246,6 +246,32 @@ def target_marker_pixels(rgb,scale=1.):
     return cv2.dilate(result,np.ones((round(33*scale)|1,)*2,np.uint8))>0
 
 
+def sector_rim_arcs(rgb,background,allowed,walkable,anchor,scale=.5):
+    """Propose a distant saturated cone rim, never the close target oval.
+
+    Cone lead-ins use an opaque red gradient instead of the pink circular
+    warning texture. Require mapped clear floor beyond its edge; growth on
+    distinct registered frames must still confirm these proposals.
+    """
+    r,g,b=rgb.astype(np.float32).transpose(2,0,1)
+    br,bg,bb=background.astype(np.float32).transpose(2,0,1)
+    red=((r>140)&(r>br*.72)&(r-g>70)&(g<bg*.65)&(b<bb*.65)&
+         (allowed>0)&(walkable>0))
+    clear=(colour_distance(rgb,background)<28)&(allowed>0)&(walkable>0)
+    candidates=tuple((*anchor,r*scale) for r in range(110,181,5))
+    _,indices,valid=fixed_ring_geometry(candidates,rgb.shape[1],rgb.shape[0],scale)
+    hit=(valid[:,:,:3]&np.take(red,indices[:,:,:3])).any(axis=2)
+    outside=(valid[:,:,3:5]&np.take(clear,indices[:,:,3:5])).all(axis=2)
+    support=hit&outside
+    counts=support.sum(axis=1)
+    if not len(counts) or counts.max()<30:return []
+    k=int(counts.argmax())
+    # Full target ellipses centred under the character are too close. A
+    # distant saturated body/marker must not masquerade as a full circle.
+    if counts[k]>95:return []
+    return [(*candidates[k],support[k])]
+
+
 def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None):
     """Propose partial circles; independent temporal evidence must confirm them.
 
@@ -583,6 +609,12 @@ def mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes
         same=np.linalg.norm(points-np.asarray(preferred),axis=1)<1
         if (complete&same).any():
             return tuple(int(v) for v in points[np.flatnonzero(complete&same)[0]]),True
+        # A growing warning can temporarily make full formation clearance
+        # impossible in the visible corridor. Keep gaining distance on the
+        # same verified ray instead of reversing toward a new partial target.
+        progressing=same&(formation-current>=40)&(distances>=60)
+        if progressing.any() and not complete.any():
+            return tuple(int(v) for v in points[np.flatnonzero(progressing)[0]]),False
     if complete.any():
         scores=np.where(complete,distances-np.minimum(formation,100)*.12+penalty,np.inf)
         return tuple(int(v) for v in points[np.argmin(scores)]),True
