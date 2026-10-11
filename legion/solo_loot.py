@@ -6,7 +6,7 @@ from .vision import matches
 
 
 def solo_dungeon(config):
-    return config.get('catalog_id') in ('f1001','f1002','f1003')
+    return config.get('catalog_id') in ('f1001','f1002','f1003','f1004','f1005')
 
 
 @lru_cache(maxsize=32)

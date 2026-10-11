@@ -33,6 +33,9 @@ class DodgePlan:
     purpose: str = 'escape'
     leader_verified: bool = False
     gather_direction: tuple[float,float] | None = None
+    # Automatic targets require formation clearance/progress. Route waypoints
+    # and edge-gathering have separate admission rules, even during escape.
+    automatic_target: bool = False
 
 
 def world_mask(size, panel):
@@ -839,7 +842,8 @@ class AvoidanceObserver:
                               else 'Moving farther out; followers still need rechecking.') if target
                              else ('Warning confirmed; no straight walkable escape route found.' if view is not None
                                    else 'Warning confirmed, but no clear ground route is visible.'),party,whole_party_clear,ground,clickable,
-                             view.screen_to_map if view is not None else None)
+                             view.screen_to_map if view is not None else None,
+                             automatic_target=target is not None)
         if not near and fast_confirmed and map_managed and self.raw_warning.any():
             distance=cv2.distanceTransform((self.raw_warning==0).astype(np.uint8),cv2.DIST_L2,5)
             near=bool(distance[ay,ax]<=self.party_radius+90 or

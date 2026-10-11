@@ -1,0 +1,49 @@
+{
+  "description": "Recorded Ed Van first-cast camera step: retained scanner pose/points then two exact selected normalized frames. No pixels masked or resized after capture.",
+  "recording": "Screen Recording 2026-10-07 003106.mp4",
+  "recording_sha256": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+  "source_times": [
+    19.866667,
+    20.0,
+    20.2
+  ],
+  "reference_origin": 19.666667,
+  "reference_origin_evidence": "SceneryReference.align metadata identifies the rolling19.866667 reference origin as19.666667; the20.0 call successfully tracks it.",
+  "source_runtime_sha256": "b1d1fcc0560f3e8d610459c1dc78363c0089e5ad01f27b37c517b879f9ed2a5d",
+  "capture_profile": {
+    "max_fps": 20,
+    "direct_hold": true,
+    "combat_loop": false,
+    "source_delay": 0.18,
+    "native_size": [
+      900,
+      1600
+    ],
+    "live_diagnostics": true
+  },
+  "crop": [
+    0,
+    0,
+    784,
+    1392
+  ],
+  "transform": [
+    [
+      0.9948979591836735,
+      0,
+      0
+    ],
+    [
+      0,
+      0.9964080459770115,
+      0
+    ]
+  ],
+  "exact_array_sources": [
+    "bundle-006.npz",
+    "bundle-013.npz",
+    "bundle-022.npz"
+  ],
+  "evidence_index_sha256": "866ab427cd5848d1382e66413eed5518d10e9b41c92e72c756fdd27036474f9b",
+  "scope": "Regression of recovery ordering with reconstructed recent navigator state, not original worker timing or successful damage avoidance."
+}

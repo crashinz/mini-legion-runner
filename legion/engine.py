@@ -716,7 +716,8 @@ class Runner:
         refreshed=refresh_escape(image,plan,self.avoidance.current_view,self.capture_started,
             fresh,captured,None if self.panel_policy.hidden else self.cfg['panel'],
             self.avoidance.leader,self.avoidance.anchor_fraction,self.avoidance.diagnostic,
-            self.warning_scanner.evidence if self.warning_scanner else None)
+            self.warning_scanner.evidence if self.warning_scanner else None,
+            party_radius=self.avoidance.party_radius)
         if refreshed is None:
             self.held_joystick.release();return None
         plan,self.avoidance.current_view=refreshed

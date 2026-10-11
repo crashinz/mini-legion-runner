@@ -2,7 +2,7 @@
 from dataclasses import replace
 import cv2
 import numpy as np
-from .avoidance import world_mask
+from .avoidance import world_mask, party_positions, mapped_destination
 from .warning_scan import SceneryReference
 
 
@@ -72,7 +72,7 @@ class TravelScenery(RetreatScenery):
             self.frame=(image,view,captured)
 
 
-def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None):
+def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None,*,party_radius=140):
     def blocked(reason):
         if diagnostic is not None:diagnostic['steering_refresh_blocked']=reason
         return None
@@ -107,6 +107,23 @@ def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_f
         # A verified leader cannot silently become a guessed position mid-drag.
         if plan.leader_verified:return blocked('leader coordinates unverified')
         anchor=tuple(round(v*s) for v,s in zip(anchor_fraction,fresh.size))
+    party=party_positions(fresh,allowed,anchor)
+    whole_party_clear=False
+    reason=plan.reason
+    if plan.automatic_target and plan.purpose=='escape':
+        # The camera, leader, visible followers and confirmed hazard may all
+        # have changed since this target was selected. Recheck that same target
+        # through the original formation/progress rules; do not select another
+        # direction here. Its terrain square was checked above, and the full
+        # straight route is still checked independently before dispatch.
+        clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+        safe=(allowed>0)&(clearance>=32)
+        routes=(target.reshape(1,2),np.array([np.linalg.norm(target-anchor)]))
+        accepted,whole_party_clear=mapped_destination(safe,clearance,anchor,party,
+            party_radius,target,routes)
+        if accepted is None:return blocked('destination no longer clears or advances the formation')
+        reason=('Projected party clearance; verifying after movement.' if whole_party_clear
+                else 'Moving farther out; followers still need rechecking.')
     # The usual escape_gesture and DodgeController independently verify the
     # complete route, current control, and endpoint immediately before input.
     direction=plan.gather_direction
@@ -114,6 +131,7 @@ def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_f
         direction=transform[:,:2]@direction
         direction=tuple(direction/np.linalg.norm(direction))
     result=replace(plan,anchor=anchor,destination=tuple(map(int,target)),danger=danger,
+                   party=party,whole_party_clear=whole_party_clear,reason=reason,
                    mapped_ground=current.walkable,screen_to_map=current.screen_to_map,
                    clickable_ground=None,leader_verified=verified,gather_direction=direction)
     return result,current

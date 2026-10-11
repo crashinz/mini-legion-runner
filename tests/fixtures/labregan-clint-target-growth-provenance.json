@@ -1,0 +1,14 @@
+{
+  "fixture": "labregan-clint-target-growth.npz",
+  "source_recording": "Screen Recording 2026-10-10 193716.mp4",
+  "source_recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+  "source_times_s": [58.0, 58.06666666666667],
+  "source_frames": [1740, 1742],
+  "native_size": [580, 1040],
+  "canonical_size": [780, 1387],
+  "recording_to_normalized": [[1.3381189560745788, 0.00036787595059074114, -2.2200498118680585], [-0.00036787595059074114, 1.3381189560745788, 0.48626407036527225]],
+  "scope": "Actual half-resolution quick warning_regions inputs from FlashEvidence, plus real registered map transforms and previous clear-floor pixels. Image/background pixels outside the actual observation mask are zeroed; input evidence inside it is preserved. Seeds are real detector state from the preceding recorded frame, not hand-authored warning proposals.",
+  "manual_label": "Quiet target marker; actual Clint cone first visible around source60.1-60.7s. No floor warning is present in these two frames.",
+  "observed_failure": "General two-frame GrowingRings confirmation promotes80,104px from the flattened red target marker. A candidate near(349.5,703.0) changes radius155.30->159.30/support80->100 in66.7ms with nearly zero registered centre shift. Quick RimOnsets, sector coherent arcs and preceding wide FloorEvidence emit zero.",
+  "evidence": "Ignored test-output/reliability-moon-lab/labregan-clint-coverage preserves original full images, masks, before-history and source-order report."
+}

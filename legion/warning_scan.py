@@ -1018,7 +1018,7 @@ class MapTracker:
                     if isinstance(sample,ScanFrame) and sample.view is not None and 0<=captured-sample.captured<=.35:
                         self.navigator.hint=sample.view.screen_to_map.copy()
                         self.navigator.hint_at=sample.captured
-                    view=self.navigator.locate(image,panel,prefer_recent=True)
+                    view=self.navigator.locate(image,panel,prefer_recent=True,prefer_features=True)
                     self.attempts+=1;self.matches+=int(view is not None)
                     with self.lock:
                         if current==self.generation and not self.stopped.is_set():

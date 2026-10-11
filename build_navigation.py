@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
-MAPS={2001:'rageabyss',2002:'snakebog',2003:'dim-mine'}
+MAPS={2001:'rageabyss',2002:'snakebog',2003:'dim-mine',2004:'moonclaw',2005:'labregan'}
 BASE='https://yx-res.tdynast.com/azeroth_res/remote_res_haiwai/'
 
 

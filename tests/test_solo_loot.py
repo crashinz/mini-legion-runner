@@ -334,8 +334,72 @@ class SoloLootTests(unittest.TestCase):
         self.assertTrue(350<hit.x<415 and 585<hit.y<630)
 
     def test_hero_and_unknown_catalogs_keep_shared_reward_flow(self):
-        for key in ('f1001','f1002','f1003'):self.assertTrue(solo_dungeon({'catalog_id':key}))
-        for key in ('S_f1003','','unknown'):self.assertFalse(solo_dungeon({'catalog_id':key}))
+        for key in ('f1001','f1002','f1003','f1004','f1005'):
+            self.assertTrue(solo_dungeon({'catalog_id':key}))
+        for key in ('S_f1003','S_f1004','S_f1005','C_f1004','C_f1005','f1006','','unknown'):
+            self.assertFalse(solo_dungeon({'catalog_id':key}))
+
+    def test_moonclaw_and_labregan_collect_each_boss_before_next_encounter(self):
+        # Both recorded dungeons expose a Boss chest / Free Open /
+        # Confirm sequence between bosses. Dispatch must not skip that flow.
+        for key in ('f1004','f1005'):
+            with self.subTest(catalog_id=key):
+                runner=self.loot_runner()
+                runner.cfg.update(runs=1,bosses=2,catalog_id=key,restart=[])
+                runner.skull_order=False;runner.avoidance_mode='Off'
+                runner.control.finish_requested=False
+                runner.recover=lambda fn:fn()
+                events=[]
+                def start(index):
+                    events.append(('start',index));return object()
+                runner.start_encounter=start
+                runner.wait_for_boss=lambda index,hit:events.append(('defeat',index))
+                runner.collect_solo_chest=lambda index:events.append(('loot',index))
+                runner.run()
+                self.assertEqual(events,[('start',0),('defeat',0),('loot',0),
+                                         ('start',1),('defeat',1),('loot',1)])
+                self.assertFalse(runner.cfg.get('solo_loot_tickets',False))
+
+    def test_moonclaw_and_labregan_final_run_skips_shared_hero_chest(self):
+        for key in ('f1004','f1005'):
+            with self.subTest(catalog_id=key):
+                runner=object.__new__(Runner)
+                runner.cfg={'catalog_id':key,'restart':[{}, {}, {}],'load_wait':12}
+                runner.control=Mock();runner.recover=Mock();runner.emit=Mock();runner.log=Mock()
+                runner.restart()
+                runner.recover.assert_not_called();runner.control.wait.assert_not_called()
+
+    def test_recorded_moonclaw_and_labregan_free_open_and_reward_proof(self):
+        for dungeon in ('moonclaw','labregan'):
+            with self.subTest(dungeon=dungeon):
+                image=Image.open(ROOT/f'{dungeon}-solo-loot-open.png')
+                action,hit=reward_action(image)
+                self.assertEqual(action,'open')
+                self.assertTrue(305<hit.x<480 and 930<hit.y<992)
+                # A visible Open button never substitutes for a Free label.
+                covered=image.copy()
+                ImageDraw.Draw(covered).rectangle((270,877,520,928),fill=(223,205,181))
+                self.assertEqual(reward_action(covered),('not-free',None))
+                image=Image.open(ROOT/f'{dungeon}-solo-loot-confirm.png')
+                action,hit=reward_action(image)
+                self.assertEqual(action,'confirm')
+                self.assertTrue(290<hit.x<490 and 810<hit.y<885)
+                covered=image.copy()
+                ImageDraw.Draw(covered).rectangle((210,325,580,480),fill=(90,95,90))
+                self.assertEqual(reward_action(covered),(None,None))
+
+    def test_recorded_moonclaw_and_labregan_world_chests(self):
+        for dungeon,bounds in [('moonclaw',(225,600,363,710)),
+                               ('labregan',(150,570,280,680))]:
+            with self.subTest(dungeon=dungeon):
+                image=Image.open(ROOT/f'{dungeon}-solo-loot-world.png')
+                hit=world_chest(image,None,0)
+                self.assertIsNotNone(hit)
+                left,top,right,bottom=bounds
+                self.assertTrue(left<hit.x<right and top<hit.y<bottom)
+                covered=image.copy()
+                ImageDraw.Draw(covered).rectangle(bounds,fill=(90,95,90))
+                self.assertIsNone(world_chest(covered,None,0))
 
     def test_sequence_waits_for_each_screen_and_verifies_return(self):
         frames={t:Image.open(ROOT/f'solo-loot-{t}.png') for t in (102,108,181)}

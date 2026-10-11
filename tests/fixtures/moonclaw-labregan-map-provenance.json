@@ -1,0 +1,138 @@
+{
+  "scope": "Recorded static scenery only; account HUD, actors and names excluded by source rectangles before measured viewport alignment. Coordinate labels read independently from full source frames. Map registration evidence only, not warning or movement proof.",
+  "frames": [
+    {
+      "fixture": "moonclaw-map-0.png",
+      "source_frame": "map-reference-frames-00000.000.png",
+      "source_time": 0,
+      "visible_minimap_cells": [
+        24,
+        64
+      ],
+      "source_rectangles": [
+        [
+          70,
+          0,
+          380,
+          165
+        ],
+        [
+          0,
+          190,
+          370,
+          335
+        ]
+      ],
+      "recording_to_normalized": [
+        [
+          1.3382894620899306,
+          0.00032448872410008664,
+          0.9212484357926074
+        ],
+        [
+          -0.00032448872410008664,
+          1.3382894620899306,
+          -0.8144666518016621
+        ]
+      ],
+      "calibration_median_error": 0.798214241819397,
+      "source_recording": "Screen Recording 2026-10-10 194728.mp4",
+      "source_recording_sha256": "ad1bc619b314093a0f551a9fb0c8166d13f472ce5e21fea6c756b38eac8b63b6"
+    },
+    {
+      "fixture": "moonclaw-map-400.png",
+      "source_frame": "map-reference-frames-00400.000.png",
+      "source_time": 400,
+      "visible_minimap_cells": [
+        108,
+        15
+      ],
+      "source_rectangles": [
+        [
+          0,
+          170,
+          250,
+          320
+        ],
+        [
+          0,
+          335,
+          150,
+          570
+        ],
+        [
+          10,
+          625,
+          180,
+          740
+        ]
+      ],
+      "recording_to_normalized": [
+        [
+          1.3382894620899306,
+          0.00032448872410008664,
+          0.9212484357926074
+        ],
+        [
+          -0.00032448872410008664,
+          1.3382894620899306,
+          -0.8144666518016621
+        ]
+      ],
+      "calibration_median_error": 0.798214241819397,
+      "source_recording": "Screen Recording 2026-10-10 194728.mp4",
+      "source_recording_sha256": "ad1bc619b314093a0f551a9fb0c8166d13f472ce5e21fea6c756b38eac8b63b6"
+    },
+    {
+      "fixture": "labregan-map-2.png",
+      "source_frame": "193716/frame-000060.png",
+      "source_time": 2,
+      "visible_minimap_cells": [
+        50,
+        17
+      ],
+      "source_rectangles": [
+        [
+          110,
+          0,
+          390,
+          175
+        ],
+        [
+          1,
+          170,
+          290,
+          360
+        ],
+        [
+          10,
+          420,
+          220,
+          550
+        ],
+        [
+          340,
+          560,
+          570,
+          670
+        ]
+      ],
+      "recording_to_normalized": [
+        [
+          1.3381189560745788,
+          0.00036787595059074114,
+          -2.2200498118680585
+        ],
+        [
+          -0.00036787595059074114,
+          1.3381189560745788,
+          0.48626407036527225
+        ]
+      ],
+      "calibration_median_error": 0.9159029962763958,
+      "source_recording": "Screen Recording 2026-10-10 193716.mp4",
+      "source_recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751"
+    }
+  ],
+  "coordinate_comparison": "The minimap reports an integer logic cell. Tests compare the nominal canonical screen anchor (390,735) against the cell center with 0.6-cell tolerance; this is not the registration error threshold. Scenery fitting independently requires at least 18 inliers and less than 2.5 pixels residual."
+}

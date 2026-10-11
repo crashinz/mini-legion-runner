@@ -1,0 +1,209 @@
+{
+  "scope": "Recorded loot UI/chest pixels only; other pixels replaced with neutral background to exclude account HUD and names. These fixtures test recognition, not defeat/skull authorization or live controller success.",
+  "frames": [
+    {
+      "fixture": "moonclaw-solo-loot-open.png",
+      "source_recording": "Screen Recording 2026-10-10 193305.mp4",
+      "source_recording_sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+      "source_time_s": 105,
+      "source_frame": 3150,
+      "recording_to_normalized": [
+        [
+          1.3370992751438222,
+          -0.0005187539286672491,
+          1.8887487672993475
+        ],
+        [
+          0.0005187539286672491,
+          1.3370992751438222,
+          4.10284094269591
+        ]
+      ],
+      "canonical_size": [
+        780,
+        1387
+      ],
+      "kept_canonical_rectangles": [
+        [
+          75,
+          360,
+          710,
+          1030
+        ]
+      ],
+      "calibration_median_error_px": 0.9160178987994032
+    },
+    {
+      "fixture": "moonclaw-solo-loot-confirm.png",
+      "source_recording": "Screen Recording 2026-10-10 193305.mp4",
+      "source_recording_sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+      "source_time_s": 148.5,
+      "source_frame": 4455,
+      "recording_to_normalized": [
+        [
+          1.3370992751438222,
+          -0.0005187539286672491,
+          1.8887487672993475
+        ],
+        [
+          0.0005187539286672491,
+          1.3370992751438222,
+          4.10284094269591
+        ]
+      ],
+      "canonical_size": [
+        780,
+        1387
+      ],
+      "kept_canonical_rectangles": [
+        [
+          210,
+          325,
+          580,
+          480
+        ],
+        [
+          265,
+          792,
+          515,
+          898
+        ]
+      ],
+      "calibration_median_error_px": 0.9160178987994032
+    },
+    {
+      "fixture": "moonclaw-solo-loot-world.png",
+      "source_recording": "Screen Recording 2026-10-10 193305.mp4",
+      "source_recording_sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+      "source_time_s": 145,
+      "source_frame": 4350,
+      "recording_to_normalized": [
+        [
+          1.3370992751438222,
+          -0.0005187539286672491,
+          1.8887487672993475
+        ],
+        [
+          0.0005187539286672491,
+          1.3370992751438222,
+          4.10284094269591
+        ]
+      ],
+      "canonical_size": [
+        780,
+        1387
+      ],
+      "kept_canonical_rectangles": [
+        [
+          225,
+          600,
+          363,
+          710
+        ]
+      ],
+      "calibration_median_error_px": 0.9160178987994032
+    },
+    {
+      "fixture": "labregan-solo-loot-open.png",
+      "source_recording": "Screen Recording 2026-10-10 193716.mp4",
+      "source_recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+      "source_time_s": 74,
+      "source_frame": 2220,
+      "recording_to_normalized": [
+        [
+          1.3381189560745788,
+          0.00036787595059074114,
+          -2.2200498118680585
+        ],
+        [
+          -0.00036787595059074114,
+          1.3381189560745788,
+          0.48626407036527225
+        ]
+      ],
+      "canonical_size": [
+        780,
+        1387
+      ],
+      "kept_canonical_rectangles": [
+        [
+          75,
+          360,
+          710,
+          1030
+        ]
+      ],
+      "calibration_median_error_px": 0.9159029962763958
+    },
+    {
+      "fixture": "labregan-solo-loot-confirm.png",
+      "source_recording": "Screen Recording 2026-10-10 193716.mp4",
+      "source_recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+      "source_time_s": 76.5,
+      "source_frame": 2295,
+      "recording_to_normalized": [
+        [
+          1.3381189560745788,
+          0.00036787595059074114,
+          -2.2200498118680585
+        ],
+        [
+          -0.00036787595059074114,
+          1.3381189560745788,
+          0.48626407036527225
+        ]
+      ],
+      "canonical_size": [
+        780,
+        1387
+      ],
+      "kept_canonical_rectangles": [
+        [
+          210,
+          325,
+          580,
+          480
+        ],
+        [
+          265,
+          792,
+          515,
+          898
+        ]
+      ],
+      "calibration_median_error_px": 0.9159029962763958
+    },
+    {
+      "fixture": "labregan-solo-loot-world.png",
+      "source_recording": "Screen Recording 2026-10-10 193716.mp4",
+      "source_recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+      "source_time_s": 27,
+      "source_frame": 810,
+      "recording_to_normalized": [
+        [
+          1.3381189560745788,
+          0.00036787595059074114,
+          -2.2200498118680585
+        ],
+        [
+          -0.00036787595059074114,
+          1.3381189560745788,
+          0.48626407036527225
+        ]
+      ],
+      "canonical_size": [
+        780,
+        1387
+      ],
+      "kept_canonical_rectangles": [
+        [
+          150,
+          570,
+          280,
+          680
+        ]
+      ],
+      "calibration_median_error_px": 0.9159029962763958
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from dataclasses import replace
 import cv2
 import numpy as np
@@ -127,6 +127,122 @@ class SteeringTests(unittest.TestCase):
         self.assertIsNotNone(refresh_escape(image,plan,view,10,image,10.45,None,leader,(.5,.53)))
         unrelated=Image.fromarray(np.random.default_rng(9).integers(0,256,(1387,780,3),dtype=np.uint8))
         self.assertIsNone(refresh_escape(image,plan,view,10,unrelated,10.45,None,leader,(.5,.53)))
+
+
+class FormationRefreshTests(unittest.TestCase):
+    def setUp(self):
+        self.image,self.view,plan=SteeringTests().scene()
+        self.plan=replace(plan,anchor=(500,550),destination=(500,450),
+                          whole_party_clear=True,automatic_target=True)
+        self.leader=Mock();self.leader.locate.return_value=self.plan.anchor
+
+    @staticmethod
+    def follower(image,feet):
+        from PIL import ImageDraw
+        x,y=feet;draw=ImageDraw.Draw(image)
+        draw.rectangle((x-42,y-173,x+42,y-162),fill=(0,0,0))
+        draw.rectangle((x-40,y-170,x+40,y-165),fill=(40,230,60))
+
+    def refresh(self,plan=None,fresh=None,**kwargs):
+        return refresh_escape(self.image,plan or self.plan,self.view,10,
+                              fresh or self.image,10.2,None,self.leader,(.5,.53),**kwargs)
+
+    def test_fresh_follower_blocks_previously_clear_automatic_target(self):
+        result,_=self.refresh()
+        self.assertTrue(result.whole_party_clear)
+        fresh=self.image.copy();self.follower(fresh,(390,840))
+        diagnostic={}
+        self.assertIsNone(self.refresh(fresh=fresh,diagnostic=diagnostic))
+        self.assertIn('formation',diagnostic['steering_refresh_blocked'])
+        # The leader endpoint itself is clear and walkable: the newly observed
+        # follower's projected endpoint is what invalidates this direction.
+        self.assertFalse(self.plan.danger[450,500])
+        self.assertTrue(self.view.walkable[439:462,489:512].all())
+
+    def test_new_hazard_rechecks_partial_progress_at_original_boundary(self):
+        plan=replace(self.plan,anchor=(390,735),destination=(500,500))
+        self.leader.locate.return_value=plan.anchor
+        self.assertTrue(self.refresh(plan)[0].whole_party_clear)
+        for edge,accepted in ((629,False),(630,True)):
+            with self.subTest(edge=edge):
+                observed=np.zeros_like(plan.danger);observed[edge,500]=255
+                evidence=Mock(return_value=(observed,10.1))
+                result=self.refresh(plan,evidence=evidence)
+                evidence.assert_called_once()
+                if not accepted:
+                    self.assertIsNone(result)
+                    continue
+                refreshed,_=result
+                self.assertEqual(refreshed.destination,plan.destination)
+                self.assertFalse(refreshed.whole_party_clear)
+                self.assertIn('followers still need rechecking',refreshed.reason)
+                clearance=cv2.distanceTransform((refreshed.danger==0).astype(np.uint8),cv2.DIST_L2,5)
+                # Both endpoints remain outside the hazard, but 39px of
+                # formation gain is insufficient and the original 40px passes.
+                self.assertEqual(clearance[500,500],40)
+
+    def test_configured_party_radius_updates_projected_clearance(self):
+        ordinary,_=self.refresh(party_radius=140)
+        larger,_=self.refresh(party_radius=240)
+        self.assertTrue(ordinary.whole_party_clear)
+        self.assertFalse(larger.whole_party_clear)
+        self.assertEqual(larger.destination,ordinary.destination)
+
+    def test_camera_translation_reads_fresh_party_and_preserves_world_target(self):
+        from legion.avoidance import party_positions,world_mask
+        self.follower(self.image,(450,600))
+        party=party_positions(self.image,world_mask(self.image.size,None),self.plan.anchor)
+        self.assertEqual(len(party),1)
+        plan=replace(self.plan,party=party)
+        fresh=Image.fromarray(cv2.warpAffine(np.asarray(self.image),
+            np.float64([[1,0,10],[0,1,4]]),self.image.size))
+        self.leader.locate.return_value=(510,554)
+        result,current=self.refresh(plan,fresh)
+        self.assertTrue(result.whole_party_clear)
+        self.assertTrue(result.automatic_target)
+        np.testing.assert_allclose(result.party,np.array(party)+(10,4),atol=1)
+        np.testing.assert_allclose(current.screen_to_map@[*result.destination,1],plan.destination,atol=1)
+
+    def test_route_waypoint_keeps_its_own_admission_rule(self):
+        from legion.positions import PositionController
+        controller=PositionController(None,Mock(),{'fight':[500,550],'escape':[500,450]})
+        with patch('legion.positions.waypoint',return_value=((500,450),self.view.walkable)):
+            waypoint=controller.update(self.image,self.plan,self.view,10,warning_seen=10)
+        self.assertFalse(waypoint.automatic_target)
+        fresh=self.image.copy();self.follower(fresh,(390,840))
+        # Automatic formation rejects this point above. A route's intermediate
+        # waypoint retains its separate policy, regardless of descriptive text.
+        waypoint.reason='Projected party clearance; verifying after movement.'
+        result,_=self.refresh(waypoint,fresh)
+        self.assertEqual(result.destination,waypoint.destination)
+        self.assertFalse(result.whole_party_clear)
+        self.assertTrue(result.party)
+
+    def test_gather_keeps_directional_edge_checks_and_reads_fresh_party(self):
+        from legion.joystick import escape_gesture
+        from legion.positions import PositionController
+        self.view.walkable[:,570:]=0
+        danger=np.zeros_like(self.plan.danger);danger[500:650,300:440]=255
+        base=replace(self.plan,danger=danger,destination=(530,550))
+        controller=PositionController(None,Mock(),gather_enabled=True)
+        controller.phase='escape';controller.warning_at=10
+        controller.last_escape_input=10;controller.last_escape_direction=np.array([1.,0.])
+        gathering=controller.gather(base,self.view,danger,10.1)
+        self.assertIsNotNone(gathering);self.assertFalse(gathering.automatic_target)
+        fresh=self.image.copy();self.follower(fresh,(490,600))
+        result,_=self.refresh(gathering,fresh)
+        self.assertEqual(result.destination,result.anchor)
+        self.assertFalse(result.whole_party_clear);self.assertTrue(result.party)
+        self.assertIsNotNone(escape_gesture(fresh,result,held_origin=(390,960)))
+
+    def test_real_automatic_planner_marks_target_provenance(self):
+        from legion.avoidance import AvoidanceObserver
+        observer=AvoidanceObserver(None,navigator=Mock(),joystick=True)
+        observer.leader=self.leader
+        plan=observer.update(self.image,10,self.plan.danger,self.view,captured=10,
+                             raw_warning=np.zeros_like(self.plan.danger),map_managed=True)
+        self.assertEqual(plan.state,'candidate')
+        self.assertTrue(plan.automatic_target)
 
 
 class RunnerSteeringTests(unittest.TestCase):
@@ -264,3 +380,26 @@ class RunnerSteeringTests(unittest.TestCase):
             image,plan=r.refresh_escape_plan(self.old,self.plan)
         self.assertIs(image,self.old);self.assertEqual(r.capture_started,10.)
         r.held_joystick.steer.assert_not_called()
+
+    def test_automatic_formation_rejection_withholds_input_and_releases(self):
+        r=self.runner
+        plan=replace(self.plan,anchor=(500,550),destination=(500,450),
+                     whole_party_clear=True,automatic_target=True)
+        FormationRefreshTests.follower(self.fresh,(390,840))
+        r.avoidance.leader.locate.return_value=plan.anchor
+        r.avoidance.update=Mock(return_value=plan);r.record_warning=Mock()
+        r.dodging.points=Mock()
+        with patch('legion.engine.time.monotonic',return_value=10.4),patch('legion.defeat.defeat_screen',return_value=None):
+            r.observe_warning(self.old)
+        r.held_joystick.release.assert_called_once()
+        r.held_joystick.steer.assert_not_called();r.dodging.points.assert_not_called()
+        self.assertEqual(r.record_warning.call_args.args[-1],0)
+        self.assertEqual(r.capture_started,10.)
+
+    def test_refresh_uses_configured_party_radius(self):
+        r=self.runner;r.avoidance.party_radius=240
+        with patch('legion.engine.time.monotonic',return_value=10.4), \
+                patch('legion.defeat.defeat_screen',return_value=None), \
+                patch('legion.steering.refresh_escape',return_value=(self.plan,self.view)) as refresh:
+            r.refresh_escape_plan(self.old,self.plan)
+        self.assertEqual(refresh.call_args.kwargs['party_radius'],240)

@@ -48,3 +48,28 @@ centres of 60x60 logic cells, as defined by the inspected ThingUtils client.
 boss-landmarks.json contains manually read encounter coordinates from the
 October 6 Snakebog, Dim Mine and RageAbyss recordings. They are approximate
 party positions, not exact boss spawn positions or guaranteed aggro bounds.
+
+Moonclaw and Labregan references
+------------------------------
+MapConfig.txt identifies Normal/Hero f1004/S_f1004 as map resource 2004 and
+f1005/S_f1005 as resource 2005. Realm variants are not mapped by this change.
+The existing builder validates version-8 run-length grids, cell counts, and
+every 512x512 source tile before assembling these bundled references.
+
+moonclaw.npz: world 7879x5385; grid 90x132; 2104 walkable cells;
+22089 SIFT features. Its colour reference is 3940x2692, from 176 tiles.
+labregan.npz: world 8000x4914; grid 82x134; 4007 walkable cells;
+22129 SIFT features. Its colour reference is 4000x2457, from 160 tiles.
+Both use cell size 60x60, half-size artwork, nfeatures=24000 and SIFT
+contrastThreshold=.012, with the existing uint8 descriptor storage.
+
+Config SHA-256 (public config/2004.bin and config/2005.bin):
+2004: 4eff23b4e1848b5633fd0c45d5a767e522d00e61b48d86d8fe3b6ff97be681c6
+2005: 166350a6bc6ee5b39db1b6f03edbb2af5dd3ea9eb7d75367e5a3adb882161eb9
+Source URLs use the same public base above and map/2004 or map/2005.
+The builder retains per-tile hashes in its local build manifests.
+
+Recorded scenery fixtures verify registration against independently visible
+minimap coordinates after measured fixed-HUD viewport calibration. The maps
+do not establish warning recognition, successful movement, follower clearance,
+or tested whole-dungeon avoidance. They contain static client scenery only.

@@ -8,7 +8,8 @@ import time
 import cv2
 import numpy as np
 
-MAP_REFERENCES={'f1001':'rageabyss','f1002':'snakebog','f1003':'dim-mine'}
+MAP_REFERENCES={'f1001':'rageabyss','f1002':'snakebog','f1003':'dim-mine',
+                'f1004':'moonclaw','f1005':'labregan'}
 
 
 def map_family(catalog_id):
@@ -162,7 +163,7 @@ class MapNavigator:
         self.hint=view.screen_to_map.copy();self.hint_at=time.monotonic()
         # tracking_at remains the time of the last match to the map asset.
 
-    def locate(self, image, panel, prefer_recent=False):
+    def locate(self, image, panel, prefer_recent=False, prefer_features=False):
         from .leader import read_coordinates
         cell=read_coordinates(image)
         # Coordinates propose camera translation only. Every proposal still
@@ -193,6 +194,18 @@ class MapNavigator:
             matrix,quality=tracked
             return self.project(matrix,quality,image.size,'tracked')
         patched=self.match_scenery(gray,mask)
+        # The warning worker needs a fresh absolute reference after optical
+        # tracking fails. A small-frame feature match can recover textured
+        # scenery while a broad faint-patch search is still unsuccessful.
+        # This changes search order only: use the same asset descriptors,
+        # ratio test and distributed transform checks as normal discovery.
+        # Other callers keep their existing patch-first recovery order.
+        feature_attempted=prefer_features and patched is None
+        if feature_attempted:
+            recovered=self.match_features(gray,mask,.6,self.detector,self.points,self.matcher,'global')
+            if recovered is not None:
+                matrix,quality=recovered
+                return self.project(matrix,quality,image.size,'global')
         if patched is None:patched=self.match_scenery(gray,mask,faint=True)
         if patched is not None:
             matrix,quality=patched
@@ -210,37 +223,40 @@ class MapNavigator:
         regional=self.regional_reference(image.size)
         attempts=[]
         if regional is not None: attempts.append((.6,self.regional_detector,*regional,'regional'))
-        attempts.extend([(.6,self.detector,self.points,self.matcher,'global'),
-                         (1.0,self.full_detector,self.points,self.matcher,'global')])
+        if not feature_attempted:
+            attempts.append((.6,self.detector,self.points,self.matcher,'global'))
+        attempts.append((1.0,self.full_detector,self.points,self.matcher,'global'))
         for factor,detector,reference,matcher,method in attempts:
-            small = cv2.resize(gray, None, fx=factor, fy=factor)
-            small_mask = cv2.resize(mask, (small.shape[1], small.shape[0]), interpolation=cv2.INTER_NEAREST)
-            keys, descriptors = detector.detectAndCompute(small, small_mask)
-            if descriptors is None or len(keys) < 18:
-                continue
-            pairs = matcher.knnMatch(descriptors, k=2)
-            good = [pair[0] for pair in pairs if len(pair) == 2 and pair[0].distance < .7*pair[1].distance]
-            if len(good) < 18:
-                continue
-            source = np.float32([keys[m.queryIdx].pt for m in good])/factor
-            target = reference[[m.trainIdx for m in good]]
-            matrix, inliers = cv2.estimateAffinePartial2D(
-                source, target, method=cv2.RANSAC, ransacReprojThreshold=4,
-                maxIters=2000, confidence=.995)
-            quality = valid_transform(source, target, matrix, inliers)
-            if quality is None:
-                continue
-            if method=='regional':
-                center=np.array([image.width/2,image.height/2,1.])
-                if np.linalg.norm((matrix-self.hint)@center)>300:continue
-            self.hint=matrix.copy()
-            self.hint_at=time.monotonic()
-            selected=inliers.ravel().astype(bool)
-            self.tracking=(gray,source[selected],target[selected])
-            self.tracking_at=time.monotonic()
+            recovered=self.match_features(gray,mask,factor,detector,reference,matcher,method)
+            if recovered is None:continue
+            matrix,quality=recovered
             return self.project(matrix,quality,image.size,method)
         self.tracking=None
         return None
+
+    def match_features(self,gray,mask,factor,detector,reference,matcher,method):
+        """Match this frame to asset features using the normal discovery guards."""
+        small=cv2.resize(gray,None,fx=factor,fy=factor)
+        small_mask=cv2.resize(mask,(small.shape[1],small.shape[0]),interpolation=cv2.INTER_NEAREST)
+        keys,descriptors=detector.detectAndCompute(small,small_mask)
+        if descriptors is None or len(keys)<18:return None
+        pairs=matcher.knnMatch(descriptors,k=2)
+        good=[pair[0] for pair in pairs if len(pair)==2 and pair[0].distance<.7*pair[1].distance]
+        if len(good)<18:return None
+        source=np.float32([keys[m.queryIdx].pt for m in good])/factor
+        target=reference[[m.trainIdx for m in good]]
+        matrix,inliers=cv2.estimateAffinePartial2D(source,target,method=cv2.RANSAC,
+            ransacReprojThreshold=4,maxIters=2000,confidence=.995)
+        quality=valid_transform(source,target,matrix,inliers)
+        if quality is None:return None
+        if method=='regional':
+            center=np.array([gray.shape[1]/2,gray.shape[0]/2,1.])
+            if np.linalg.norm((matrix-self.hint)@center)>300:return None
+        self.hint=matrix.copy();self.hint_at=time.monotonic()
+        selected=inliers.ravel().astype(bool)
+        self.tracking=(gray,source[selected],target[selected])
+        self.tracking_at=time.monotonic()
+        return matrix,quality
 
     def match_scenery(self,gray,mask,faint=False):
         """Recover translation from independent patches of the actual map asset.

@@ -1,0 +1,46 @@
+{
+  "fixture": "labregan-flint-target-growth.npz",
+  "source_recording": "Screen Recording 2026-10-10 193716.mp4",
+  "source_recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+  "source_times_s": [
+    99.0,
+    99.06666666666666,
+    99.13333333333334,
+    99.2,
+    99.26666666666667,
+    99.33333333333333,
+    99.4
+  ],
+  "source_frames": [
+    2970,
+    2972,
+    2974,
+    2976,
+    2978,
+    2980,
+    2982
+  ],
+  "native_size": [
+    580,
+    1040
+  ],
+  "canonical_size": [
+    780,
+    1387
+  ],
+  "recording_to_normalized": [
+    [
+      1.3381189560745788,
+      0.00036787595059074114,
+      -2.2200498118680585
+    ],
+    [
+      -0.00036787595059074114,
+      1.3381189560745788,
+      0.48626407036527225
+    ]
+  ],
+  "scope": "Actual quick warning_regions half-resolution pixel inputs in source order, including all99.0..99.4 history before confirmation, actual map transforms/seeds/clear-floor data. Outside-observation pixels are zeroed; no circle proposals or confirmed masks are injected.",
+  "manual_label": "Quiet Blast Trap and target marker before actual Flint warning circle around101-101.7s.",
+  "observed_failure": "Quick GrowingRings promotes52257px at99.4. Radius124.813->128.813 (+4px) andsupport109->133 from99.3333. Final saturated component94x39/44analysispixels hasfill.228/.206; only existing markerfill criterion fails atconfirmation."
+}

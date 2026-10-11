@@ -1,0 +1,202 @@
+{
+  "recording": "Screen Recording 2026-10-10 193716.mp4",
+  "recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+  "canonical_size": [
+    780,
+    1387
+  ],
+  "calibration": {
+    "reference": "test-output\\reliability-moon-lab\\moonclaw-normalized-0.png",
+    "reference_sha256": "43616e1654e6820fb5153a85ae48ae4a54d1790f89c12bbddfb113d6f0588579",
+    "method": "ORB fixed HUD ability bar, Leave, gear and Auto; collapsed chat excluded. Pooled similarity RANSAC across three distant source frames; accepted spatial support exceeds300px horizontally and500px vertically.",
+    "crop": [
+      0,
+      0,
+      580,
+      1040
+    ],
+    "matrix": [
+      [
+        1.3381189560745788,
+        0.00036787595059074114,
+        -2.2200498118680585
+      ],
+      [
+        -0.00036787595059074114,
+        1.3381189560745788,
+        0.48626407036527225
+      ]
+    ],
+    "per_frame": [
+      {
+        "source_time": 2,
+        "matches": 298,
+        "inliers": 197,
+        "matrix": [
+          [
+            1.338860128072828,
+            0.00021995491207460466,
+            -2.3703929734091664
+          ],
+          [
+            -0.00021995491207460466,
+            1.338860128072828,
+            -0.2765845987977706
+          ]
+        ],
+        "median_error": 0.9748723290533228,
+        "source_bounds": [
+          [
+            62.400001525878906,
+            349.20001220703125
+          ],
+          [
+            538.800048828125,
+            909.0
+          ]
+        ]
+      },
+      {
+        "source_time": 18,
+        "matches": 210,
+        "inliers": 145,
+        "matrix": [
+          [
+            1.3378454888665812,
+            4.6902950186790793e-05,
+            -1.7923080076205027
+          ],
+          [
+            -4.6902950186790793e-05,
+            1.3378454888665812,
+            0.837824074140633
+          ]
+        ],
+        "median_error": 0.9706956387633932,
+        "source_bounds": [
+          [
+            51.0,
+            53.0
+          ],
+          [
+            537.0,
+            916.5313110351562
+          ]
+        ]
+      },
+      {
+        "source_time": 90,
+        "matches": 253,
+        "inliers": 181,
+        "matrix": [
+          [
+            1.337433210665104,
+            -0.00015148513841072543,
+            -1.4515659966543706
+          ],
+          [
+            0.00015148513841072543,
+            1.337433210665104,
+            0.803527135659226
+          ]
+        ],
+        "median_error": 0.9893104172806827,
+        "source_bounds": [
+          [
+            58.80000305175781,
+            325.0
+          ],
+          [
+            543.0,
+            913.0
+          ]
+        ]
+      }
+    ],
+    "inliers": 499,
+    "median_error": 0.9159029962763958
+  },
+  "source_window": [
+    58.0,
+    60.0
+  ],
+  "sampling": "Everysecond30fpssourceframe; all31observations in source order",
+  "actual_warning_first_visible_interval": [
+    60.1,
+    60.7
+  ],
+  "pixels": "Exact205x205 half-resolution crops around the actual fixed sector sampling domain; restored at their original integer coordinates before sampling. No resizing, generated graphics, or injected proposals. RGB/background outside the production observation mask were already zeroed by the input capture; no sampled allowed pixel changed.",
+  "equality_check": "Every returned sector proposal and all360 angular support bits equal the original uncropped real leaf call for all31observations.",
+  "scope": "Real sector_rim_arcs plus GrowingRings.coherent_arcs only; this fixture does not independently cover other quick/floor detector paths.",
+  "source_capture": "test-output/reliability-moon-lab/clint-full-quiet-inputs/captured-inputs.json",
+  "fixture_sha256": "0b571fe1a04aac4f66668381c7e8a03dde1954c77d0d71f3abecfddfd4d7c728",
+  "baseline_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    41545,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    41545,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "confirmations": [
+    {
+      "captured": 58.733333333333334,
+      "old_at": 58.666666666666664,
+      "radius": 115.0,
+      "old_radius_in_current_pixels": 109.99987683536045,
+      "growth": 5.000123164639547,
+      "gap": 0.06666666666666998,
+      "shared_angles": 34,
+      "longest_shared_run": 31,
+      "current_angles": 47,
+      "old_angles": 45,
+      "centre_shift": 0.004546844908312084,
+      "screen_centre": [
+        390.0,
+        735.11
+      ]
+    },
+    {
+      "captured": 59.46666666666667,
+      "old_at": 59.4,
+      "radius": 115.0,
+      "old_radius_in_current_pixels": 109.99927672440775,
+      "growth": 5.00072327559225,
+      "gap": 0.06666666666666998,
+      "shared_angles": 36,
+      "longest_shared_run": 35,
+      "current_angles": 45,
+      "old_angles": 49,
+      "centre_shift": 0.00998822339061113,
+      "screen_centre": [
+        390.0,
+        735.11
+      ]
+    }
+  ]
+}

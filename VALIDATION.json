@@ -13081,5 +13081,202 @@
       "Focused recorded checks and simulated controller transitions are limited evidence. The mandatory complete three-repeat release gate remains unchanged.",
       "No package or installation was produced; the private repository contains unreleased source changes."
     ]
+  },
+  "moonclaw_labregan_reliability_2026_10_10": {
+    "status": "Unreleased source; reaction acceptance still fails.",
+    "installed_version": "0.3.0rc53",
+    "package_created": false,
+    "installed": false,
+    "live_dungeon_runs": 0,
+    "dungeon_tickets_used": 0,
+    "final_runtime": "1635886f3437f72889a13a9bb5542231f5d0047d40e34d63460b1a7a13fee064",
+    "harness": "ade3f4244b74ee19cac86bc798c700694da775afcb45df4505078da30b055b0d",
+    "recordings": [
+      {
+        "file": "Screen Recording 2026-10-10 193305.mp4",
+        "sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+        "dungeon": "Moonclaw",
+        "mode": "solo"
+      },
+      {
+        "file": "Screen Recording 2026-10-10 193716.mp4",
+        "sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+        "dungeon": "Labregan",
+        "mode": "solo"
+      },
+      {
+        "file": "Screen Recording 2026-10-10 194728.mp4",
+        "sha256": "ad1bc619b314093a0f551a9fb0c8166d13f472ce5e21fea6c756b38eac8b63b6",
+        "dungeon": "Moonclaw (Hero)",
+        "mode": "own full group"
+      }
+    ],
+    "map_and_loot": {
+      "supported_catalog_ids": [
+        "f1004",
+        "S_f1004",
+        "f1005",
+        "S_f1005"
+      ],
+      "solo_chests": [
+        "f1004",
+        "f1005"
+      ],
+      "map_fixture_provenance": {
+        "path": "tests/fixtures/moonclaw-labregan-map-provenance.json",
+        "sha256": "b6c60d1b6388e55ab2dcf100825cc2fe289a51f2b00cc1c2b24f4fb0747dda1d"
+      },
+      "loot_fixture_provenance": {
+        "path": "tests/fixtures/moonclaw-labregan-loot-provenance.json",
+        "sha256": "c453b833ca0bbc78bbe818eccbbf040c7c8ec2de4695ead2108fa310b02d39d6"
+      },
+      "scope": "Verified static map fits and recorded loot recognition. No reviewed approach stops or escape points added; no live avoidance or dungeon flow claim."
+    },
+    "unit_tests": {
+      "run": 680,
+      "passed": 677,
+      "failed": 3,
+      "errors": 0,
+      "successful": false,
+      "failures": [
+        "test_clint_target_marker_does_not_confirm_before_actual_cone",
+        "test_flint_target_and_blast_trap_do_not_confirm_before_actual_circle",
+        "test_clint_quiet_target_does_not_confirm_as_a_sector"
+      ],
+      "failures_are_active_release_blockers": true,
+      "no_existing_test_failed": true,
+      "log": {
+        "path": "test-output/reliability-moon-lab/current-full-unit-tests.txt",
+        "sha256": "f5128c9db811faaf8290e7afaad915743241e8ccafc12dead01e0dcecc629d4a"
+      }
+    },
+    "navigation_recovery": {
+      "change": "Combat map worker tries the existing accepted small-frame global fit before faint-patch retry; default navigation order, fit guards and fallback paths retained.",
+      "fixture_provenance": {
+        "path": "tests/fixtures/ed-van-first-cast-camera-step.json",
+        "sha256": "fdd0286e9298b15b14f68c0bbc004e70eb08130fc7115e5bc20f397a10fe739c"
+      },
+      "baseline": {
+        "path": "test-output/reliability-moon-lab/nav-baseline/summary.json",
+        "sha256": "25e8e8e1c3257db87a4ea98eb561a75dd591d074271b4540c7f1690a06a6fb74"
+      },
+      "candidate": {
+        "path": "test-output/reliability-moon-lab/nav-candidate/summary.json",
+        "sha256": "2aef8731a7dd3761ff15fa3f7c8197ea013d9321f5b04d2cb5444d2d7c01b297"
+      },
+      "assessment": {
+        "path": "test-output/reliability-moon-lab/nav-assessment.json",
+        "sha256": "1581efcfe37f43b589cdd7322d0ef4a8c4ffd64d226e6d7587befa5d583ae4c8"
+      },
+      "baseline_runtime": "b1d1fcc0560f3e8d610459c1dc78363c0089e5ad01f27b37c517b879f9ed2a5d",
+      "candidate_runtime": "e1ba5aaab2f84363096dbefc61aabf8dbcccd59d957b0ec8e2f43b801212585e",
+      "repeats": 3,
+      "cases": [
+        "saris-oct7",
+        "ed-van-oct7",
+        "zarcal-quiet-oct10"
+      ],
+      "total_trials": 18,
+      "baseline_edvan_missed_casts": 3,
+      "candidate_edvan_missed_casts": 1,
+      "casts_per_runtime": 6,
+      "all_observed_responses_late": true,
+      "quiet_trials_passed_per_runtime": 3,
+      "unexpected_movement_trials": 0,
+      "guard_failures": 0,
+      "coverage_failures": 0,
+      "source_unchanged": [
+        true,
+        true
+      ],
+      "comparison": {
+        "regressions": [
+          {
+            "case": "ed-van-oct7",
+            "trial": 3,
+            "reasons": [
+              "Previously observed response missing"
+            ]
+          }
+        ],
+        "baseline_runtime": "b1d1fcc0560f3e8d610459c1dc78363c0089e5ad01f27b37c517b879f9ed2a5d",
+        "baseline_report_sha256": "25e8e8e1c3257db87a4ea98eb561a75dd591d074271b4540c7f1690a06a6fb74"
+      },
+      "passed": false,
+      "release_eligible": false,
+      "remaining_miss": "Candidate Ed Van trial 3 never confirmed the first cast despite recovered registration at source20.467-21.267. Saved logs cannot distinguish missed scanner sampling from predicate rejection.",
+      "scope": "Matched diagnostic subset. These runtime fingerprints predate fresh-formation validation; no timing improvement is attributed to later code."
+    },
+    "limitations": [
+      "No complete repeated release gate passed. A missing response in candidate Ed Van trial 3 remains a flagged regression even though aggregate misses decreased.",
+      "New video annotations are visual sampled bounds, not exact cast or input events. They have not been promoted to release timing cases.",
+      "Grom group coverage first confirms a partial curved sector rim; Rudy coverage first confirms an exposed circle fragment. Neither proves full warning-footprint or party-clearance coverage.",
+      "Recordings do not react to simulated input and cannot establish Android response, prevented damage, follower clearance or end-to-end dungeon reliability."
+    ],
+    "fresh_formation_validation": {
+      "change": "Final camera refresh reads fresh followers and applies the existing formation clearance/progress predicates to explicitly marked automatic escape targets. Rejected targets withhold input; configured party radius is retained.",
+      "scope": "Route waypoints and wall gathering keep their separate admission rules. No input-age, Stop/Pause, registration or full-route check is weakened.",
+      "focused_tests": 127,
+      "new_regressions": 9,
+      "timing_comparison_after_this_change": false,
+      "live_damage_prevention_verified": false
+    },
+    "new_recorded_counterexamples": {
+      "clint_general": {
+        "path": "tests/fixtures/labregan-clint-target-growth-provenance.json",
+        "sha256": "5f6b834dba9b3891487d120f1f77be7ab648238edeed77feaf52e58fecef38c5"
+      },
+      "flint_general": {
+        "path": "tests/fixtures/labregan-flint-target-growth-provenance.json",
+        "sha256": "30146f9c787efbaf0f8cf08d5c24f4a5df7a39367d5dc53a1fb15821fe0e224f"
+      },
+      "clint_sector": {
+        "path": "tests/fixtures/labregan-clint-quiet-sectors-provenance.json",
+        "sha256": "ea79b35a25c38600dbb17de23165fb73e39e94ed925876666390b02bc65f4bbc"
+      },
+      "cause": "Fitted radius changes can reuse static target pixels. Flint also has genuinely moving non-warning target/spell pixels; edge motion alone does not establish a warning."
+    },
+    "isolated_detector_experiments": {
+      "marker_geometry": "Rejected: removed the genuine recorded Harrfka early rim.",
+      "sampling_ambiguity": "Still isolated. Removes the first general-path Clint/Flint false confirmations, but later Clint sector false confirmations remain; this is not a complete warning-identity fix.",
+      "ambiguity_report": {
+        "path": "test-output/reliability-moon-lab/ring-growth-uncertainty-assessment.json",
+        "sha256": "ef08790df71dda3afad372cad432049de3b1656ccff84d775185441321d08a02"
+      },
+      "physical_edges": {
+        "path": "test-output/reliability-moon-lab/physical-ring-edge-assessment/report.json",
+        "sha256": "1d5126152f6ac8c4e18ef52fc651f35f0703d86266e32d8214c68c58fb354ef0"
+      },
+      "grom_retention": {
+        "path": "test-output/reliability-moon-lab/grom-warning-memory-coverage/report.json",
+        "sha256": "656ff962bc4e617c67f2bce4bad82b998cbc3da1dd68d23ffa4ecba0219eccb6"
+      },
+      "flint_retention": {
+        "path": "test-output/reliability-moon-lab/flint-warning-memory-coverage/report.json",
+        "sha256": "381a2385f4b3d96fa1643b7225ca87581909fa68fd3677a44e10df4b2174f4a7"
+      },
+      "footprint_distances": {
+        "path": "test-output/reliability-moon-lab/planning-loss-distance-summary.json",
+        "sha256": "b739ece8a8b02169f4bf36086e45024739e4556a8d374d847830f424001966e8"
+      },
+      "retention_finding": "At Grom40.4 the 247-pixel visible cone ROI is absent from the candidate fresh mask but retained in genuine source-aged memory. Reviewed later Grom/Flint lost confirmed-mask pixels lie within the existing90px danger expansion. This does not establish identical expanded hazards, routes, full warning footprints or party safety."
+    },
+    "first_cast_diagnostics": {
+      "exact_input_analysis": {
+        "path": "test-output/reliability-moon-lab/edvan-current-firstcast/first-cast-analysis.json",
+        "sha256": "ad65ec942e048470c1239ee9efd57b500f235c9a15059363564a02d072eec9b1"
+      },
+      "profile": {
+        "path": "test-output/reliability-moon-lab/edvan-current-firstcast/scanner-profile.json",
+        "sha256": "a6a190206f8c98fd42b2aae2046357c52170ed8b5e87a65d3105c181408bdc9d"
+      },
+      "phase_opportunity": {
+        "path": "test-output/reliability-moon-lab/edvan-phase-opportunity-exact/report.json",
+        "sha256": "1b8fb7714a347e10fec4f199227d6cee170c1ca8d579514502dae5c33435a0cc"
+      },
+      "current_instrumented_run": "First cast confirmed at source20.8 through five warm-floor rim-onset proposals; exact saved inputs reproduce the29,319px mask. Directional contact21.391. Instrumentation affects timing and this is not acceptance evidence.",
+      "phase_result": "Both alternating15fps source phases have detector opportunity with independently verified cold poses. Opposite-phase20.8333 confirms, while20.7667 and20.9 do not. This does not reproduce or explain every missed asynchronous first cast.",
+      "limitation": "Cold-pose/floor-worker opportunity assumes immediate availability; regular production scheduling remains an unresolved part of the missing-cast problem."
+    }
   }
 }
