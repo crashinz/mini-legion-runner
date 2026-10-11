@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .avoidance import warning_regions, world_mask, colour_distance, warning_surface
+from .avoidance import warning_regions, world_mask, colour_distance, warning_surface, warning_observation_mask
 from .vision import normalized
 from .navigation import MapView, registration_mask, valid_transform
 from .health import CharacterHealth, read_health
@@ -248,22 +248,27 @@ class GrowingRings:
     """Confirm expansion about a stable world-space centre, not a static red ring."""
     def __init__(self):self.previous=[];self.previous_at=None;self.history=[];self.arc_history=[]
 
-    def coherent_arcs(self,arcs,view,captured,size,anchor):
+    def coherent_arcs(self,arcs,view,captured,size,anchor,*,sector=False):
         result=np.zeros((size[1],size[0]),np.uint8)
-        self.arc_history=[item for item in self.arc_history if 0<captured-item[0]<=.2]
+        maximum_gap=.3 if sector else .2
+        self.arc_history=[item for item in self.arc_history if 0<captured-item[0]<=maximum_gap]
         if view is None or anchor is None:
             self.arc_history=[];return result
         scale=float(np.linalg.norm(view.screen_to_map[:,0]))
         current=[]
         for x,y,radius,arc in arcs:
-            if np.linalg.norm(np.array((x,y))-anchor)>3 or not 90<=radius<=180:continue
+            minimum_radius,maximum_radius=(70,240) if sector else (90,180)
+            if np.linalg.norm(np.array((x,y))-anchor)>3 or not minimum_radius<=radius<=maximum_radius:continue
             centre=view.screen_to_map@np.array([x,y,1.])
             for at,old,old_radius,old_arc,old_matrix in self.arc_history:
                 gap=captured-at;growth=radius-old_radius/scale
                 # At 15-30 observed frames/s, adjacent usable flash frames can
                 # be only 50-70ms apart. Require measurable outward motion and
                 # its rate, rather than waiting for a fixed 75ms/10px jump.
-                if not .045<=gap<=.2 or not max(5,70*gap)<=growth<=260*gap:continue
+                # Recorded cone sweeps traverse 50px in 100ms. Circle growth
+                # limits rejected those genuine frames before solid fill.
+                maximum_growth=650 if sector else 260
+                if not .045<=gap<=maximum_gap or not max(5,70*gap)<=growth<=maximum_growth*gap:continue
                 if np.linalg.norm(centre-old)>2*scale:continue
                 relative=view.screen_to_map[:,:2]@np.linalg.inv(old_matrix)
                 if abs(np.degrees(np.arctan2(relative[1,0],relative[0,0])))>.3:continue
@@ -273,7 +278,7 @@ class GrowingRings:
                 if not len(boundaries):continue
                 lengths=boundaries[1::2]-boundaries[::2]
                 longest=int(lengths.max());count=int(shared.sum())
-                confirmed=count>=30 and longest>=25
+                confirmed=count>=(25 if sector else 30) and longest>=25
                 # Actors can split the first rim into separated exposed pieces.
                 # Accept those only when a stronger later arc expands at the
                 # same centre and preserves two well-separated angular pieces.
@@ -480,17 +485,6 @@ class RimOnsets:
         return result
 
 
-def warning_observation_mask(size,panel):
-    """Read exposed left-side floor without expanding permitted click targets."""
-    allowed=world_mask(size,panel)
-    w,h=size
-    allowed[round(h*.30):round(h*.44),round(w*.025):round(w*.16)]=255
-    if panel is not None:
-        left,top,right,bottom=[round(v*(w if i%2==0 else h)) for i,v in enumerate(panel)]
-        allowed[max(0,top-46):min(h,bottom+12),:min(w,right+10)]=0
-    return allowed
-
-
 @dataclass(frozen=True)
 class WarningEvidence:
     source: str
@@ -635,10 +629,13 @@ class FlashEvidence:
             ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor,
                 [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in arcs])
             from .avoidance import sector_rim_arcs
+            sector_onsets=[]
             sector_arcs=sector_rim_arcs(np.asarray(small_image),small_background,small_allowed,
-                small_walkable,tuple(anchor/[sx,sy]))
+                small_walkable,tuple(anchor/[sx,sy]),clear_before=clear_before,onsets=sector_onsets)
             sector_mask=self.sectors.coherent_arcs(
-                [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in sector_arcs],aligned,captured,image.size,anchor)
+                [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in sector_arcs],aligned,captured,image.size,anchor,sector=True)
+            for x,y,r in sector_onsets:
+                cv2.circle(sector_mask,(round(x*sx),round(y*sy)),round(r*sx),255,cv2.FILLED)
             ring_mask=cv2.bitwise_or(ring_mask,sector_mask)
             onset_mask=self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],aligned,captured,image.size,anchor)
             ring_mask=cv2.bitwise_or(ring_mask,onset_mask)
@@ -1064,7 +1061,7 @@ class FastWarningScanner:
                                            evidence=getattr(detector,'evidence_masks',None))
                         retained=memory.project(detector.view,captured,image.size) if mask is None else None
                         if retained is not None:
-                            retained=cv2.bitwise_and(retained,world_mask(image.size,panel))
+                            retained=cv2.bitwise_and(retained,warning_observation_mask(image.size,panel))
                             if not retained.any():retained=None
                         active=mask if mask is not None else retained
                         self.latest_sample=ScanFrame(native,captured,image,active,

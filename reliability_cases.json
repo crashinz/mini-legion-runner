@@ -674,6 +674,109 @@
       "episodes": [],
       "annotation_kind": "quiet",
       "annotation": "Reviewed quiet tail after Zarcal warning; no escape movement expected."
+    },
+    {
+      "id": "moonclaw-grom-oct11",
+      "label": "Grom Howl",
+      "file": "Screen Recording 2026-10-11 133103.mp4",
+      "sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+      "crop": [
+        0,
+        0,
+        580,
+        1022
+      ],
+      "transform": [
+        [
+          1.3370965580241128,
+          -0.0006587487044830338,
+          1.7780758309181546
+        ],
+        [
+          0.0006587487044830338,
+          1.3370965580241128,
+          7.893469036111572
+        ]
+      ],
+      "catalog_id": "S_f1004",
+      "start": 70,
+      "end": 79,
+      "episodes": [
+        {
+          "onset": [
+            74.4,
+            74.5
+          ],
+          "end": 77.2
+        }
+      ],
+      "annotation": "Independent first visible cone interval and observed disappearance from October 11 video. Caluso first-flash bound is coarse at 300ms. This exercises generic retreat and real asynchronous warning scanning, not the full boss/loot flow or a live movement response."
+    },
+    {
+      "id": "moonclaw-caluso-oct11",
+      "label": "Caluso",
+      "file": "Screen Recording 2026-10-11 133103.mp4",
+      "sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+      "crop": [
+        0,
+        0,
+        580,
+        1022
+      ],
+      "transform": [
+        [
+          1.3370965580241128,
+          -0.0006587487044830338,
+          1.7780758309181546
+        ],
+        [
+          0.0006587487044830338,
+          1.3370965580241128,
+          7.893469036111572
+        ]
+      ],
+      "catalog_id": "S_f1004",
+      "start": 542,
+      "end": 552,
+      "episodes": [
+        {
+          "onset": [
+            546.0,
+            546.3
+          ],
+          "end": 550.0
+        }
+      ],
+      "annotation": "Independent first visible cone interval and observed disappearance from October 11 video. Caluso first-flash bound is coarse at 300ms. This exercises generic retreat and real asynchronous warning scanning, not the full boss/loot flow or a live movement response."
+    },
+    {
+      "id": "moonclaw-quiet-oct11",
+      "label": "Moonclaw pre-warning control",
+      "file": "Screen Recording 2026-10-11 133103.mp4",
+      "sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+      "crop": [
+        0,
+        0,
+        580,
+        1022
+      ],
+      "transform": [
+        [
+          1.3370965580241128,
+          -0.0006587487044830338,
+          1.7780758309181546
+        ],
+        [
+          0.0006587487044830338,
+          1.3370965580241128,
+          7.893469036111572
+        ]
+      ],
+      "catalog_id": "S_f1004",
+      "start": 70,
+      "end": 74.3,
+      "episodes": [],
+      "annotation": "Independent first visible cone interval and observed disappearance from October 11 video. Caluso first-flash bound is coarse at 300ms. This exercises generic retreat and real asynchronous warning scanning, not the full boss/loot flow or a live movement response."
     }
   ]
 }

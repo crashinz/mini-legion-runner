@@ -2,7 +2,7 @@
 from dataclasses import replace
 import cv2
 import numpy as np
-from .avoidance import world_mask, party_positions, mapped_destination
+from .avoidance import world_mask, warning_observation_mask, party_positions, mapped_destination
 from .warning_scan import SceneryReference
 
 
@@ -123,7 +123,7 @@ def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_f
         # A verified leader cannot silently become a guessed position mid-drag.
         if plan.leader_verified:return blocked('leader coordinates unverified')
         anchor=tuple(round(v*s) for v,s in zip(anchor_fraction,fresh.size))
-    party=party_positions(fresh,allowed,anchor)
+    party=party_positions(fresh,warning_observation_mask(fresh.size,panel),anchor,max_distance=520)
     whole_party_clear=False
     reason=plan.reason
     if plan.automatic_target and plan.purpose=='escape':

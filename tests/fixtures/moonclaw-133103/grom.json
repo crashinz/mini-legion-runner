@@ -1,0 +1,64 @@
+{
+  "recording": "Screen Recording 2026-10-11 133103.mp4",
+  "recording_sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+  "transform": [
+    [
+      1.3370965580241128,
+      -0.0006587487044830338,
+      1.7780758309181546
+    ],
+    [
+      0.0006587487044830338,
+      1.3370965580241128,
+      7.893469036111572
+    ]
+  ],
+  "calibration": "Fixed Leave and minimap bezel SIFT, excluding moving map interior and coordinate label",
+  "fixture_sha256": "bcc589a5cb90a3dbe9f85b5850243cf60d66391bd028b7c591a9692be55ab9ad",
+  "first_visible_interval": [
+    74.4,
+    74.5
+  ],
+  "expected_confirmation_by": 74.6,
+  "sources": [
+    {
+      "captured": 74.3,
+      "image_sha256": "3e09fca0ef57e8688557a7efd3510693bd20f7275c99b4395ad10541a48cdb79",
+      "background_sha256": "e059db9a88d734bbb9090d7f703ea1badba20422227ec6075e0dccd05307b6ad",
+      "walkable_sha256": "774f6578bf3d75dec6a6767c0b0cf4f91acbd69d8be65a6a1d3a826f2f2324d8",
+      "matrix_sha256": "87c3cf4c790e610e57a76f99d3415eeadafaea96803bcbb8411136b731601215"
+    },
+    {
+      "captured": 74.4,
+      "image_sha256": "6b4ea01044e67727df2557329e6f4b34c39aec2e7a4329ff832ae98e5becdb3b",
+      "background_sha256": "e059db9a88d734bbb9090d7f703ea1badba20422227ec6075e0dccd05307b6ad",
+      "walkable_sha256": "774f6578bf3d75dec6a6767c0b0cf4f91acbd69d8be65a6a1d3a826f2f2324d8",
+      "matrix_sha256": "87c3cf4c790e610e57a76f99d3415eeadafaea96803bcbb8411136b731601215"
+    },
+    {
+      "captured": 74.5,
+      "image_sha256": "9f862c7f84562ded05e03a6c5d8caba2eaff33e5cb436660e535294f215d8d67",
+      "background_sha256": "e059db9a88d734bbb9090d7f703ea1badba20422227ec6075e0dccd05307b6ad",
+      "walkable_sha256": "774f6578bf3d75dec6a6767c0b0cf4f91acbd69d8be65a6a1d3a826f2f2324d8",
+      "matrix_sha256": "87c3cf4c790e610e57a76f99d3415eeadafaea96803bcbb8411136b731601215"
+    },
+    {
+      "captured": 74.6,
+      "image_sha256": "5f6b6c1de78c4b0a6a740cb5eec0779bc9a96e08bffd612b20569fb2db0d423f",
+      "background_sha256": "e059db9a88d734bbb9090d7f703ea1badba20422227ec6075e0dccd05307b6ad",
+      "walkable_sha256": "774f6578bf3d75dec6a6767c0b0cf4f91acbd69d8be65a6a1d3a826f2f2324d8",
+      "matrix_sha256": "87c3cf4c790e610e57a76f99d3415eeadafaea96803bcbb8411136b731601215"
+    }
+  ],
+  "limits": "Complete original transformed frames with independently scenery-matched map views. Evaluates perception opportunity, not asynchronous dispatch or actual movement.",
+  "positive_roi": {
+    "captured": 74.6,
+    "box": [
+      416,
+      858,
+      422,
+      864
+    ],
+    "annotation": "Exposed red outer sweep inspected on the RGB frame independently of detector masks."
+  }
+}

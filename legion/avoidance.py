@@ -51,6 +51,25 @@ def world_mask(size, panel):
     return mask
 
 
+def warning_observation_mask(size,panel):
+    """Observe exposed battlefield beside controls; never expand input targets."""
+    allowed=world_mask(size,panel)
+    w,h=size
+    allowed[round(h*.30):round(h*.44),round(w*.025):round(w*.16)]=255
+    # The tank can fight at the screen edge while the ranged leader remains
+    # near the centre. Preserve that ground and its floating health bars.
+    # Leave the actual Auto controls and their captions excluded.
+    allowed[round(h*.48):round(h*.76),round(w*.77):]=255
+    allowed[round(h*.58):round(h*.66),round(w*.77):round(w*.95)]=0
+    allowed[round(h*.67):round(h*.74),round(w*.77):round(w*.95)]=0
+    # The inventory shortcut occupies the low right corner.
+    allowed[round(h*.735):,round(w*.91):]=0
+    if panel is not None:
+        left,top,right,bottom=[round(v*(w if i%2==0 else h)) for i,v in enumerate(panel)]
+        allowed[max(0,top-46):min(h,bottom+12),:min(w,right+10)]=0
+    return allowed
+
+
 def warning_pixels(image):
     rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
     red,green,blue=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
@@ -262,30 +281,55 @@ def target_marker_pixels(rgb,scale=1.):
     return cv2.dilate(result,np.ones((round(33*scale)|1,)*2,np.uint8))>0
 
 
-def sector_rim_arcs(rgb,background,allowed,walkable,anchor,scale=.5):
+def sector_rim_arcs(rgb,background,allowed,walkable,anchor,scale=.5,*,clear_before=None,onsets=None):
     """Propose a distant saturated cone rim, never the close target oval.
 
     Cone lead-ins use an opaque red gradient instead of the pink circular
     warning texture. Require mapped clear floor beyond its edge; growth on
-    distinct registered frames must still confirm these proposals.
+    distinct registered frames must still confirm these proposals. A broad
+    same-pixel transition from recently registered clear floor can independently
+    confirm the current sweep when an intermediate red frame was skipped.
     """
     r,g,b=rgb.astype(np.float32).transpose(2,0,1)
     br,bg,bb=background.astype(np.float32).transpose(2,0,1)
     red=((r>140)&(r>br*.72)&(r-g>70)&(g<bg*.65)&(b<bb*.65)&
          (allowed>0)&(walkable>0))
     clear=(colour_distance(rgb,background)<28)&(allowed>0)&(walkable>0)
-    candidates=tuple((*anchor,r*scale) for r in range(110,181,5))
+    # The cone's first sweep is smaller and grows much faster than a circular
+    # rim. Retain its exposed 70-105px edge instead of first seeing it midway
+    # through the animation. The close permanent target oval remains excluded.
+    candidates=tuple((*anchor,r*scale) for r in range(70,241,5))
     _,indices,valid=fixed_ring_geometry(candidates,rgb.shape[1],rgb.shape[0],scale)
     hit=(valid[:,:,:3]&np.take(red,indices[:,:,:3])).any(axis=2)
     outside=(valid[:,:,3:5]&np.take(clear,indices[:,:,3:5])).all(axis=2)
     support=hit&outside
     counts=support.sum(axis=1)
-    if not len(counts) or counts.max()<30:return []
+    if not len(counts) or counts.max()<25:return []
     k=int(counts.argmax())
     # Full target ellipses centred under the character are too close. A
     # distant saturated body/marker must not masquerade as a full circle.
     if counts[k]>95:return []
-    return [(*candidates[k],support[k])]
+    if onsets is not None and clear_before is not None and candidates[k][2]>=90*scale:
+        # Test the same radial offset for current red and prior clear. A nearby
+        # clear sample must not corroborate an unchanged red target edge.
+        rim=indices[k,:,:3]
+        fresh=(valid[k,:,:3]&np.take(red,rim)&(np.take(clear_before,rim)>0)).any(axis=1)&outside[k]
+        count=int(fresh.sum())
+        if count>=20 and count>=counts[k]*.60:
+            edges=np.flatnonzero(np.diff(np.pad(np.tile(fresh,2),(1,1)).astype(np.int8)))
+            longest=int((edges[1::2]-edges[::2]).max()) if len(edges) else 0
+            strong=count>=30 and count>=counts[k]*.85 and longest>=25
+            # Close attack slashes can also replace recently clear pixels.
+            # Partly occluded support needs a rim beyond that compact region;
+            # retain the stronger original admission for smaller true sweeps.
+            distant=candidates[k][2]>=110*scale and longest>=18
+            if strong or distant:
+                # Raw angular bins, with no gap closing or new source clock.
+                onsets.append(candidates[k])
+    # A partly hidden first sweep can have fewer current bins when the same
+    # pixels independently changed from mapped clear floor. Such an onset does
+    # not lower the ordinary proposal minimum used for temporal growth.
+    return [(*candidates[k],support[k])] if counts[k]>=30 else []
 
 
 def warning_surface(walkable,scale=1.):
@@ -600,12 +644,12 @@ def visible_map_ground(image,background,allowed):
     return ((density>.90)&(agreement>0)&(allowed>0)).astype(np.uint8)*255
 
 
-def party_positions(image,allowed,anchor):
+def party_positions(image,allowed,anchor,max_distance=330):
     """Estimate friendly feet below green health bars; never assume all are visible."""
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box
-        return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y))
+        return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y),max_distance)
                      if 0<=px+x<image.width and 0<=py+y<image.height)
     rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
     r,g,b=cv2.split(rgb)
@@ -626,7 +670,7 @@ def party_positions(image,allowed,anchor):
             # former 65px offset placed followers near their own HP labels,
             # underestimating clearance on the lower side of a warning.
             p=(int(x+w/2),int(y+170))
-            if math.dist(p,anchor)<330 and all(math.dist(p,q)>25 for q in points): points.append(p)
+            if math.dist(p,anchor)<max_distance and all(math.dist(p,q)>25 for q in points): points.append(p)
     return tuple(sorted(points,key=lambda p:math.dist(p,anchor))[:5])
 
 
@@ -798,6 +842,7 @@ class AvoidanceObserver:
 
     def update(self,image,now,fast_warning=None,map_view=None,evidence=None,captured=None,raw_warning=None,map_managed=False):
         allowed=world_mask(image.size,self.panel)
+        observed=warning_observation_mask(image.size,self.panel)
         anchor=tuple(round(v*s) for v,s in zip(self.anchor_fraction,image.size))
         view=map_view if map_managed or map_view is not None else self.navigator.locate(image,self.panel) if self.navigator else None
         self.current_view=view
@@ -813,11 +858,11 @@ class AvoidanceObserver:
             retained,warning_at=evidence(view,captured,image.size)
             if retained is not None:fast_warning=retained if fast_warning is None else cv2.bitwise_or(fast_warning,retained)
         raw=(raw_warning if raw_warning is not None else
-             warning_regions(image,allowed,view.background if view is not None else None,
+             warning_regions(image,observed,view.background if view is not None else None,
                              view.walkable if view is not None else None,early=True))
         fast_confirmed=fast_warning is not None and fast_warning.shape==raw.shape and bool(fast_warning.any())
         if fast_confirmed:
-            confirmed_warning=hidden_warning_extent(cv2.bitwise_and(fast_warning,allowed),allowed,self.panel)
+            confirmed_warning=hidden_warning_extent(cv2.bitwise_and(fast_warning,observed),observed,self.panel)
             self.raw_warning=cv2.bitwise_or(raw,confirmed_warning)
             # A confirmed component cannot authorize a separate raw fragment.
             # Keep raw evidence for checking/return-area assessment, while the
@@ -826,7 +871,7 @@ class AvoidanceObserver:
         else:self.raw_warning=raw
         # Occlusion can expose different pieces of the same warning on adjacent frames.
         ax,ay=anchor
-        party=party_positions(image,allowed,anchor)
+        party=party_positions(image,observed,anchor,max_distance=520)
         if raw.any():
             distance=cv2.distanceTransform((raw==0).astype(np.uint8),cv2.DIST_L2,5)
             expanded=(distance<=90).astype(np.uint8)*255

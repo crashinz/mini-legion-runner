@@ -452,7 +452,7 @@ class MobClearTests(unittest.TestCase):
              patch('legion.preclear.enemy_bars',side_effect=lambda *a,**kw:2 if ctrl.elapsed<8 else 0),\
              patch('legion.preclear.near_staging',return_value=False),\
              patch('legion.leader.read_coordinates',return_value=(6,12)),\
-             patch('legion.preclear.approaching_staging',return_value=True),\
+             patch('legion.preclear.GoApproach.near',return_value=True),\
              patch('legion.joystick.joystick_center',side_effect=[(390,967)]) as center:
             self.assertTrue(runner.clear_approach(0))
         runner.start_encounter.assert_called_once_with(0);center.assert_called_once()

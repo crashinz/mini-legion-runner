@@ -252,6 +252,25 @@ class PositionController:
             'Leader is clear beside a mapped edge; continuing brief joystick steering to gather followers.',
             plan.party,False,view.walkable,None,view.screen_to_map,'gather',True,tuple(direction))
 
+    def continue_escape(self,image,plan,view,danger,preferred,reason):
+        """Replan an insufficient intermediate step from current formation/map."""
+        if not plan.leader_verified or not danger.any():return None
+        allowed=world_mask(image.size,self.panel)
+        clickable=(None if self.gather_enabled else visible_map_ground(image,view.background,allowed)
+                   if view.background is not None else np.zeros_like(allowed))
+        # The joystick cannot dispatch a route shorter than 35px. Retaining
+        # that completed preference can otherwise repeatedly select the same
+        # unusable endpoint while a follower still needs a farther escape.
+        preferred=tuple(preferred) if not self.gather_enabled or math.dist(preferred,plan.anchor)>=35 else None
+        target,whole_party_clear=choose_destination(image,allowed,danger,plan.anchor,
+            plan.party,self.party_radius,view.walkable,clickable,preferred)
+        if target is None:return None
+        self.escape_fallback=True
+        self.auto_goal=view.screen_to_map@np.array([*target,1.])
+        return DodgePlan('candidate',danger,plan.anchor,target,reason,
+            plan.party,whole_party_clear,view.walkable,clickable,view.screen_to_map,
+            leader_verified=True,automatic_target=True)
+
     def update(self,image,plan,view,now,warning_seen=None,observed_warning=None):
         if view is None or self.navigator is None:
             self.return_clear_since=None
@@ -411,6 +430,15 @@ class PositionController:
                 if confirmed and plan.destination is not None:
                     self.escape_fallback=True
                     self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
+                elif not confirmed and not formation_clear:
+                    # A first progressive escape may intentionally fall short
+                    # of full-party clearance. On a flash-off frame, rejecting
+                    # that old endpoint must not prevent a farther fresh route.
+                    # Expiry was checked above; this does not renew its clocks.
+                    preferred=inverse@np.array([*options[0],1.])
+                    continued=self.continue_escape(image,plan,view,danger,preferred,
+                        'Continuing beyond an insufficient intermediate retreat point; verifying follower clearance after movement.')
+                    if continued is not None:return continued
                 return plan if confirmed else DodgePlan('blocked',danger,plan.anchor,reason='Retreat positions remain too close to the warning; awaiting a verified escape.',party=plan.party,screen_to_map=view.screen_to_map)
         target=inverse@np.array([*goal,1.])
         distance=math.dist(target,plan.anchor)
@@ -418,21 +446,13 @@ class PositionController:
             # Reaching the leader's waypoint may leave a slow follower inside
             # the remembered warning. Use the existing formation/route planner
             # for a farther verified target; do not invent a larger hazard.
-            allowed=world_mask(image.size,self.panel)
-            clickable=(None if self.gather_enabled else visible_map_ground(image,view.background,allowed)
-                       if view.background is not None else np.zeros_like(allowed))
-            target,whole_party_clear=choose_destination(image,allowed,danger,plan.anchor,
-                plan.party,self.party_radius,view.walkable,clickable,tuple(target))
-            if target is None:
+            continued=self.continue_escape(image,plan,view,danger,target,
+                'Continuing beyond the leader waypoint; verifying follower clearance after movement.')
+            if continued is None:
                 return DodgePlan('blocked',danger,plan.anchor,
                     reason='Leader reached the retreat point; followers still need a verified escape route.',
                     party=plan.party,screen_to_map=view.screen_to_map)
-            self.escape_fallback=True
-            self.auto_goal=view.screen_to_map@np.array([*target,1.])
-            return DodgePlan('candidate',danger,plan.anchor,target,
-                'Continuing beyond the leader waypoint; verifying follower clearance after movement.',
-                plan.party,whole_party_clear,view.walkable,clickable,view.screen_to_map,
-                leader_verified=True,automatic_target=True)
+            return continued
         if distance<45 and self.phase=='fight':
             if self.arrived_at is None:self.arrived_at=now
             # Keep clicking briefly after the leader arrives so followers can gather.

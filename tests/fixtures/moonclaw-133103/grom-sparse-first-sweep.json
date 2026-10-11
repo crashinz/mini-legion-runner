@@ -1,0 +1,71 @@
+{
+  "schema": "recorded-sector-sparse-transition-v1",
+  "recording": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-11 133103.mp4",
+  "recording_sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+  "native_size": [
+    580,
+    1022
+  ],
+  "normalized_size": [
+    780,
+    1387
+  ],
+  "recording_to_normalized": [
+    [
+      1.3370965719223022,
+      -0.0006587487296201289,
+      1.7780758142471313
+    ],
+    [
+      0.0006587487296201289,
+      1.3370965719223022,
+      7.893468856811523
+    ]
+  ],
+  "frames": [
+    {
+      "captured": 74.4,
+      "source_pts": 2232000,
+      "time_base": "1/30000",
+      "native_sha256": "da797b805ce1d111badb58d60a1f71642e4a0a9097f1aea1164917a0928be473",
+      "map_method": "global",
+      "inliers": 136,
+      "error_px": 0.33019100366019594,
+      "input_sha256": {
+        "image": "db2f41738f26a2635f1ee06a8f980bd4b24f68c47f99bfb1c492cf240a802399",
+        "background": "f95891ef774ea2e9b760cbc7fc8d970c6391d03901b56e0463f0c5ab964663c5",
+        "walkable": "e9ecc650193bbc902261205c1e7a32dbd446be2fb6fe382c83d4e85efd4ec8db",
+        "matrix": "d735022d73a4cf00685e5dde878e6423a97f1da086e3867d26cc9d3edef62165"
+      }
+    },
+    {
+      "captured": 74.53333333333333,
+      "source_pts": 2236000,
+      "time_base": "1/30000",
+      "native_sha256": "6a4356859ca0c86f76627ad406a1e2755ae3a296d94e26c4223318a1c76ce816",
+      "map_method": "tracked",
+      "inliers": 132,
+      "error_px": 0.3034641156503335,
+      "input_sha256": {
+        "image": "d38c6b67d4559d0cd9854fa636a5ea42f153fa14fbf361a13638ce34c1954a45",
+        "background": "f2b285e579091c2d877ba701baefc763be4eb2e5ce21943162de2dfec6ce7262",
+        "walkable": "432cd47519a69d1f95d86f648d283f8b9be9968a0603c8f757eab41150cff492",
+        "matrix": "6bda4dc919989ca5fc6dd7a6783f04b3679e676bf83f8c7511c658008805aaae"
+      }
+    }
+  ],
+  "fixture_sha256": "a2b93479498e80a80cffd96255c4125d07b5c2c1c1f1db5f683ddc478af5fec2",
+  "fixture_bytes": 3186169,
+  "positive_roi": {
+    "captured": 74.53333333333333,
+    "box": [
+      412,
+      834,
+      420,
+      838
+    ],
+    "rationale": "RGB-reviewed exposed red first-sweep interior below the dwarf, outside the boss target oval. This is a lower-bound visible warning patch, not its final footprint."
+  },
+  "pixel_pipeline": "Original 580x1022 decoded RGB -> float32 calibrated affine directly to780x1387. This fixture does not include the threaded replay profile synthetic900x1600 resize followed by normalization back to780x1387; therefore it is a direct-calibration perception stress test, not exact replay-selected pixels.",
+  "limits": "Sparse sampling stress test, not reconstructed scanner scheduling. Source timestamps are original PTS. Current navigator independently accepted both views (cold global then tracked); no neighboring pose was injected. Lossless image/background compression; walkability stored as boolean occupancy. No detector output mask frozen as ground truth."
+}

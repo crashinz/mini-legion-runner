@@ -14,9 +14,14 @@ class ReliabilityGateTests(unittest.TestCase):
             id='example', file='video.mp4', sha256='a'*64, start=10, end=14,
             episodes=[dict(onset=[11,11.1], end=14)])])
 
-    def test_release_manifest_contains_all_three_dungeons_and_a_quiet_case(self):
+    def test_release_manifest_contains_original_dungeons_and_moonclaw_controls(self):
         data=gate.load_manifest()
-        self.assertEqual({c.get('catalog_id','S_f1002')[-5:] for c in data['cases']}, {'f1001','f1002','f1003'})
+        self.assertEqual({c.get('catalog_id','S_f1002')[-5:] for c in data['cases']}, {'f1001','f1002','f1003','f1004'})
+        moonclaw={c['id']:c for c in data['cases'] if c.get('catalog_id','')[-5:]=='f1004'}
+        self.assertEqual(set(moonclaw),{'moonclaw-grom-oct11','moonclaw-caluso-oct11','moonclaw-quiet-oct11'})
+        self.assertTrue(moonclaw['moonclaw-grom-oct11']['episodes'])
+        self.assertTrue(moonclaw['moonclaw-caluso-oct11']['episodes'])
+        self.assertEqual(moonclaw['moonclaw-quiet-oct11']['episodes'],[])
         self.assertTrue(any(not c['episodes'] for c in data['cases']))
         self.assertTrue(data['profile']['direct_hold'])
         self.assertTrue(data['profile']['live_diagnostics'])

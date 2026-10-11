@@ -1,0 +1,50 @@
+{
+  "recording": "Screen Recording 2026-10-11 133103.mp4",
+  "recording_sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+  "transform": [
+    [
+      1.3370965580241128,
+      -0.0006587487044830338,
+      1.7780758309181546
+    ],
+    [
+      0.0006587487044830338,
+      1.3370965580241128,
+      7.893469036111572
+    ]
+  ],
+  "calibration": "Fixed Leave and minimap bezel SIFT, excluding moving map interior and coordinate label",
+  "fixture_sha256": "69b9da25579a9f22283f7930959b8acd6e3e78afe048fa5f75d2a94706d33079",
+  "first_visible_interval": [
+    546.0,
+    546.3
+  ],
+  "expected_confirmation_by": 546.4,
+  "sources": [
+    {
+      "captured": 546.3,
+      "image_sha256": "a1e998929486c0753ab56e9bba891e989756775f6eea908902080e260a24001c",
+      "background_sha256": "31c4dd82ee751305b909dafc63914ed089134980ef02dcd6b49cc826384f881b",
+      "walkable_sha256": "4eed4042d5365d4374093c4edf38b4f7f87b3847fe5b364639111b6c9b966f3a",
+      "matrix_sha256": "2ad887dbf267bfc7a3fdc70b063234feb29b51893b3faf30cf67ccdcfc9e2428"
+    },
+    {
+      "captured": 546.4,
+      "image_sha256": "a7af7a10a2797b855fccef6e4bc1fa77bb8b224a1331b1165f7552006947b86d",
+      "background_sha256": "31c4dd82ee751305b909dafc63914ed089134980ef02dcd6b49cc826384f881b",
+      "walkable_sha256": "4eed4042d5365d4374093c4edf38b4f7f87b3847fe5b364639111b6c9b966f3a",
+      "matrix_sha256": "2ad887dbf267bfc7a3fdc70b063234feb29b51893b3faf30cf67ccdcfc9e2428"
+    }
+  ],
+  "limits": "Complete original transformed frames with independently scenery-matched map views. Evaluates perception opportunity, not asynchronous dispatch or actual movement.",
+  "positive_roi": {
+    "captured": 546.4,
+    "box": [
+      370,
+      842,
+      376,
+      848
+    ],
+    "annotation": "Exposed red outer sweep inspected on the RGB frame independently of detector masks."
+  }
+}

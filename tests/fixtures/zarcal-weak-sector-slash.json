@@ -1,0 +1,62 @@
+{
+  "schema": "recorded-weak-sector-slash-v1",
+  "recording": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-10 132134.mp4",
+  "recording_sha256": "51bdf0cd44223038433f1475111587f916f0717cbea395d09cc7f3a5e6c6869e",
+  "source_time": 137.33333333333334,
+  "source_pts": 4120000,
+  "time_base": "1/30000",
+  "crop": [
+    0,
+    0,
+    576,
+    1024
+  ],
+  "transform": [
+    [
+      1.339534815425882,
+      0.0009672339107730366,
+      3.7654851511944054
+    ],
+    [
+      -0.0009672339107730366,
+      1.339534815425882,
+      -0.5732259673680582
+    ]
+  ],
+  "native_size": [
+    900,
+    1600
+  ],
+  "normalized_size": [
+    780,
+    1387
+  ],
+  "analysis_size": [
+    390,
+    693
+  ],
+  "pixel_pipeline": "Original RGB crop -> float32 affine780x1387 -> PIL Lanczos900x1600 -> normalized PIL Lanczos780x1387 -> OpenCV INTER_AREA390x693.",
+  "fixture_sha256": "bbe9dc27837901249d0dc5eec41aeea9d737c4748cfe4f3035ea3bd0941f495c",
+  "fixture_bytes": 697250,
+  "prior_clear_sources": [
+    137.13333333333333,
+    137.2,
+    137.26666666666668
+  ],
+  "evidence": {
+    "radius_full": 90,
+    "current_bins": 26,
+    "current_run": 23,
+    "fresh_bins": 22,
+    "fresh_run": 22,
+    "current_policy_area": 25445,
+    "strict_sector_area": 0,
+    "no_sector_onset_area": 0,
+    "old_observation_mask_area": 25445
+  },
+  "label": "Visually reviewed red weapon/attack slash across Zarcal and player; no ground warning in annotated quiet window.",
+  "limits": "Exact replay pixel preparation and original source clock, with independently accepted map views. Conditional bounded precursor sequence, not reconstructed live worker history. Prior-clear array is already reprojected to current pixels from real eligible source frames. This is a leaf negative; no output mask is frozen as ground truth.",
+  "source_report": "test-output/recording-133103/perception/zarcal-sector-regression/report.json",
+  "timing_failure_sha256": "3969a5a2dfbd2db1e329468baf1e7129bd5e7c755ada89edb0ea979ec15b62a6",
+  "source_frame_30fps": 4120
+}

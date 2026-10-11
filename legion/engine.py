@@ -1314,33 +1314,59 @@ class Runner:
         raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
     def verify_reward_mode(self):
-        """Resolve the recorded Normal/Hero mismatch outside combat only.
+        """Resolve the reward affordance outside combat only.
 
-        Two fresh complete minimap labels must agree. The correction is local
-        to this dungeon's loot policy; saved rosters and waypoints stay intact.
+        Two fresh observations must agree. A complete Hero label or Moonclaw
+        name plus its shared chest supports end-of-run rewards, including an
+        own-character party. Saved rosters and waypoints stay intact.
         """
         from .navigation import map_family
-        from .dungeon_mode import detect_dungeon_mode
+        from .dungeon_mode import detect_dungeon_mode,shared_reward_evidence
         family=map_family(self.cfg.get('catalog_id',''))
         if family!='f1004' or getattr(self,'reward_mode_confirmed',False):return
         previous=None
         for _ in range(3):
             image=self.screen()
+            captured=getattr(self,'capture_started',None)
+            pause_generation=self.control.paused.generation
             found=detect_dungeon_mode(image)
-            if found is not None and found[0]==family and found==previous:
-                self.reward_catalog_id=('S_' if found[1]=='hero' else '')+family
+            shared=shared_reward_evidence(image) if found is None or found==(family,'normal') else None
+            policy=None;proof=None
+            if found is not None and found[0]==family:
+                policy='shared' if found[1]=='hero' else 'individual'
+                proof=f'Moonclaw ({"Hero" if found[1]=="hero" else "Normal"}) label'
+            if shared is not None and shared.family==family:
+                policy='shared';proof='Moonclaw name and shared reward chest'
+            self.control.check()
+            if self.control.paused.generation!=pause_generation:
+                previous=None;continue
+            key=(family,policy) if policy else None
+            fresh=(previous is not None and isinstance(captured,(int,float))
+                   and isinstance(previous[2],(int,float))
+                   and image is not previous[1] and captured>previous[2]
+                   and pause_generation==previous[3])
+            if key is not None and fresh and key==previous[0]:
+                # A chest proves a reward affordance, not Normal/Hero mode or
+                # whether teammates belong to this player. Keep that separate.
+                self.reward_policy=policy
                 self.reward_mode_confirmed=True
-                mode='Hero' if found[1]=='hero' else 'Normal'
-                reward=('the floating red chest ! for group rewards' if found[1]=='hero'
+                if found is not None:
+                    self.reward_catalog_id=('S_' if found[1]=='hero' else '')+family
+                reward=('the floating red chest ! for shared end-of-run rewards' if policy=='shared'
                         else 'individual boss chests for solo rewards')
-                self.log(f'Detected Moonclaw ({mode}) on two fresh screens; using {reward}.')
+                self.log(f'Detected {proof} on two fresh screens; using {reward}.')
                 return
-            previous=found if found is not None and found[0]==family else None
+            previous=(key,image,captured,pause_generation) if key is not None else None
             self.control.wait(.15)
+        if not getattr(self,'reward_mode_unknown_logged',False):
+            self.log('Moonclaw reward mode is not visually verified; keeping the selected catalog loot policy and checking again after the next boss.')
+            self.reward_mode_unknown_logged=True
 
     def solo_rewards(self,verify=False):
         from .solo_loot import solo_dungeon
         if verify:self.verify_reward_mode()
+        if getattr(self,'reward_mode_confirmed',False):
+            return self.reward_policy=='individual'
         return solo_dungeon({'catalog_id':getattr(self,'reward_catalog_id',self.cfg.get('catalog_id'))})
 
     def restart(self):
@@ -1688,7 +1714,7 @@ class Runner:
         encounter clear, and never toggles either Auto button.
         """
         import numpy as np
-        from .preclear import encounter_point,MobClearance,enemy_bars,mob_target_bar,staging_point,near_staging,approaching_staging,TravelProgress,clearance_timing
+        from .preclear import encounter_point,MobClearance,enemy_bars,mob_target_bar,staging_point,near_staging,GoApproach,TravelProgress,clearance_timing
         from .leader import LeaderPosition,read_coordinates
         from .joystick import joystick_center
         from .positions import waypoint,grid_route,map_key
@@ -1713,7 +1739,8 @@ class Runner:
         self.emit('stage',f'Approaching mob-clearing stop for boss {index+1}')
         self.log(f'Boss {index+1}: moving to saved mob stop {checkpoint}.' if checkpoint else
                  f'Boss {index+1}: choosing a route point {state.distance/60:g} cells before the recorded encounter landmark (experimental).')
-        planned=False;go_started=False;go_travel=False;last_go_position=None;previous_go_cell=None
+        planned=False;go_started=False;go_travel=False;last_go_position=None
+        go_approach=GoApproach()
         position_lost_at=None;lossless_position=False;movement_wait_since=None
         travel_progress=TravelProgress()
         from .steering import TravelScenery
@@ -1744,8 +1771,7 @@ class Runner:
                     # stationary joystick press can cancel Go without a route.
                     cell=read_coordinates(image)
                     world_cell=np.array(cell)*60+30 if cell is not None else None
-                    close=world_cell is not None and approaching_staging(world_cell,previous_go_cell,now,state.hold,point)
-                    if world_cell is not None:previous_go_cell=(now,world_cell)
+                    close=world_cell is not None and go_approach.near(world_cell,self.capture_started,state.hold,point)
                     if cell is not None:last_go_position=now
                     lost=last_go_position is not None and now-last_go_position>1.2
                     if lost and not close:
@@ -1760,8 +1786,8 @@ class Runner:
                         if cell is not None:
                             now=self.control.active_time()
                             world_cell=np.array(cell)*60+30
-                            close=approaching_staging(world_cell,previous_go_cell,now,state.hold,point)
-                            previous_go_cell=(now,world_cell);last_go_position=now;lost=False
+                            close=go_approach.near(world_cell,self.capture_started,state.hold,point)
+                            last_go_position=now;lost=False
                     if not close and not lost:
                         self.control.wait(.05);continue
                     # Stopping Go needs the current joystick, not another slow
@@ -1969,6 +1995,8 @@ class Runner:
             self.control.check_boundary()
             self.reward_catalog_id=self.cfg.get('catalog_id')
             self.reward_mode_confirmed=False
+            self.reward_policy=None
+            self.reward_mode_unknown_logged=False
             self.solo_loot_progress={}
             self.log(f"Dungeon {completed+1}: finding the first unfinished boss.")
             if self.skull_order:

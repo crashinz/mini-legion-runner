@@ -15,6 +15,13 @@ class RewardModeRoutingTests(unittest.TestCase):
         cfg.update(catalog_id=selected,bosses=2,runs=1,clear_mobs=False)
         device=Device([Image.new('RGB',(780,1387))])
         runner=Runner(device,cfg,FastControl())
+        capture=runner.screen
+        def source_screen():
+            image=capture()
+            # FastControl skips waits; explicitly advance the capture clock.
+            runner.capture_started=device.index*.2
+            return image
+        runner.screen=source_screen
         runner.begin_ordered_list=Mock()
         runner.start_encounter=Mock(return_value=object())
         runner.wait_for_boss=Mock()

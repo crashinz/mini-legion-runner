@@ -1,0 +1,184 @@
+{
+  "scope": "Exact lossless runtime HUD crops. Native captures were already normalized by Runner; no video resampling. Shared-chest alpha is an independently hand-traced opaque artwork mask excluding changing world, sparkles and alert badge; RGB retained exactly from source. Fixtures remain unmasked and preserve original HUD pixels. Modal controls use independently calibrated recording pixels.",
+  "source_recording": "Screen Recording 2026-10-11 133103.mp4",
+  "template_source": "native boss 1",
+  "template_bounds": [
+    578,
+    334,
+    724,
+    361
+  ],
+  "shared_chest_bounds": [
+    22,
+    623,
+    102,
+    701
+  ],
+  "templates": {
+    "moonclaw-hero-native.png": "8a4354180eca7e47dea95e736fd5fe61cb804723e76f302d542779baa7a578b4",
+    "shared-chest-native.png": "813eeec53d5656aceee9f641c804ee9603d6226144a0d57759a13f8c42fced7a"
+  },
+  "fixtures": [
+    {
+      "file": "moonclaw-native-boss-1-label.png",
+      "sha256": "f7141ca0cef4538bf8f3bbd1ef34dbe56bd7b0ff416fdb2a7bf73e50a3f7ec2e",
+      "bounds": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "source": "test-output/recording-133103/runtime/boss-1/frame-052.png",
+      "source_sha256": "8c3ae4a0867a4d8d01a3652a3465da93ee9148db72674518def37ffc6dada7b3",
+      "source_size": [
+        780,
+        1387
+      ],
+      "run_id": "2026-10-11T13:18:03.669490",
+      "time": "2026-10-11T13:18:35.804",
+      "source_metadata": "test-output/recording-133103/runtime/boss-1/frame-052.json",
+      "source_metadata_sha256": "2e4928a87feaf2b028bf964c2a0b10065933b4502e45883d2f152fa4ec1193a1"
+    },
+    {
+      "file": "moonclaw-native-boss-1-shared-hud.png",
+      "sha256": "52ad1828541e2b66d9bd5f6ee70ef8c2c92072fda5b136e20280be9878d42d9d",
+      "bounds": [
+        12,
+        570,
+        128,
+        730
+      ],
+      "source": "test-output/recording-133103/runtime/boss-1/frame-052.png",
+      "source_sha256": "8c3ae4a0867a4d8d01a3652a3465da93ee9148db72674518def37ffc6dada7b3",
+      "source_size": [
+        780,
+        1387
+      ],
+      "run_id": "2026-10-11T13:18:03.669490",
+      "time": "2026-10-11T13:18:35.804",
+      "source_metadata": "test-output/recording-133103/runtime/boss-1/frame-052.json",
+      "source_metadata_sha256": "2e4928a87feaf2b028bf964c2a0b10065933b4502e45883d2f152fa4ec1193a1"
+    },
+    {
+      "file": "moonclaw-native-boss-3-label.png",
+      "sha256": "f74048df1e7a20aa3cdabd15e3436d580c1d8ce521d21a6deb07ac92013901c5",
+      "bounds": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "source": "test-output/recording-133103/runtime/boss-3/frame-084.png",
+      "source_sha256": "d8742eda91c5843866e123bf53d1310c5405b9db26ecf16975f90422b0cfe339",
+      "source_size": [
+        780,
+        1387
+      ],
+      "run_id": "2026-10-11T13:20:31.418272",
+      "time": "2026-10-11T13:21:17.038",
+      "source_metadata": "test-output/recording-133103/runtime/boss-3/frame-084.json",
+      "source_metadata_sha256": "ef865acfba7ddcca24bed63336da848333d2187775063555d6d351539a7e032a"
+    },
+    {
+      "file": "moonclaw-native-boss-3-shared-hud.png",
+      "sha256": "523aa0adc3cc8aba4802271548a1c8c89e1fbed63af3c4ae8f9419baeaedc721",
+      "bounds": [
+        12,
+        570,
+        128,
+        730
+      ],
+      "source": "test-output/recording-133103/runtime/boss-3/frame-084.png",
+      "source_sha256": "d8742eda91c5843866e123bf53d1310c5405b9db26ecf16975f90422b0cfe339",
+      "source_size": [
+        780,
+        1387
+      ],
+      "run_id": "2026-10-11T13:20:31.418272",
+      "time": "2026-10-11T13:21:17.038",
+      "source_metadata": "test-output/recording-133103/runtime/boss-3/frame-084.json",
+      "source_metadata_sha256": "ef865acfba7ddcca24bed63336da848333d2187775063555d6d351539a7e032a"
+    },
+    {
+      "file": "moonclaw-native-boss-7-label.png",
+      "sha256": "b859a90c06fb95f943e9b07e279b05ea1c89b761acb9eb0e0ffb8e9237c219f4",
+      "bounds": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "source": "test-output/recording-133103/runtime/boss-7/frame-016.png",
+      "source_sha256": "494071711f993555ba19439cd1039301733b2bff3826a3fc3093996377ce3a8c",
+      "source_size": [
+        780,
+        1387
+      ],
+      "run_id": "2026-10-11T13:29:04.107230",
+      "time": "2026-10-11T13:30:05.198",
+      "source_metadata": "test-output/recording-133103/runtime/boss-7/frame-016.json",
+      "source_metadata_sha256": "7fccaf5f77550ca7462323fd390f6a13f9cec58bae5a99b9e2cc360f159250b6"
+    },
+    {
+      "file": "moonclaw-native-boss-7-shared-hud.png",
+      "sha256": "c094d5e69ec231dc75dee51ce791d371f318780c84a425ed2e74c1f192a580c1",
+      "bounds": [
+        12,
+        570,
+        128,
+        730
+      ],
+      "source": "test-output/recording-133103/runtime/boss-7/frame-016.png",
+      "source_sha256": "494071711f993555ba19439cd1039301733b2bff3826a3fc3093996377ce3a8c",
+      "source_size": [
+        780,
+        1387
+      ],
+      "run_id": "2026-10-11T13:29:04.107230",
+      "time": "2026-10-11T13:30:05.198",
+      "source_metadata": "test-output/recording-133103/runtime/boss-7/frame-016.json",
+      "source_metadata_sha256": "7fccaf5f77550ca7462323fd390f6a13f9cec58bae5a99b9e2cc360f159250b6"
+    },
+    {
+      "file": "moonclaw-modal-133103-label.png",
+      "sha256": "cd04ac3fdd69a52a283affdb813f3d731c85122e8410602c0c5272ea092ca64f",
+      "bounds": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "source": "test-output\\recording-133103\\perception\\normalized-00700.0000.png",
+      "source_sha256": "36c0d6e76c48ca1814cd520116bfefeb638dc059b48c1b9a7629f3434ae89917",
+      "source_size": [
+        780,
+        1387
+      ],
+      "source_time": 700
+    },
+    {
+      "file": "moonclaw-modal-133103-shared-hud.png",
+      "sha256": "1c33284f3a9248d0cab6f9304bbb75da34331808bbb2a43ca4895bcf1e5a1bbd",
+      "bounds": [
+        12,
+        570,
+        128,
+        730
+      ],
+      "source": "test-output\\recording-133103\\perception\\normalized-00700.0000.png",
+      "source_sha256": "36c0d6e76c48ca1814cd520116bfefeb638dc059b48c1b9a7629f3434ae89917",
+      "source_size": [
+        780,
+        1387
+      ],
+      "source_time": 700
+    }
+  ],
+  "client_evidence": {
+    "inspection/FubenView.ts.txt": "457d11b8d06d3f095b568dd21a5027d320184016b7a486643c3683e61d89c9b9",
+    "inspection/game.js": "34fa8db2c43032a7982518ec0d31780db059e02785c3a74c8e9c3ae3e6d62151",
+    "semantics": "FubenView.changeBoxInfo activates boxBtn for received boxList; onClickHandler(1) opens FubenBoxDlg with list and FubenTeamType. FubenBoxDlg supports Open all for both Default and Team; Team requires all boxes claimable. A visible Moonclaw Hero label describes map mode, not human/own-character party composition."
+  },
+  "source_recording_sha256": "961d60f83afcfa35ed991a0f95bc08089ba9e100029b1e38799c0ca1eec5af94",
+  "source_recording_bytes": 281351904
+}

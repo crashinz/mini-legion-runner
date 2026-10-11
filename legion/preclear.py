@@ -58,6 +58,9 @@ def near_staging(point,stop,landmark=None):
                 np.linalg.norm(point-landmark)<=np.linalg.norm(stop-landmark)+180)
 
 
+APPROACH_LOOKAHEAD = .8
+
+
 def approaching_staging(point,previous,now,stop,landmark=None):
     """Cancel Go before its next second of travel crosses the handoff margin."""
     if near_staging(point,stop,landmark):return True
@@ -67,7 +70,29 @@ def approaching_staging(point,previous,now,stop,landmark=None):
     velocity=(np.asarray(point)-old)/gap
     speed=np.linalg.norm(velocity)
     if not 0<speed<=1200:return False
-    return near_staging(np.asarray(point)+velocity*.8,stop,landmark)
+    return near_staging(np.asarray(point)+velocity*APPROACH_LOOKAHEAD,stop,landmark)
+
+
+class GoApproach:
+    """Measure Go over its lookahead span, not one quantized minimap tick."""
+    def __init__(self):self.previous=None
+
+    def near(self,point,captured,stop,landmark=None):
+        # Coordinates advance in 60px cells. Consecutive video frames can
+        # straddle a cell boundary and falsely imply 1200px/s movement. Keep
+        # the original source until the measured span covers the .8s forecast.
+        # Long gaps start a new measurement; repeated/older sources cannot
+        # replace the newer baseline or add velocity.
+        previous=self.previous
+        gap=captured-previous[0] if previous is not None else None
+        if gap is not None and gap<=0:
+            return near_staging(point,stop,landmark)
+        if gap is None or gap>1.5:
+            self.previous=(captured,np.asarray(point).copy())
+            return near_staging(point,stop,landmark)
+        if gap<APPROACH_LOOKAHEAD:return near_staging(point,stop,landmark)
+        self.previous=(captured,np.asarray(point).copy())
+        return approaching_staging(point,previous,captured,stop,landmark)
 
 
 def paw_white(rgb):
