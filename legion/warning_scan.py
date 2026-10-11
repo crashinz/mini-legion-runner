@@ -123,6 +123,7 @@ class SceneryReference:
                 (xy[:,1]>=4)&(xy[:,1]<gray.shape[0]-4))
         stationary=np.zeros(len(source),bool)
         candidates=np.flatnonzero(inside)
+        allowed=prepared[1] if prepared is not None else None
         if len(candidates)>=18:
             offsets=np.arange(-4,5)
             xs=xy[candidates,0,None,None]+offsets[None,None,:]
@@ -131,7 +132,7 @@ class SceneryReference:
             unchanged=(difference.max(axis=(1,2))<=3)&(difference.mean(axis=(1,2))<=.6)
             stationary[candidates]=unchanged
             full=source*np.array(self.size)/np.array([gray.shape[1],gray.shape[0]])
-            allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel,image)
+            if allowed is None:allowed=registration_mask(image.size,panel,image)
             locations=np.rint(full).astype(int)
             stationary[candidates]&=allowed[locations[candidates,1],locations[candidates,0]]>0
             selected=full[stationary]
@@ -154,7 +155,9 @@ class SceneryReference:
         xy=np.rint(points).astype(int);w,h=self.size
         inside=(xy[:,0]>=0)&(xy[:,0]<w)&(xy[:,1]>=0)&(xy[:,1]<h)
         good&=inside
-        allowed=prepared[1] if prepared is not None else registration_mask(image.size,panel,image)
+        # This is still the same immutable frame and panel layout. Reuse its
+        # HUD exclusion mask if the stationary check already computed it.
+        if allowed is None:allowed=registration_mask(image.size,panel,image)
         good[inside]&=allowed[xy[inside,1],xy[inside,0]]>0
         usual_support=good.sum()>=18 and good.sum()>=len(source)*.6
         # Occlusion is not disagreement: on the ship deck the surviving points
@@ -449,7 +452,12 @@ class RimOnsets:
         scale=float(np.linalg.norm(view.screen_to_map[:,0]));current=[]
         for x,y,radius in onsets:
             world=view.screen_to_map@np.array([x,y,1.])
-            centred=anchor is not None and np.linalg.norm(np.array([x,y])-anchor)<=40
+            # Compact actor/attack arcs can fit a small circle near the party.
+            # Their first-frame shortcut needs the independently supplied
+            # character centre, as in warning_rings' compact-rim path. Larger
+            # rims keep the allowance for a partly hidden fitted centre.
+            centre_limit=3 if radius<80 else 40
+            centred=anchor is not None and np.linalg.norm(np.array([x,y])-anchor)<=centre_limit
             # On bright stone a white attack edge can falsely resemble the
             # clear inner floor required by an onset. Yellow deck/sand rims
             # retain the existing first-observation path: their independently
@@ -521,7 +529,6 @@ class FlashEvidence:
         background,walkable=(aligned.background,aligned.walkable) if aligned is not None else (None,None)
         allowed=warning_observation_mask(image.size,self.panel);rings=[]
         if aligned is not None:
-            detailed=self.floor.latest_rings
             if self.floor_future is not None and self.floor_future.done():
                 self.floor_result=self.floor_future.result()
                 self.floor_future=None
@@ -562,6 +569,15 @@ class FlashEvidence:
                         transform=np.diag([1/sx,1/sy])@transform@np.diag([sx,sy,1])
                         prior=cv2.warpAffine(old_clear,transform,size,flags=cv2.INTER_NEAREST)
                     clear_before=prior if clear_before is None else cv2.bitwise_or(clear_before,prior)
+            wide=(self.last_wide_ring_search is None or captured-self.last_wide_ring_search>=.5)
+            floor_submitted=False
+            if self.executor is not None and floor_scan and self.floor_future is None and not wide:
+                # Plain floor analysis does not depend on this frame's rim
+                # proposals. Let its one worker run during the quick scan so a
+                # completed confirmation can join this same registered frame.
+                self.floor_future=self.executor.submit(self.floor.observe,small_image,small_allowed,
+                    small_background,small_walkable,aligned,captured,image.size,None)
+                floor_submitted=True
             warning_regions(small_image,ring_allowed,small_background,small_walkable,
                 early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
                 ring_clear_before=clear_before,ring_onsets=onsets,
@@ -586,6 +602,9 @@ class FlashEvidence:
             ring_mask=cv2.bitwise_and(ring_mask,allowed)
             observations=[('ring',captured)] if ring_mask.any() else []
             pieces=[WarningEvidence('ring',captured,ring_mask)] if observations else []
+            # The worker may have finished a detailed rim during the quick
+            # scan. Read it at the merge, retaining its own pose and timestamp.
+            detailed=self.floor.latest_rings
             projected_rings=detailed.project(aligned,captured,image.size) if detailed is not None else None
             if projected_rings is not None:
                 detailed_mask=cv2.bitwise_and(projected_rings[1],allowed)
@@ -604,12 +623,11 @@ class FlashEvidence:
                 if self.floor_future is not None and self.floor_future.done():
                     self.floor_result=self.floor_future.result()
                     self.floor_future=None
-                if floor_scan and self.floor_future is None:
+                if floor_scan and self.floor_future is None and not floor_submitted:
                     # Only one pending job per detector: no stale-frame backlog.
                     # The party-centred scan already searches partial circles
                     # every frame. Search the wider floor less often rather
                     # than duplicating that expensive work on every floor job.
-                    wide=(self.last_wide_ring_search is None or captured-self.last_wide_ring_search>=.5)
                     context=((clear_before,(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),
                          [(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(aligned,captured)]) if wide else None)
                     if wide:self.last_wide_ring_search=captured

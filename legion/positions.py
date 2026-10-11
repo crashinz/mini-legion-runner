@@ -127,11 +127,38 @@ class PositionController:
         self.last_escape_direction=None;self.last_escape_input=None;self.gather_at=None
         self.fight_input_seconds=0.
         self.return_clear_since=None;self.return_checked_at=None
+        self.steering_stopped_at=None
 
     def retreat_expired(self,now,hold=False):
         """Old route memory alone must not keep issuing movement forever."""
         return (self.phase=='escape' and self.phase_at is not None and self.warning_at is not None
                 and now-self.phase_at>=(8 if hold else 6) and now-self.warning_at>=2.5)
+
+    def retreat_wait(self,plan,now):
+        # An unconfirmed current warning still blocks quiet skull inspection.
+        if plan.state=='checking':return plan
+        holding=not self.retreat_expired(now,hold=True)
+        return DodgePlan('holding' if holding else 'clear',plan.danger,plan.anchor,
+            reason=('Retreat movement remains unverified; briefly holding position through the warning window.' if holding else
+                    'Old retreat ended; movement released to existing Auto. Forced return remains unverified.'),
+            party=plan.party,screen_to_map=plan.screen_to_map,purpose='wait')
+
+    def check_movement(self,plan,now,unverified_since,latest_confirmation=None):
+        """Retire an unsuccessful old route, without claiming the hazard safe."""
+        if self.phase!='escape':return plan
+        failed=(unverified_since is not None and self.phase_at is not None and unverified_since>=self.phase_at)
+        # An unavailable control or map may prevent the first input entirely.
+        # Apply the existing verification window to that unsent attempt, while
+        # already-started retreats retain their separate progress verification.
+        unstarted=(self.phase_at is not None and now-self.phase_at>=3 and
+                   (self.last_escape_input is None or self.last_escape_input<self.phase_at))
+        # Fresh unmapped evidence still vetoes cancellation, but cannot renew
+        # the old hazard's geometry or its own source timestamp by repetition.
+        recent=(latest_confirmation is not None and 0<=now-latest_confirmation<2.5)
+        if ((failed or unstarted) and self.warning_at is not None and
+                now-self.warning_at>=2.5 and not recent):
+            if self.steering_stopped_at is None:self.steering_stopped_at=now
+        return self.retreat_wait(plan,now) if self.steering_stopped_at is not None else plan
 
     def return_area_clear(self,image,view,observed,now):
         """Require visible, quiet ground at the old hazard, not just at the leader."""
@@ -193,8 +220,16 @@ class PositionController:
     def update(self,image,plan,view,now,warning_seen=None,observed_warning=None):
         if view is None or self.navigator is None:
             self.return_clear_since=None
-            return plan
+            return self.retreat_wait(plan,now) if self.steering_stopped_at is not None else plan
         confirmed=plan.state in ('candidate','blocked') and plan.danger.any()
+        observed_at=min(now,warning_seen) if warning_seen is not None else now
+        # Compare source times: a new flash may finish analysis after the old
+        # route is cancelled even though its pixels predate that cancellation.
+        if confirmed and self.steering_stopped_at is not None and observed_at<=self.warning_at:
+            return self.retreat_wait(plan,now)
+        # A retained mask is not a new cast and cannot restart an expired route.
+        if confirmed and self.warning_at is not None and observed_at<=self.warning_at and self.retreat_expired(now):
+            confirmed=False
         if not self.route_checked and not self.profile:
             if confirmed:
                 self.route_checked=True
@@ -213,13 +248,14 @@ class PositionController:
                 if prepared:self.prepared_profile=prepared
         if confirmed:
             self.return_clear_since=None
-            if self.phase!='escape' or self.retreat_expired(now):
+            if self.phase!='escape' or self.retreat_expired(now) or self.steering_stopped_at is not None:
                 self.phase_at=now;self.arrived_at=None;self.gather_at=None
                 self.escape_fallback=False;self.auto_goal=None
+                self.steering_stopped_at=None
             self.phase='escape'
             # Retained flicker evidence may steer through a brief off phase,
             # but must not restart the follower hold on every remembered frame.
-            self.warning_at=min(now,warning_seen) if warning_seen is not None else now
+            self.warning_at=observed_at
             self.hazard=plan.danger.copy();self.hazard_matrix=view.screen_to_map.copy()
             if self.auto_goal is None and plan.destination is not None:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
@@ -251,6 +287,8 @@ class PositionController:
                 self.phase_at=now;self.arrived_at=None;self.auto_goal=None
                 self.escape_fallback=False
                 self.fight_input_seconds=0.
+                self.steering_stopped_at=None
+        if self.steering_stopped_at is not None:return self.retreat_wait(plan,now)
         settled=(self.phase=='escape' and self.arrived_at is not None and now-self.arrived_at>1.2)
         if not confirmed and (settled or self.retreat_expired(now)):
             # Failure to see the old hazard clear blocks a forced return. It is

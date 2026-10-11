@@ -34,3 +34,21 @@ class MovementTests(unittest.TestCase):
     def test_no_alignment_means_no_camera_claim(self):
         verifier=MovementVerifier();verifier.started(plan(mapped=False),0)
         self.assertIsNone(verifier.pending)
+
+    def test_failure_stays_available_until_a_later_attempt_observes_progress(self):
+        verifier=MovementVerifier();verifier.started(plan(),10)
+        verifier.observe(plan(mapped=False),13.1)
+        self.assertEqual(verifier.unverified_since,10)
+        verifier.started(plan(),13.2)
+        self.assertEqual(verifier.unverified_since,10, 'Another command is not proof of movement')
+        verifier.observe(plan((30,0)),13.5)
+        self.assertEqual(verifier.unverified_since,10)
+        verifier.observe(plan((40,0)),13.7)
+        self.assertIsNone(verifier.unverified_since)
+
+    def test_fight_and_brief_wall_gathering_do_not_report_failed_escape(self):
+        for purpose in ('fight','gather'):
+            verifier=MovementVerifier();attempt=plan();attempt.purpose=purpose
+            verifier.started(attempt,10)
+            verifier.observe(attempt,13.1)
+            self.assertIsNone(verifier.unverified_since)

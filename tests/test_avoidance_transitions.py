@@ -8,7 +8,7 @@ import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -29,6 +29,11 @@ class RetreatWorld:
         self.case = case
         self.now = 10.
         self.warning = True
+        self.warning_confirmed = True
+        self.joystick_visible = True
+        self.motion_scale = 1.
+        self.mapped = True
+        self.floor_visible = True
         self.leader = np.array([390., 1735.])
         self.followers = [np.array([400., 1775.]), np.array([380., 1785.])]
         self.camera = np.array([0., 1000.])
@@ -73,6 +78,13 @@ class RetreatWorld:
     def unexpected_input(self, *args):
         self.case.fail('Retreat used a ground tap or an unheld swipe')
 
+    def use_source_confirmation(self, captured):
+        self.confirmation = captured
+        self.runner.warning_scanner = SimpleNamespace(
+            last_confirmation=lambda: self.confirmation,
+            evidence=lambda *args: (None, None), events=lambda: [],
+            set_reference=lambda *args: None, stats=lambda: {})
+
     def touch(self, action, x, y):
         self.touches.append((self.now, action, x, y))
         if action == 0:
@@ -88,9 +100,9 @@ class RetreatWorld:
     def advance(self, seconds=.2):
         # Honor the independent contact deadline even if the next frame stalls.
         moving = min(seconds, max(0., self.hold.deadline - self.now)) if self.hold.active else 0.
-        self.leader += self.direction * 100. * moving
+        self.leader += self.direction * 100. * moving * self.motion_scale
         for follower, speed in zip(self.followers, (90., 85.)):
-            follower += self.direction * speed * moving
+            follower += self.direction * speed * moving * self.motion_scale
         self.camera = np.array([0., 1000.]) + .4 * (self.leader - np.array([390., 1735.]))
         self.now += seconds
         self.hold.tick()
@@ -108,7 +120,8 @@ class RetreatWorld:
 
     def frame(self):
         image = Image.new('RGB', (780, 1387), (170, 160, 140))
-        image.paste(self.joystick, (300, 875))
+        if self.joystick_visible:
+            image.paste(self.joystick, (300, 875))
         background = np.asarray(image).copy()
         self.mask = np.zeros((1387, 780), np.uint8)
         left, top, right, bottom = np.rint(np.array(self.hazard_bounds) - np.tile(self.camera, 2)).astype(int)
@@ -122,7 +135,8 @@ class RetreatWorld:
         for x, y in (self.anchor, *self.party):
             draw.ellipse((x - 3, y - 3, x + 3, y + 3), fill=(30, 210, 240))
         matrix = np.float64([[1, 0, self.camera[0]], [0, 1, self.camera[1]]])
-        self.observer.current_view = MapView(matrix, self.walkable, 30, 0., background)
+        self.observer.current_view = (MapView(matrix, self.walkable, 30, 0.,
+            background if self.floor_visible else None) if self.mapped else None)
         self.observer.raw_warning = self.mask
         return image
 
@@ -130,9 +144,13 @@ class RetreatWorld:
         x, y = self.anchor
         threatened = bool(self.mask[y, x])
         danger = self.mask if threatened else np.zeros_like(self.mask)
-        return DodgePlan('candidate' if threatened else 'clear', danger, self.anchor,
-            (x, y - 300) if threatened else None, party=self.party,
-            mapped_ground=self.walkable, screen_to_map=self.observer.current_view.screen_to_map,
+        state = ('candidate' if self.warning_confirmed else 'checking') if threatened else 'clear'
+        if state == 'candidate' and not self.mapped:
+            state = 'blocked'  # Confirmed danger cannot supply an unregistered route.
+        return DodgePlan(state, danger, self.anchor,
+            (x, y - 300) if state == 'candidate' else None, party=self.party,
+            mapped_ground=self.walkable if self.mapped else None,
+            screen_to_map=self.observer.current_view.screen_to_map if self.mapped else None,
             leader_verified=True)
 
     def step(self, age=0.):
@@ -148,6 +166,290 @@ class RetreatWorld:
 
 
 class AvoidanceTransitionTests(unittest.TestCase):
+    def test_unstarted_retreat_retries_before_bound_but_not_after_late_map_restoration(self):
+        for restored_at, should_start in ((12.9, True), (13.4, False)):
+            with self.subTest(restored_at=restored_at):
+                world = RetreatWorld(self)
+                world.floor_visible = False
+                world.joystick_visible = False
+                world.use_source_confirmation(10.)
+                world.step()
+                self.assertEqual(world.touches, [], 'Missing joystick must withhold the first contact')
+                self.assertEqual(world.runner.positioning.phase, 'escape')
+                self.assertIsNone(world.runner.movement.pending)
+
+                world.warning = False
+                world.mapped = False
+                world.advance(restored_at - world.now - .2)
+                world.step()
+                world.mapped = True
+                world.joystick_visible = True
+                world.advance(.2)
+                restored = world.step()
+                position = world.runner.positioning
+                if should_start:
+                    self.assertIsNotNone(restored.destination)
+                    self.assertGreater(np.linalg.norm(world.direction), 0.)
+                    self.assertIsNone(position.steering_stopped_at)
+                else:
+                    self.assertIsNone(restored.destination, 'Restored map started an expired, never-sent retreat')
+                    self.assertEqual(world.touches, [])
+                    self.assertIsNotNone(position.steering_stopped_at)
+                    self.assertIsNone(position.last_escape_input)
+                    self.assertEqual(position.phase, 'escape', 'Cancellation is not proof of quiet ground')
+                    # A new source, unlike map recovery alone, can rearm escape.
+                    world.warning = True
+                    world.advance(.1)
+                    world.confirmation = world.now
+                    renewed = world.step()
+                    self.assertIsNotNone(renewed.destination)
+                    self.assertGreater(np.linalg.norm(world.direction), 0.)
+
+    def test_new_unmapped_confirmation_vetoes_no_start_cancellation_without_renewing_old_hazard(self):
+        world = RetreatWorld(self)
+        world.floor_visible = False
+        world.joystick_visible = False
+        world.use_source_confirmation(10.)
+        world.step()
+        position = world.runner.positioning
+        old_hazard = position.hazard.copy()
+        world.mapped = False
+        world.advance(3.4)
+        world.confirmation = 13.1
+        world.step()
+        self.assertIsNone(position.steering_stopped_at)
+        self.assertEqual(position.warning_at, 10., 'Unmapped evidence must not renew the old hazard geometry')
+        np.testing.assert_array_equal(position.hazard, old_hazard)
+
+        # A repeat of the independently confirmed source remains recent for
+        # its existing window; consuming it again cannot reset that window.
+        world.advance(.4)
+        world.step()
+        self.assertIsNone(position.steering_stopped_at)
+        world.warning = False
+        world.advance(1.1)
+        world.step()
+        self.assertIsNone(position.steering_stopped_at)
+        world.advance(.9)
+        world.step()
+        self.assertIsNotNone(position.steering_stopped_at)
+        self.assertEqual(position.warning_at, 10.)
+        world.mapped = True
+        world.joystick_visible = True
+        world.advance(.2)
+        restored = world.step()
+        self.assertIsNone(restored.destination)
+        self.assertEqual(world.touches, [])
+
+    def test_accepted_ground_escape_is_recorded_once_and_not_cancelled_as_never_started(self):
+        world = RetreatWorld(self)
+        world.use_source_confirmation(10.)
+        runner = world.runner
+        runner.cfg['avoidance_input'] = 'Ground taps'
+        runner.held_joystick = None
+        runner.positioning.gather_enabled = False
+        taps = []
+
+        def tap(x, y):
+            taps.append((world.now, x, y))
+            target = np.array([x, y]) + world.camera
+            vector = target - world.leader
+            vector /= np.linalg.norm(vector)
+            world.leader += vector * 20.
+            for follower in world.followers:
+                follower += vector * 16.
+            world.camera = np.array([0., 1000.]) + .4 * (world.leader - np.array([390., 1735.]))
+
+        runner.adb.tap = tap
+        with patch.object(runner.positioning, 'input_sent', wraps=runner.positioning.input_sent) as accepted:
+            world.step()
+            self.assertEqual(len(taps), 2)
+            accepted.assert_called_once()
+        self.assertEqual(runner.positioning.last_escape_input, 10.)
+
+        # The actual taps change leader/camera positions, allowing the real
+        # verifier to observe progress on two fresh frames before its timeout.
+        world.warning = False
+        for _ in range(2):
+            world.advance(.2)
+            world.step()
+        self.assertTrue(any('Movement observed:' in str(item) for item in world.logs))
+        self.assertIsNone(runner.movement.unverified_since)
+        world.advance(2.9)
+        continued = world.step()
+        self.assertIsNotNone(continued.destination)
+        self.assertGreater(len(taps), 2)
+        self.assertIsNone(runner.positioning.steering_stopped_at)
+
+    def test_delayed_new_confirmation_restarts_cancelled_retreat_after_map_returns(self):
+        for outage in (False, True):
+            with self.subTest(map_outage=outage):
+                world = RetreatWorld(self)
+                world.motion_scale = 0.
+                world.floor_visible = False
+                # Source capture and runner consumption are independent. The
+                # scanner publishes this known geometry; the real Runner,
+                # MovementVerifier and positioning decide whether to steer.
+                confirmation = 10.
+                world.runner.warning_scanner = SimpleNamespace(
+                    last_confirmation=lambda: confirmation,
+                    evidence=lambda *args: (None, None), events=lambda: [],
+                    set_reference=lambda *args: None, stats=lambda: {})
+                world.step()
+                self.assertGreater(np.linalg.norm(world.direction), 0.)
+
+                world.warning = False
+                world.mapped = not outage
+                world.advance(3.4)
+                stopped = world.step(age=.3)  # Quiet source 13.1, consumed 13.4.
+                position = world.runner.positioning
+                self.assertEqual(stopped.state, 'holding')
+                self.assertAlmostEqual(position.steering_stopped_at, 13.4)
+                self.assertEqual(position.warning_at, 10.)
+                np.testing.assert_allclose(world.direction, 0.)
+
+                # A new flash captured before cancellation finishes analysis
+                # afterwards. Map restoration must not turn this fresh warning
+                # into the cancelled route's old evidence.
+                confirmation = 13.3
+                world.warning = True
+                world.mapped = True
+                world.advance(.1)
+                fresh = world.step(age=.2)  # New source 13.3, consumed 13.5.
+                self.assertIsNotNone(fresh.destination)
+                self.assertGreater(np.linalg.norm(world.direction), 0.)
+                self.assertIsNone(position.steering_stopped_at)
+                self.assertAlmostEqual(position.warning_at, 13.3)
+                self.assertAlmostEqual(position.phase_at, 13.5)
+
+                # Camera-corrected copies of that same flash may sustain this
+                # attempt, but must not renew its confirmation or start time.
+                for _ in range(3):
+                    world.advance(.2)
+                    world.step()
+                    self.assertAlmostEqual(position.warning_at, 13.3)
+                    self.assertAlmostEqual(position.phase_at, 13.5)
+
+    def test_failed_retreat_cannot_hide_checking_warning_from_skull_inspection(self):
+        world = RetreatWorld(self)
+        world.motion_scale = 0.
+        world.floor_visible = False
+        world.step()
+        world.warning = False
+        for _ in range(17):
+            world.advance()
+            world.step()
+        self.assertIsNotNone(world.runner.positioning.steering_stopped_at)
+        world.advance(6.)
+        self.assertFalse(world.hold.active)
+
+        # The old cast has expired, but a new raw warning is still being
+        # checked while localization is absent. This is not quiet evidence.
+        world.warning = True
+        world.warning_confirmed = False
+        world.mapped = False
+        world.observer.confirmed_at = None
+        runner = world.runner
+        runner.cfg.update(mode='Detect completion', max_wait=100)
+        policy = runner.panel_policy
+        policy.changed(True, world.now)
+        policy.boss_seen = True
+        policy.boss_absent_since = world.now - 7.
+        runner.toggle_boss_panel = Mock(return_value=False)
+        runner.wait_combat_frame = world.control.check
+        stop_at = world.now + 4.2
+
+        def screen():
+            world.advance()
+            if world.now >= stop_at:
+                world.control.stop.set()
+                world.check()
+            image = world.frame()
+            runner.capture_started = world.now
+            runner.last_image = image
+            return image
+
+        runner.screen = screen
+        # Perception supplies the absent HUD and fresh warning frames. The
+        # real combat loop, retreat handoff, and PanelPolicy decide inspection.
+        with patch('legion.engine.time.monotonic', side_effect=lambda: world.now), \
+                patch('legion.engine.boss_bar', return_value=False), \
+                patch('legion.preclear.enemy_bars', return_value=0):
+            with self.assertRaises(Stopped):
+                runner.wait_with_avoidance(0)
+        runner.toggle_boss_panel.assert_not_called()
+        self.assertEqual(runner.last_warning_state, 'checking')
+        self.assertIsNone(policy.inspection_quiet_since)
+        self.assertFalse(world.hold.active)
+
+    def test_failed_retreat_stops_old_direction_and_does_not_resume_after_map_returns(self):
+        for outage in (False, True):
+            with self.subTest(map_outage=outage):
+                world = RetreatWorld(self)
+                # An ignored joystick command or an unregistered map cannot
+                # establish progress. Covered old ground cannot prove safety.
+                world.motion_scale = 0.
+                world.floor_visible = False
+                world.step()
+                self.assertTrue(world.hold.active)
+                self.assertGreater(np.linalg.norm(world.direction), 0.)
+                world.warning = False
+                world.mapped = not outage
+                for _ in range(17):
+                    world.advance()
+                    plan = world.step()
+                self.assertTrue(any('Movement unverified' in str(x) for x in world.logs))
+                if outage:
+                    world.mapped = True
+                    world.advance()
+                    plan = world.step()
+                self.assertIsNone(plan.destination, 'A failed attempt kept chasing its remembered destination')
+                self.assertEqual(plan.state, 'holding')
+                self.assertTrue(world.hold.active, 'Uncertain old ground still needs the bounded centre hold')
+                np.testing.assert_allclose(world.direction, 0.)
+
+                # Restored localization/input responsiveness must not rearm
+                # the failed goal. Release uses the pre-existing hold bound.
+                world.mapped = True
+                world.motion_scale = 1.
+                stopped_at = world.leader.copy()
+                while world.now < 18.2:
+                    world.advance()
+                    plan = world.step()
+                    self.assertIsNone(plan.destination)
+                    self.assertNotEqual(plan.purpose, 'fight')
+                    np.testing.assert_allclose(world.leader, stopped_at)
+                self.assertFalse(world.hold.active)
+                self.assertEqual(world.runner.positioning.phase, 'escape')
+                self.assertFalse(world.formation_clear(), 'The test must not confuse release with safety proof')
+
+                # A genuinely new cast can start another bounded attempt.
+                world.warning = True
+                world.advance()
+                plan = world.step()
+                self.assertIsNotNone(plan.destination)
+                self.assertGreater(np.linalg.norm(world.direction), 0.)
+
+    def test_failed_movement_does_not_cancel_active_or_briefly_flashing_warning(self):
+        world = RetreatWorld(self)
+        world.motion_scale = 0.
+        world.floor_visible = False
+        for _ in range(18):
+            world.step()
+            self.assertGreater(np.linalg.norm(world.direction), 0.)
+            world.advance()
+        self.assertTrue(any('Movement unverified' in str(x) for x in world.logs))
+        for _ in range(2):
+            world.warning = False
+            for _ in range(4):
+                world.step()
+                self.assertGreater(np.linalg.norm(world.direction), 0.)
+                world.advance()
+            world.warning = True
+            world.step()
+            self.assertGreater(np.linalg.norm(world.direction), 0.)
+            world.advance()
+
     def test_retreat_responds_to_lagging_party_and_releases_after_fresh_quiet_ground(self):
         world = RetreatWorld(self)
         leader_clear_while_followers_threatened = False

@@ -12848,5 +12848,238 @@
       "Measure detection-to-dispatch latency and repeat Ed Van timing under matched conditions; keep the existing timing target.",
       "Re-run the full repeated baseline/candidate comparison after focused changes, then package only if all gates pass."
     ]
+  },
+  "offline_reliability_followup_2026_10_10": {
+    "status": "Unreleased; installed 0.3.0rc53 unchanged. No app restart, live input, dungeon entry, or ticket spend.",
+    "runtime_sha256": "6b33115558ca93991b12d3325ec2097ef18b11e39ab7af0cd6dd8e190a8ca622",
+    "harness_sha256": "ade3f4244b74ee19cac86bc798c700694da775afcb45df4505078da30b055b0d",
+    "unit_suite": {
+      "tests": 657,
+      "seconds": 350.791,
+      "result": "PASS",
+      "evidence": {
+        "path": "test-output/reliability-next/final-unit-tests.txt",
+        "sha256": "35fe29a720f35d5f8047f67e38cf78457293c60619f426d0ed8a4a9d16e6a7fc"
+      }
+    },
+    "changes": [
+      "Retire unsuccessful old retreats using existing movement-failure and warning-age bounds; preserve checking warnings so DG Goal cannot reopen during uncertain danger.",
+      "Treat verified DG Goal layout changes as fresh-frame deferrals, retaining hard resolution/scene guards and releasing held input.",
+      "Consume detailed worker evidence completed during quick scanning without changing its original source timestamp or expiry; allow independent non-wide floor work during the quick scan.",
+      "Reuse an immutable frame registration mask within one camera alignment instead of repeating its HUD check.",
+      "Persist failed-movement and positioning timestamps across retries; record low-overhead observation-phase timings.",
+      "Revalidate free or permitted one-DG-ticket chest Open immediately before input. Every pause request has a generation, including pause/resume entirely within capture or validation.",
+      "Record replay movement purpose synchronously at dispatch; watchdog cleanup cannot relabel an earlier movement.",
+      "Reject the reproduced compact Zarcal attack arc from the immediate character-centered rim shortcut, preserving recorded positive worker fixtures.",
+      "Compare delayed new confirmation capture time against the cancelled route last confirmation, not its later processing-time cancellation.",
+      "Bound a never-started retreat by the existing three-second verification window when no fresh warning remains; record an accepted ground input before the second tap can be interrupted."
+    ],
+    "controller_evidence": [
+      "Actual Runner and PanelPolicy with ignored movement, map loss/restoration, a new warning, slow followers, and a warning-checking state after retreat expiry.",
+      "Actual run/start_encounter/wait_for_boss cleanup/collect_solo_chest through consecutive skull checks, joystick release, delayed ticket reward, failed panel restore and freshly validated next Go. Perception and game transitions are simulated.",
+      "Real pause event set/clear inside validation forces another reading even when paused_seconds remains zero. Fault injection with constant pause generation reproduced stale dispatch.",
+      "Changed free/ticket costs and revoked ticket permission cannot use a stale Open; opened and awaiting_reward are only set after accepted input."
+    ],
+    "focused_comparison": {
+      "scope": "Diagnostic subset: six cases, one trial per runtime, before final loot/diagnostic/mask-reuse edits; not final release evidence.",
+      "candidate": {
+        "path": "test-output/reliability-next/candidate-focus/summary.json",
+        "sha256": "dc0eb5ebd6068d30c7c6d0d07d2ac75c609918544d17be43e372e627933e947b"
+      },
+      "baseline": {
+        "path": "test-output/reliability-next/baseline-focus/summary.json",
+        "sha256": "fade8892fb85db5e9bdbc7df703576e7613edaeb3e6789c7a144dfb01aef232d"
+      },
+      "candidate_passes": 0,
+      "baseline_passes": 0,
+      "comparison": {
+        "regressions": [
+          {
+            "case": "saris-oct7",
+            "trial": 1,
+            "reasons": [
+              "First directional response over 150 ms later; repeat to assess scheduling variation"
+            ]
+          }
+        ],
+        "baseline_runtime": "e54a4fc56070f862c28c321ff444dc078fe7fe4c4ee7c0c7d57d87df34f8edf2"
+      },
+      "candidate_outside_window_seconds": 0.8720000000204777,
+      "baseline_outside_window_seconds": 3.9139999997801738
+    },
+    "scheduling_isolation": {
+      "scope": "A1/B1/A2/B2/A3/B3 fresh processes and independent frozen runtimes; B removes only early floor submission.",
+      "evidence": {
+        "path": "test-output/reliability-next/floor-schedule-ab-retry/diagnostic-comparison.json",
+        "sha256": "dc66ccd65931178f5ca437857a9fa400fde93fe389b5522ab465d667bb29c140"
+      },
+      "paired_dispatch_B_minus_A": [
+        {
+          "trial": 1,
+          "B_minus_A": {
+            "first_directional_input": 0.0,
+            "first_confirmed_source": 0.0,
+            "processing": 0.062
+          }
+        },
+        {
+          "trial": 2,
+          "B_minus_A": {
+            "first_directional_input": 0.016,
+            "first_confirmed_source": 0.066667,
+            "processing": -0.048
+          }
+        },
+        {
+          "trial": 3,
+          "B_minus_A": {
+            "first_directional_input": -0.016,
+            "first_confirmed_source": -0.066667,
+            "processing": 0.001
+          }
+        }
+      ],
+      "median_dispatch_B_minus_A": 0.0,
+      "conclusion": "No consistent benefit from reverting earlier floor submission; all six still failed the conservative half-second target.",
+      "failed_setup_preserved": "The first isolated experiment replayed A1 but its scoring parent could not import legion. It was rejected, retained, and replaced by a new folder with exact-snapshot PYTHONPATH; no provenance check was relaxed."
+    },
+    "recorded_false_positive": {
+      "failed_check": {
+        "path": "test-output/reliability-next/final-quiet/summary.json",
+        "sha256": "01514089904a6d0dbd53c87a0189dcedf8e73ca2ac8862a18e8e786a62d9a7b6"
+      },
+      "failed_cases": [
+        "zarcal-quiet-oct10"
+      ],
+      "cause": "A detailed wide worker promoted a compact red and white Zarcal attack arc using the broad character-center shortcut.",
+      "regression": "Recorded exact worker input fails before the correction and passes after; six positive wide-worker fixtures retain first-observation confirmation.",
+      "corrected_repeated": {
+        "path": "test-output/reliability-next/corrected-quiet/summary.json",
+        "sha256": "186f2d865f539e03b5bf15e0865f0f5fb84ddc0bdb589ec5ed5988e9f6d61f99"
+      },
+      "corrected_passes": 6,
+      "corrected_total": 6,
+      "scope": "Three repeats of both quiet cases after detector correction, before subsequent controller delayed-confirmation fix. Source unchanged within this run."
+    },
+    "earlier_focused_checks": {
+      "evidence": {
+        "path": "test-output/reliability-next/final-focused/summary.json",
+        "sha256": "a15cc91fe8c442c394fac477b0aba0da0e5395aea34deeeba6c48c746c1b9d51"
+      },
+      "passed": 2,
+      "total": 4,
+      "repeats": 1,
+      "scope": "Before never-started retreat expiry and onset pruning. Ed Van missed its first response and later dispatched an old route outside the window, motivating the controller regression fix. This failed check is retained."
+    },
+    "onset_pruning": {
+      "evidence": {
+        "path": "test-output/reliability-next/ring-pruning-parity-benchmark-r2.json",
+        "sha256": "e4328c67b96f164458af4061c312d9848a985d2ad600b9e19fab3a48b3746f9b"
+      },
+      "exact_cases": 126,
+      "sequence_frames": 26,
+      "production_equivalence": {
+        "path": "test-output/reliability-next/ring-pruning-production-verification.json",
+        "sha256": "13b7417daefb9d3fb8cb1709499ae3122c1763c72b0ab2e1b92b49ea7f6069b5"
+      },
+      "previous_runtime": {
+        "path": "test-output/reliability-next/pre-pruning-runtime-snapshot.json",
+        "sha256": "1a2be27d798c37797a51c985fce9810ae08c5cc2e5fc783f330e19979203d772"
+      },
+      "disposition": "Rejected from production after repeated whole-loop replays. Exact pre-pruning avoidance.py restored; recorded output tests retained. No claim that the microbenchmark improvement improves live response.",
+      "scope": "Isolated baseline/candidate functions. Identical rings, onset proposals and arc outputs; warmed alternating leaf timings. These microbenchmarks do not prove a real-time response improvement."
+    },
+    "final_focused_checks": {
+      "evidence": {
+        "path": "test-output/reliability-next/pruning-baseline/summary.json",
+        "sha256": "c645707a5141f762aaf68b58d82bc662bfa62ae0ddf24988d6da81f501836364"
+      },
+      "passed": 6,
+      "total": 12,
+      "repeats": 3,
+      "scope": "The final runtime exactly matches this frozen pre-pruning runtime. Three repeats each of positive Saris and Ed Van plus quiet Kaelthar and Zarcal. Diagnostic subset, not a release report."
+    },
+    "rejected_pruning_comparison": {
+      "evidence": {
+        "path": "test-output/reliability-next/pruning-current/summary.json",
+        "sha256": "75c69d705cae39495dadf0c9ea9832f637c132028b3454e18165041795fb5caa"
+      },
+      "baseline": {
+        "path": "test-output/reliability-next/pruning-baseline/summary.json",
+        "sha256": "c645707a5141f762aaf68b58d82bc662bfa62ae0ddf24988d6da81f501836364"
+      },
+      "passed": 6,
+      "total": 12,
+      "repeats": 3,
+      "comparison": {
+        "regressions": [
+          {
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "reasons": [
+              "First directional response over 150 ms later; repeat to assess scheduling variation",
+              "First directional response over 150 ms later; repeat to assess scheduling variation"
+            ]
+          },
+          {
+            "case": "ed-van-oct7",
+            "trial": 2,
+            "reasons": [
+              "Previously observed response missing"
+            ]
+          },
+          {
+            "case": "ed-van-oct7",
+            "trial": 3,
+            "reasons": [
+              "First directional response over 150 ms later; repeat to assess scheduling variation"
+            ]
+          }
+        ],
+        "baseline_runtime": "6b33115558ca93991b12d3325ec2097ef18b11e39ab7af0cd6dd8e190a8ca622"
+      },
+      "baseline_first_warning_miss": "Ed Van pre-pruning trial 3 has no confirmed first-episode warning and no retreat phase. This is an upstream detection miss; neither gesture refusal nor the never-started retreat bound explains it.",
+      "candidate_first_warning_miss": "Ed Van candidate trial 2 likewise has no confirmed first-episode warning and no retreat phase. Its first confirmed candidate belongs to the second cast. The saved JSON cannot identify the first cast scanner rejection reason.",
+      "scope": "Matched frozen pre-pruning runtime and rejected optimization, positive Saris and Ed Van plus quiet Kaelthar and Zarcal clips. Same harness, recordings and capture profile. Diagnostic subset, not a release report."
+    },
+    "instrumented_edvan": {
+      "evidence": {
+        "path": "test-output/reliability-next/profile-edvan/profile.json",
+        "sha256": "5edc65e0d40a344603cd0b01177f5bea0ebe5fdcccfc0b17913605247ebd04c4"
+      },
+      "completed": true,
+      "observations": 330,
+      "source_unchanged": true,
+      "runtime_sha256": "fdaf11d417e9a93708b4f90a3cdcbb660885a9066058e5d884a3ac6d70b27a68",
+      "scope": "Earlier runtime before compact rim and delayed-confirmation fixes. Extra instrumentation changes timing. Diagnostic attribution only, excluded from release acceptance."
+    },
+    "instrumented_scanner": {
+      "evidence": {
+        "path": "test-output/reliability-next/scanner-profile-edvan/scanner-profile.json",
+        "sha256": "b636c29819859bc3ccbf1bc3ba887aa7840ac6806d58367dfb3ffef842dba1ff"
+      },
+      "runtime_sha256": "923073409fd1b40696e1aa60f013aa4426b38898b46ffc1786ca9ef95cf1aed9",
+      "completed": true,
+      "source_unchanged": true,
+      "events": 10089,
+      "dropped_events": 0,
+      "helper_metadata_errors": 174,
+      "qualification": "Helper metadata collection assumed registered arguments on the unregistered quick fallback. Those helper errors occurred outside the bounded 45.8-47.7 second input window; no production detector exception or dropped trace event occurred. The helper was repaired afterward, not rerun. Instrumentation changes timing and is excluded from acceptance.",
+      "exact_inputs": {
+        "path": "test-output/reliability-next/scanner-profile-edvan/evidence/index.json",
+        "sha256": "2903a0db1d07ea403680c09385578bbc68306b7160a31fbb34cc48b2a5dd76cc"
+      },
+      "predicate_check": {
+        "path": "test-output/reliability-next/edvan-predicates-all-prepared.json",
+        "sha256": "df51ad221defa5849dcd84396ab989badd0ed96ef1d2e0e15a353489c63e6931"
+      },
+      "finding": "Saved leaf calls reproduce. Evaluating every prepared frame can confirm Ed Van at 46.533 with unchanged rules; this is counterfactual detector availability, not measured live reaction. The instrumented run skipped useful preceding observations; evaluating every prepared frame reconstructs denser temporal evidence, including adjacent-frame registration for frames the scanner did not select. This does not isolate ring cost from scheduling or instrumentation."
+    },
+    "limitations": [
+      "Reaction timing remains outside the half-second criterion. The earlier focused Ragmar check included movement outside its annotated warning window and was not rerun after subsequent controller edits. No full repeated release comparison passed.",
+      "Fixed videos do not react to inputs and cannot verify Android response, follower clearance, health outcomes, or whole-dungeon success.",
+      "Focused recorded checks and simulated controller transitions are limited evidence. The mandatory complete three-repeat release gate remains unchanged.",
+      "No package or installation was produced; the private repository contains unreleased source changes."
+    ]
   }
 }

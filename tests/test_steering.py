@@ -178,14 +178,53 @@ class RunnerSteeringTests(unittest.TestCase):
                 with self.assertRaises(RunError):r.refresh_warning_frame(self.old)
                 r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
                 r.ensure_combat_screen.side_effect=lambda image:setattr(r.panel_policy,'hidden',True)
-                with self.assertRaises(RunError):r.refresh_warning_frame(self.old)
+                self.assertIsNone(r.refresh_warning_frame(self.old))
                 r.held_joystick.release.assert_called_once();r.held_joystick.reset_mock()
+                self.assertEqual(r.capture_started,10.25)
             r.live_capture.latest.return_value=(Image.new('RGB',(900,1600)),10.25)
+            r.capture_started=10.
+            r.fast_map_view=self.view;r.fast_warning_mask=self.plan.danger
             with self.assertRaises(SetupError):r.refresh_warning_frame(self.old)
             r.live_capture.latest.return_value=None
             self.assertIs(r.refresh_warning_frame(self.old),self.old)
         self.assertEqual(r.capture_started,10.)
         r.held_joystick.steer.assert_not_called()
+
+    def test_layout_transition_discards_plan_without_slow_stage_recovery(self):
+        from unittest.mock import patch
+        r=self.runner;r.fast_map_view=self.view;r.fast_warning_mask=self.plan.danger
+        r.cfg['avoidance_input']='Joystick drag'
+        r.warning_observed_at=9.9;r.last_video_frame=10.;r.last_scan_frame=10.
+        r.ensure_combat_screen.side_effect=lambda image:setattr(r.panel_policy,'hidden',True)
+        r.avoidance.update=Mock();r.record_warning=Mock()
+        with patch('legion.engine.time.monotonic',return_value=10.4),patch('legion.defeat.defeat_screen',return_value=None):
+            plan=r.observe_warning(self.old)
+        self.assertEqual(plan.state,'checking')
+        self.assertIn('layout changed',plan.reason)
+        self.assertEqual(r.capture_started,10.25)
+        self.assertIs(r.last_image,self.fresh)
+        self.assertEqual(r.last_scan_frame,10.25)
+        self.assertIsNone(r.fast_warning_mask);self.assertIsNone(r.fast_map_view)
+        self.assertEqual(r.warning_observed_at,9.9)
+        r.avoidance.update.assert_not_called()
+        r.held_joystick.release.assert_called_once()
+        r.held_joystick.steer.assert_not_called()
+        self.assertEqual(r.record_warning.call_args.args[-1],0)
+        self.assertFalse(r.control.waits)
+
+        # A new registered observation can resume immediately. The discarded
+        # layout-change plan never gets sent, and no stage-recovery sleep runs.
+        r.fast_map_view=self.view;r.fast_warning_mask=self.plan.danger
+        r.capture_started=10.32;r.combat_checked_image=self.fresh
+        r.avoidance.update.return_value=self.plan
+        with patch('legion.engine.time.monotonic',return_value=10.5), \
+                patch('legion.engine.escape_gesture',return_value=(390,965,440,920,300)):
+            resumed=r.observe_warning(self.fresh)
+        self.assertEqual(resumed.state,'candidate')
+        r.held_joystick.steer.assert_called_once()
+        self.assertEqual(r.held_joystick.steer.call_args.args[2],10.32)
+        self.assertEqual(r.record_warning.call_args.args[-1],1)
+        self.assertFalse(r.control.waits)
 
     def test_refresh_preserves_source_time_and_never_rewinds_scanner_cursor(self):
         from unittest.mock import patch

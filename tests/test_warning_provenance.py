@@ -139,6 +139,7 @@ class WarningProvenanceTests(unittest.TestCase):
         image,view=mapped_scene()
         warning=image.copy();ImageDraw.Draw(warning).rectangle((330,610,490,810),fill=(200,80,110))
         frames=queue.Queue();finished=queue.Queue();blocked=threading.Event();release=threading.Event()
+        second_release=threading.Event()
         class Capture:
             def latest(self,**kwargs):
                 try:return frames.get_nowait()
@@ -149,6 +150,10 @@ class WarningProvenanceTests(unittest.TestCase):
         jobs=[]
         def floor_job(*args,**kwargs):
             jobs.append(args[5])
+            if len(jobs)==2:
+                # Force the delayed-result case even when floor work overlaps
+                # this frame's quick scan and could otherwise publish at once.
+                if not second_release.wait(3):raise RuntimeError('test did not release the second floor result')
             if len(jobs)==3:
                 blocked.set()
                 if not release.wait(3):raise RuntimeError('test did not release the floor worker')
@@ -162,7 +167,7 @@ class WarningProvenanceTests(unittest.TestCase):
         try:
             with patch.object(scanner.detector.floor,'observe',side_effect=floor_job):
                 publish(10);self.assertEqual(finished.get(timeout=2).captured,10)
-                publish(10.08);result=finished.get(timeout=2)
+                publish(10.08);second_release.set();result=finished.get(timeout=2)
                 self.assertTrue(result.mask.any());self.assertIn('floor',result.sources)
                 first=publish(10.16)
                 self.assertTrue(blocked.wait(2))
@@ -181,7 +186,7 @@ class WarningProvenanceTests(unittest.TestCase):
                 self.assertIsNone(publish(11.281).mask)
                 self.assertEqual(jobs,[10,10.08,10.16])
         finally:
-            release.set();scanner.close()
+            second_release.set();release.set();scanner.close()
         self.assertIsNone(scanner.error)
         self.assertFalse(scanner.thread.is_alive())
 

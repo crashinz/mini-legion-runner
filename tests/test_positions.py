@@ -78,6 +78,30 @@ class PositionTests(unittest.TestCase):
             controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,t,warning_seen=t)
             self.assertFalse(controller.retreat_expired(t,hold=True))
 
+    def test_retained_warning_cannot_restart_expired_escape(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        warning=DodgePlan('candidate',danger,(500,600),(200,500))
+        controller.update(image,warning,view,0,warning_seen=0)
+        for t in (6,8,9):
+            result=controller.update(image,warning,view,t,warning_seen=0,observed_warning=danger)
+            self.assertIsNone(result.destination)
+            self.assertEqual(controller.phase_at,0)
+        self.assertEqual(result.state,'clear')
+        controller.update(image,warning,view,9.2,warning_seen=9.2)
+        self.assertEqual(controller.phase_at,9.2)
+
+    def test_old_failure_and_brief_gathering_cannot_cancel_current_cast(self):
+        image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
+        controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
+        warning=DodgePlan('candidate',danger,(500,600),(200,500))
+        current=controller.update(image,warning,view,10,warning_seen=10)
+        controller.input_sent(current,10)  # This cast started; only the previous cast failed.
+        self.assertIs(controller.check_movement(current,13.2,2),current)
+        gathering=DodgePlan('candidate',danger,(200,500),(200,500),purpose='gather')
+        controller.warning_at=13
+        self.assertIs(controller.check_movement(gathering,13.2,10),gathering)
+
     def test_arrival_stays_complete_when_character_drifts_outside_arrival_radius(self):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
         controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})

@@ -183,7 +183,9 @@ class ReplayCapture:
 
 
 class RecordedDevice:
-    def __init__(self,capture):self.capture=capture;self.taps=[];self.swipes=[];self.inputs=[]
+    def __init__(self,capture):
+        self.capture=capture;self.taps=[];self.swipes=[];self.inputs=[]
+        self.dispatch_metadata={}
     def screenshot(self):
         deadline=time.monotonic()+2
         while time.monotonic()<deadline:
@@ -194,12 +196,38 @@ class RecordedDevice:
         raise RuntimeError('Recording feed starved; replay incomplete')
     screenshot_raw=screenshot
     def tap(self,x,y):
-        row=dict(seconds=time.monotonic()-self.capture.started,x=x,y=y,kind='tap')
+        row=dict(seconds=time.monotonic()-self.capture.started,x=x,y=y,kind='tap',**self.dispatch_metadata)
         self.taps.append(row);self.inputs.append(row)
     def swipe(self,x1,y1,x2,y2,duration):
-        row=dict(seconds=time.monotonic()-self.capture.started,x1=x1,y1=y1,x2=x2,y2=y2,duration=duration,kind='joystick')
+        row=dict(seconds=time.monotonic()-self.capture.started,x1=x1,y1=y1,x2=x2,y2=y2,duration=duration,kind='joystick',**self.dispatch_metadata)
         self.swipes.append(row);self.inputs.append(row)
         time.sleep(duration/1000)  # Model the bounded input command, never send it.
+
+
+def attribute_movement_dispatches(runner,device):
+    """Snapshot accepted tap/swipe purpose before dispatch, only during this observation."""
+    observe=runner.observe_warning;points=runner.dodging.points
+    missing=object()
+    prior_observe=vars(runner).get('observe_warning',missing)
+    prior_points=vars(runner.dodging).get('points',missing)
+    def planned_points(image,plan,*args,**kwargs):
+        result=points(image,plan,*args,**kwargs)
+        device.dispatch_metadata={'purpose':plan.purpose} if result else {}
+        return result
+    def observed(image):
+        device.dispatch_metadata={}
+        try:return observe(image)
+        finally:device.dispatch_metadata={}
+    runner.dodging.points=planned_points
+    runner.observe_warning=observed
+    def restore():
+        # Restore instance overrides, or class lookup without a bound-method cycle.
+        if prior_points is missing:del runner.dodging.points
+        else:runner.dodging.points=prior_points
+        if prior_observe is missing:del runner.observe_warning
+        else:runner.observe_warning=prior_observe
+        device.dispatch_metadata={}
+    return restore
 
 
 def directional_intervals(inputs):
@@ -232,7 +260,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         from legion.held_joystick import HeldJoystick
         def contact(action,x,y):
             device.inputs.append(dict(seconds=time.monotonic()-capture.started,x=x,y=y,
-                                      action=action,kind='joystick_contact'))
+                                      action=action,kind='joystick_contact',purpose=runner.held_joystick.purpose))
         capture.joystick_touch=contact
         runner.held_joystick=HeldJoystick(capture,runner.control)
     runner.positioning=PositionController(cfg['panel'],runner.avoidance.navigator)
@@ -243,8 +271,6 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
         runner.diagnostics=FightDiagnostics(output/'live-diagnostics',boss_index+1)
     def record(image,plan,processing,sent):
         if live_diagnostics:production_record(image,plan,processing,sent)
-        for action in device.inputs[-sent:] if sent else ():
-            action['purpose']=plan.purpose
         checks.append(dict(seconds=runner.capture_started-capture.started,state=plan.state,
             reason=plan.reason,destination=plan.destination,inputs=sent,input_kind=runner.last_input_kind,
             taps=sent if runner.last_input_kind=='tap' else 0,drags=sent if runner.last_input_kind=='joystick' else 0,processing=processing,
@@ -283,6 +309,7 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
     runner.warning_scanner=FastWarningScanner(capture,cfg['panel'])
     runner.map_tracker=MapTracker(capture,runner.avoidance.navigator,runner.warning_scanner,cfg['panel'])
     guards=[]
+    restore_attribution=None
     if combat_loop:
         original_check=runner.control.check
         def check():
@@ -290,6 +317,8 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
             if capture.done.is_set():raise Stopped()
         runner.control.check=check
     try:
+        if combat_loop or not capture.done.is_set():
+            restore_attribution=attribute_movement_dispatches(runner,device)
         if combat_loop:
             runner.wait_with_avoidance(boss_index)
         while not combat_loop and not capture.done.is_set():
@@ -301,12 +330,14 @@ def replay(path,crop,start,end,output,save_frames=True,transform=None,catalog_id
     except RunError as exc:guards.append(dict(seconds=runner.capture_started-capture.started,reason=str(exc)))
     finally:
         if getattr(runner,'held_joystick',None):runner.held_joystick.close()
+        if direct_hold:capture.joystick_touch=None
         runner.map_tracker.close();runner.warning_scanner.close();capture.close()
         if live_diagnostics:runner.diagnostics.close()
         # The recorder closure captures runner; retaining it on runner creates
         # a cycle holding the map and frame buffers after every replay. Break
         # that cycle before the next timed trial rather than waiting for GC.
         runner.record_warning=None
+        if restore_attribution:restore_attribution()
     if capture.error:raise RuntimeError(capture.error)
     output.mkdir(parents=True,exist_ok=True)
     for i,(row,image) in enumerate(zip(checks,frames)):

@@ -7,7 +7,7 @@ from PIL import Image
 
 from .config import data_dir, template_path, resolve_template
 from .vision import normalized, matches, first_target, pixel_box, TemplateLocator
-from .avoidance import AvoidanceObserver, DodgeController, draw_plan
+from .avoidance import AvoidanceObserver, DodgeController, DodgePlan, draw_plan
 from .navigation import navigator_for_config
 from .movement import MovementVerifier
 from .joystick import escape_gesture
@@ -38,10 +38,27 @@ class SetupError(RunError):
     pass
 
 
+class PauseEvent(threading.Event):
+    """Keep every pause request visible even when resumed between control checks."""
+    def __init__(self):
+        super().__init__()
+        self._generation=0
+        self._generation_lock=threading.Lock()
+
+    @property
+    def generation(self):
+        with self._generation_lock:return self._generation
+
+    def set(self):
+        with self._generation_lock:
+            self._generation+=1
+            super().set()
+
+
 class Control:
     def __init__(self):
         self.stop = threading.Event()
-        self.paused = threading.Event()
+        self.paused = PauseEvent()
         self.preview = threading.Event()
         self.paused_seconds = 0.
         self.session = None
@@ -296,10 +313,16 @@ class Runner:
         if self.held_joystick:self.held_joystick.release()
         self.control.check()
         if validator:
-            point=validator(self.screen())
-            if point is None: return False
-            x,y=point
-        self.control.check()
+            while True:
+                pause_generation=self.control.paused.generation
+                point=validator(self.screen())
+                if point is None: return False
+                self.control.check()
+                # A pause after recognition invalidates even a previously fresh
+                # cost/target. Re-read it after resume before dispatching.
+                if self.control.paused.generation==pause_generation:
+                    x,y=point;break
+        else:self.control.check()
         factor = self.native_size[0] / 780
         self.adb.tap(x * factor, y * factor)
         return True
@@ -740,7 +763,14 @@ class Runner:
             self.held_joystick.release();raise
         if hidden!=self.panel_policy.hidden:
             self.held_joystick.release()
-            raise RunError('DG Goal layout changed before retreat; rechecking the frame.')
+            # This verified UI transition is not a stage failure. Consume its
+            # timestamp so the next read cannot rewind to the old layout, and
+            # wait for new registered analysis without the recovery backoff.
+            self.fast_map_view=self.fast_warning_mask=self.fast_raw_warning=None
+            self.capture_started=captured;self.last_image=fresh
+            self.last_video_frame=max(self.last_video_frame,captured)
+            self.last_scan_frame=max(self.last_scan_frame,captured)
+            return None
         self.fast_map_view,self.fast_warning_mask=result
         # The independent scanner owns new warning detection. This observation
         # carries only its already-confirmed geometry, never old raw pixels
@@ -762,11 +792,24 @@ class Runner:
         refresh_started=time.monotonic();original_captured=self.capture_started
         image=self.refresh_warning_frame(image)
         preplanning_seconds=time.monotonic()-refresh_started
+        phase_times={'warning_refresh':round(preplanning_seconds,4)}
+        if image is None:
+            import numpy as np
+            image=self.last_image
+            plan=DodgePlan('checking',np.zeros((image.height,image.width),np.uint8),
+                tuple(round(v*s) for v,s in zip(self.avoidance.anchor_fraction,image.size)),
+                reason='DG Goal layout changed; waiting for a fresh registered warning frame.')
+            self.avoidance.diagnostic=dict(layout_transition=True,preplanning_seconds=round(preplanning_seconds,3))
+            self.last_warning_state=plan.state
+            self.record_warning(image,plan,preplanning_seconds,0)
+            return plan
+        phase_started=time.perf_counter()
         if self.combat_checked_image is not image:
             try:self.ensure_combat_screen(image)
             except RunError:
                 if self.held_joystick:self.held_joystick.release()
                 raise
+        phase_times['screen_guard']=round(time.perf_counter()-phase_started,4)
         now=time.monotonic()
         evidence=self.warning_scanner.evidence if self.warning_scanner else None
         view=self.fast_map_view
@@ -775,10 +818,14 @@ class Runner:
         # Do not centre a valid retreat solely because the parallel scanner
         # missed this camera step. Match current pixels and recheck the route;
         # there is no renewal from an old timestamp or an unverified pose.
+        phase_started=time.perf_counter()
         if self.map_tracker is not None and self.held_joystick:
             view=self.retreat_scenery.observe(image,view,self.capture_started,
                 None if self.panel_policy.hidden else self.cfg['panel'],retreating)
+        phase_times['scenery']=round(time.perf_counter()-phase_started,4)
+        phase_started=time.perf_counter()
         plan=self.avoidance.update(image,now,self.fast_warning_mask,view,evidence,self.capture_started,self.fast_raw_warning,self.map_tracker is not None)
+        phase_times['observation']=round(time.perf_counter()-phase_started,4)
         self.avoidance.diagnostic['preplanning_seconds']=round(preplanning_seconds,3)
         if self.capture_started!=original_captured:
             self.avoidance.diagnostic['warning_frame_refreshed_from']=original_captured
@@ -790,6 +837,7 @@ class Runner:
             if self.fast_map_view is None and self.map_tracker is None:
                 self.warning_scanner.set_reference(image,self.avoidance.current_view,self.capture_started)
             self.warning_observed_at=self.avoidance.diagnostic.get('warning_observed_at') or self.warning_observed_at
+        phase_started=time.perf_counter()
         if self.positioning is not None:
             self.positioning_engaged=self.positioning_engaged or boss_bar(image)
             seen=self.warning_scanner.last_confirmation() if self.warning_scanner else None
@@ -802,7 +850,11 @@ class Runner:
             if self.positioning.route_note:
                 self.log(self.positioning.route_note)
                 self.positioning.route_note=None
+        phase_times['positioning']=round(time.perf_counter()-phase_started,4)
+        phase_started=time.perf_counter()
         refreshed=self.refresh_escape_plan(image,plan)
+        phase_times['dispatch_refresh']=round(time.perf_counter()-phase_started,4)
+        self.avoidance.diagnostic['phase_seconds']=phase_times
         if refreshed is None:
             self.last_warning_state=plan.state
             self.record_warning(image,plan,time.monotonic()-now+preplanning_seconds,0)
@@ -812,6 +864,10 @@ class Runner:
         if result:
             self.last_movement_result=result
             self.log(result)
+        if self.positioning is not None:
+            latest_confirmation=self.warning_scanner.last_confirmation() if self.warning_scanner else None
+            if not isinstance(latest_confirmation,(float,int)):latest_confirmation=None
+            plan=self.positioning.check_movement(plan,time.monotonic(),self.movement.unverified_since,latest_confirmation)
         processing=time.monotonic()-now+preplanning_seconds
         self.last_warning_state=plan.state
         self.warning_counts[plan.state]=self.warning_counts.get(plan.state,0)+1
@@ -914,6 +970,9 @@ class Runner:
             if not sent:self.first_warning_input_at=time.monotonic()
             if not sent:self.last_input_started=self.first_warning_input_at
             self.tap(x,y)
+            # Record the first accepted tap before a pause/stop can interrupt
+            # the second tap. Joystick accounting already happens at dispatch.
+            if not sent and self.positioning is not None:self.positioning.input_sent(plan,self.first_warning_input_at)
             self.last_input_kind='tap'
             self.last_input_ended=time.monotonic()
             self.panel_policy.dodge_input(time.monotonic())
@@ -960,6 +1019,12 @@ class Runner:
                 input_started_monotonic=self.last_input_started,input_ended_monotonic=self.last_input_ended,
                 movement_result=self.last_movement_result,
                 movement_pending=self.movement.pending is not None,
+                # This is the failed attempt's start time, not the time its
+                # failure was reported. It survives a later pending retry.
+                movement_unverified_since_monotonic=self.movement.unverified_since,
+                positioning_warning_at_monotonic=getattr(self.positioning,'warning_at',None),
+                positioning_phase_at_monotonic=getattr(self.positioning,'phase_at',None),
+                positioning_steering_stopped_at_monotonic=getattr(self.positioning,'steering_stopped_at',None),
                 character_health_percent=read_health(image),
                 health_scope='main character only',
                 warning_to_input_seconds=round(self.first_warning_input_at-self.warning_observed_at,3) if sent and self.warning_observed_at is not None else None,
@@ -1240,7 +1305,17 @@ class Runner:
                 previous=(action,hit)
                 if stable and time.monotonic()-last_click>=1:
                     self.control.check()
-                    self.tap(hit.x,hit.y)
+                    if action in ('open','open-ticket'):
+                        def validate_open(fresh):
+                            current,current_hit=reward_action(fresh)
+                            if action=='open-ticket':
+                                if not self.cfg.get('solo_loot_tickets',False):return None
+                                current_hit=ticket_open(fresh)
+                            elif current!='open':return None
+                            return (current_hit.x,current_hit.y) if current_hit is not None else None
+                        if not self.tap(hit.x,hit.y,validate_open):
+                            previous=None;self.control.wait(.2);continue
+                    else:self.tap(hit.x,hit.y)
                     last_click=time.monotonic();previous=None
                     progress['opened']|=action in ('open','open-ticket')
                     progress['confirmed']|=action=='confirm'
