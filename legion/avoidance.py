@@ -403,13 +403,32 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
                 small=centred&(candidate[:,2]>=55*scale)&(candidate[:,2]<=80*scale)
                 waiver|=small[:,None,None]&np.take(brown,index[:,:,:3])
             rim_floor=inside[:,:,None]|waiver
-            newly=(visible[:,:,:3]&np.take(onset_pixels,index[:,:,:3])&before&rim_floor).any(axis=2)&outside
+            floor_hits=visible[:,:,:3]&np.take(onset_pixels,index[:,:,:3])&rim_floor
+            newly=(floor_hits&before).any(axis=2)&outside
+            raw_new_counts=newly.sum(axis=1)
             newly=cv2.morphologyEx(newly.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))>0
             wrapped_new=np.pad(np.tile(newly,(1,2)),((0,0),(1,1)))
             boundaries=np.flatnonzero(np.diff(wrapped_new.ravel()))
             new_run=np.zeros(len(candidate),np.int32)
             np.maximum.at(new_run,boundaries[::2]//wrapped_new.shape[1],boundaries[1::2]-boundaries[::2])
             new_counts=newly.sum(axis=1)
+            # Broad current floor geometry can corroborate a shorter new arc
+            # when skipped video frames leave only partial recent clear floor.
+            # Unlike ordinary support, every current hit keeps the onset's
+            # inner-floor/deck test. Temporal evidence still reads the same
+            # sampled pixels from independently registered recent clear masks.
+            # Geometry/runs keep the existing 7-sample closing; the separate
+            # raw count prevents bridged temporal gaps supplying corroboration.
+            # Angular bins may sample duplicate pixels, so neither count is a
+            # count of independent pixels or a claim of physical motion.
+            current_floor=cv2.morphologyEx(floor_hits.any(axis=2).astype(np.uint8)*outside,
+                cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))>0
+            floor_counts=current_floor.sum(axis=1)
+            wrapped_floor=np.pad(np.tile(current_floor,(1,2)),((0,0),(1,1)))
+            floor_edges=np.flatnonzero(np.diff(wrapped_floor.ravel()))
+            floor_run=np.zeros(len(candidate),np.int32)
+            np.maximum.at(floor_run,floor_edges[::2]//wrapped_floor.shape[1],floor_edges[1::2]-floor_edges[::2])
+            strong_floor=(candidate[:,2]>=90*scale)&(floor_counts>=100)&(floor_run>=65)&(raw_new_counts>=20)&(new_counts>=20)&(new_run>=12)
             large=(candidate[:,2]>=90*scale)&(counts>=60)&(longest>=40)&(new_counts>=50)&(new_run>=35)
             # The first Ed Van pulse can fit an 84px radius before it reaches
             # the larger threshold. Smaller rims require a substantially longer
@@ -419,7 +438,7 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
             # clear-to-rim transition can establish it before the large radius;
             # permanent target ovals are excluded before this geometry stage.
             compact=(candidate[:,2]>=55*scale)&(counts>=75)&(longest>=65)&(new_counts>=60)&(new_run>=55)
-            qualified=large|early|compact
+            qualified=large|early|compact|strong_floor
             if anchor is not None:
                 # A small warning aimed exactly at the character may overlap
                 # its existing target marker. Require a broad continuous rim,
@@ -891,8 +910,9 @@ class DodgeController:
         self.attempts=0
         self.clear_frames=0
         self.purpose=None
+        self.episode=None
 
-    def points(self,image,plan,now,captured_at,continuation=False):
+    def points(self,image,plan,now,captured_at,continuation=False,episode=None):
         if plan.state=='clear':
             self.clear_frames+=1
             if self.clear_frames>=3: self.attempts=0
@@ -900,8 +920,12 @@ class DodgeController:
         self.clear_frames=0
         if plan.state!='candidate' or not plan.destination or now-captured_at>.9:
             return []
-        if self.purpose!=plan.purpose:
-            self.attempts=0;self.purpose=plan.purpose;self.last_move=-float('inf')
+        # Positioning owns the retreat lifecycle. Fresh detector frames and
+        # projected copies keep this token; only a new positioning episode
+        # may rearm an exhausted same-purpose budget without clear frames.
+        if self.purpose!=plan.purpose or self.episode!=episode:
+            self.attempts=0;self.purpose=plan.purpose;self.episode=episode
+            self.last_move=-float('inf')
         if not continuation and (now-self.last_move<.45 or self.attempts>=8):
             return []
         x,y=plan.destination
@@ -910,7 +934,8 @@ class DodgeController:
             # the control, edge, direction and terrain with escape_gesture.
             if (not plan.leader_verified or plan.gather_direction is None or plan.mapped_ground is None or
                     not (0<=x<image.width and 0<=y<image.height) or plan.danger[y,x] or not plan.mapped_ground[y,x]):return []
-            self.last_move=now;self.attempts+=1
+            self.last_move=now
+            if not continuation:self.attempts+=1
             return [(x,y)]
         allowed=world_mask(image.size,self.panel)
         if not (0<=x<image.width and 0<=y<image.height) or not allowed[y,x] or plan.danger[y,x]:

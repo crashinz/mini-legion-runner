@@ -514,16 +514,31 @@ class FlashEvidence:
         self.floor_result=None
         self.last_wide_ring_search=None
         self.rim_floor=deque(maxlen=5)
+        self.rim_floor_size=None
 
-    def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True):
+    def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True,validated_view=None):
         # A projected result keeps its detector/source-frame identity. Matching
         # it to newer camera pixels is not another independent observation.
         self.source_observations=()
         self.evidence_masks=()
+        # Clear masks use the original viewport's half-resolution sampling.
+        # A changed viewport (even one odd pixel) needs new mapped evidence.
+        if self.rim_floor_size!=image.size:
+            self.rim_floor.clear();self.rim_floor_size=image.size
         # The independent worker searches arbitrary circle centres; the video
         # scanner checks the character's immediate surroundings on every frame.
         if self.executor is not None:ring_search=False
-        aligned=reference.align(image,captured,self.panel) if reference is not None else None
+        self.map_handoff=None
+        aligned=validated_view(image,captured,self.panel) if validated_view is not None else None
+        if aligned is not None:self.map_handoff='before'
+        else:
+            aligned=reference.align(image,captured,self.panel) if reference is not None else None
+            # The independent map worker may finish this exact capture while
+            # local flow is failing. Recheck once, without repeating detection
+            # or applying an older pose to newer pixels.
+            if aligned is None and validated_view is not None:
+                aligned=validated_view(image,captured,self.panel)
+                if aligned is not None:self.map_handoff='after_failure'
         self.view=aligned
         self.map_aligned=aligned is not None
         background,walkable=(aligned.background,aligned.walkable) if aligned is not None else (None,None)
@@ -659,7 +674,12 @@ class FlashEvidence:
             self.evidence_masks=tuple(pieces)
             return combined if combined.any() else None
         else:
-            self.rim_floor.clear()
+            # Failure to register this frame does not invalidate an earlier
+            # mapped clear observation. Keep its original pose, pixels and
+            # source clock; the next accepted view still reprojects it and
+            # applies the same quarter-second freshness and current HUD mask.
+            self.rim_floor=deque((row for row in self.rim_floor
+                if 0<=captured-row[0]<=.25),maxlen=5)
             if not floor_scan:
                 self.rings.observe([],None,captured,image.size,allowed)
                 self.ring_candidates=0;self.ring_confirmed=False
@@ -759,6 +779,40 @@ class WarningMemory:
         return result.copy()
 
 
+@dataclass(frozen=True)
+class AcceptedMapFrame:
+    """An owned pose snapshot for one immutable normalized capture only."""
+    image: Image.Image
+    captured: float
+    panel: tuple | None
+    generation: int
+    matrix: np.ndarray
+    walkable: np.ndarray
+    background: np.ndarray
+    inliers: int
+    error: float
+    method: str
+    points: np.ndarray | None
+
+    @classmethod
+    def from_view(cls,image,view,captured,panel,generation):
+        def immutable(array):
+            if array is None:return None
+            array=np.asarray(array)
+            # Bytes own the snapshot and prevent a consumer from re-enabling
+            # writes. Neither the navigator nor detector owns these arrays.
+            return np.frombuffer(array.tobytes(),dtype=array.dtype).reshape(array.shape)
+        panel_key=tuple(panel) if panel is not None else None
+        return cls(image,captured,panel_key,generation,immutable(view.screen_to_map),
+            immutable(view.walkable),immutable(view.background),view.inliers,view.error,
+            view.method,immutable(view.scenery_points))
+
+    def view(self):
+        # MapView itself is mutable; callers receive their own wrapper.
+        return MapView(self.matrix,self.walkable,self.inliers,self.error,
+                       self.background,self.method,self.points)
+
+
 class FastWarningScanner:
     """Publish fresh registered frames and bounded, camera-corrected flash evidence."""
     def __init__(self, capture, panel, go_at=None, anchor=(.5,.53)):
@@ -781,6 +835,8 @@ class FastWarningScanner:
         self.last_warning_at=None
         self.timing_events=[]
         self.reference = None
+        self.accepted_map_frame = None
+        self.exact_map_hits = dict(before=0,after_failure=0)
         self.map_frames = 0
         self.map_rejections={}
         self.frames = self.hits = 0
@@ -795,13 +851,44 @@ class FastWarningScanner:
 
     def set_reference(self,image,view,captured,panel=None,check_panel=False):
         if view is None or view.background is None:return
-        if not check_panel:panel=self.panel
-        reference=SceneryReference(image,view,captured,panel,reuse_points=True)
+        with self.lock:
+            if not check_panel:panel=self.panel
+            if panel!=self.panel:return
+            generation=getattr(self,'panel_generation',0)
+            panel_key=tuple(panel) if panel is not None else None
+        snapshot=AcceptedMapFrame.from_view(image,view,captured,panel_key,generation)
+        with self.lock:
+            current_panel=tuple(self.panel) if self.panel is not None else None
+            if generation!=getattr(self,'panel_generation',0) or panel_key!=current_panel:return
+            previous=getattr(self,'accepted_map_frame',None)
+            if previous is None or captured>previous.captured:self.accepted_map_frame=snapshot
+        # An accepted same-frame registration does not require enough points
+        # to track a future frame. Publish it before trying to seed that track.
+        reference=SceneryReference(image,snapshot.view(),captured,panel_key,reuse_points=True)
         if not reference.usable(12):return
         with self.lock:
-            if not check_panel or panel==self.panel:
+            current_panel=tuple(self.panel) if self.panel is not None else None
+            if generation==getattr(self,'panel_generation',0) and panel_key==current_panel:
                 if isinstance(self.reference,SceneryReferences):self.reference.add(reference)
                 else:self.reference=SceneryReferences(reference,self.reference)
+
+    def exact_view(self,image,captured,panel,generation):
+        """Do not project, refresh clocks, or enqueue a late pose as a new frame.
+
+        Capture workers share normalized image identity under their read-only
+        frame contract. Equal pixels in another image are insufficient. This
+        only reuses the navigator's already accepted result for that capture;
+        source freshness and map-anchor lifetimes remain with their owners.
+        """
+        with self.lock:
+            snapshot=self.accepted_map_frame
+            panel_key=tuple(panel) if panel is not None else None
+            current_panel=tuple(self.panel) if self.panel is not None else None
+            if (snapshot is None or self.stopped.is_set() or self.error is not None or
+                    generation!=self.panel_generation or panel_key!=current_panel or
+                    snapshot.generation!=generation or snapshot.panel!=panel_key or
+                    snapshot.image is not image or snapshot.captured!=captured):return None
+            return snapshot.view()
 
     def set_panel(self,panel):
         with self.lock:
@@ -811,6 +898,7 @@ class FastWarningScanner:
             self.signal=None
             self.latest_sample=None
             self.latest_warning_sample=None
+            self.accepted_map_frame=None
             # The worker owns temporal state. Registered history remains in map
             # coordinates across a HUD change; new masks exclude the new panel.
             # Discard old published samples, not the growing-rim observations.
@@ -876,6 +964,7 @@ class FastWarningScanner:
             return dict(frames=self.frames, confirmed_frames=self.hits,
                         confirmation_sources=dict(self.confirmation_counts),
                         map_frames=self.map_frames,
+                        exact_map_hits=dict(self.exact_map_hits),
                         map_rejections=dict(self.map_rejections),
                         health_readable_frames=self.health_readable_frames,
                         checks_per_second=round((self.frames-1)/elapsed, 1) if elapsed else 0,
@@ -911,7 +1000,8 @@ class FastWarningScanner:
                         detector.panel=panel
                         detector.previous=None;detector.previous_at=None
                         generation=current
-                    mask = detector.observe(image, captured, reference,floor_scan=floor_scan,ring_search=full_scan)
+                    mask = detector.observe(image, captured, reference,floor_scan=floor_scan,ring_search=full_scan,
+                        validated_view=lambda image,at,panel:self.exact_view(image,at,panel,current))
                     last = captured
                     with self.lock:
                         if current!=self.panel_generation:continue
@@ -936,6 +1026,8 @@ class FastWarningScanner:
                         if mask is not None:self.latest_warning_sample=self.latest_sample
                         self.frames += 1
                         self.map_frames += int(detector.map_aligned)
+                        handoff=getattr(detector,'map_handoff',None)
+                        if handoff is not None:self.exact_map_hits[handoff]+=1
                         if not detector.map_aligned:
                             reason=getattr(reference,'failure',None) if reference is not None else 'no-reference'
                             reason=reason or 'unmatched-scene'
@@ -971,6 +1063,7 @@ class FastWarningScanner:
         except Exception as exc:
             with self.lock:
                 self.error = str(exc)
+                self.accepted_map_frame=None
 
     def close(self):
         self.stopped.set()
@@ -982,6 +1075,7 @@ class FastWarningScanner:
                 self.error=self.error or f'Floor warning worker: {pending.exception()}'
             self.signal = None
             self.latest_sample = None
+            self.accepted_map_frame=None
             self.health.finish()
 
 

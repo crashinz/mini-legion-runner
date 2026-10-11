@@ -454,7 +454,9 @@ class AvoidanceTransitionTests(unittest.TestCase):
         world = RetreatWorld(self)
         leader_clear_while_followers_threatened = False
         settled = None
-        for _ in range(32):
+        # Revalidate before short-route contact budgets expire. Separate tests
+        # cover a stalled controller releasing instead of oversteering.
+        for _ in range(64):
             plan = world.step()
             self.assertNotEqual(plan.purpose, 'fight', 'Retreat forced the party back toward the warning')
             self.assertLessEqual(world.direction[1], 0., 'Movement reversed toward the old fight position')
@@ -464,7 +466,7 @@ class AvoidanceTransitionTests(unittest.TestCase):
             if plan.state == 'holding' and not np.linalg.norm(world.direction):
                 settled = world.now
                 break
-            world.advance()
+            world.advance(.1)
         self.assertTrue(leader_clear_while_followers_threatened)
         self.assertIsNotNone(settled, 'Retreat kept chasing its old destination')
         self.assertTrue(world.formation_clear())

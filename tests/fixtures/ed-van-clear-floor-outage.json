@@ -1,0 +1,84 @@
+{
+  "kind": "recorded-clear-floor-outage-counterfactual",
+  "source_recording": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-07 003106.mp4",
+  "source_sha256": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+  "source_times": [
+    20.666667,
+    20.733333,
+    20.866667
+  ],
+  "normalized_size": [
+    780,
+    1387
+  ],
+  "derivation": "Exact replay crop, float32 transform, 900x1600 native resize then780wide normalization. Overlapping recorded pixels checked byte-for-byte against preserved first-cast input bundles.",
+  "registration": [
+    {
+      "source_time": 20.666667,
+      "registered": true,
+      "method": "scenery",
+      "inliers": 5,
+      "error": 0.11024945974349976,
+      "elapsed_diagnostic": 0.16537160007283092,
+      "matrix": [
+        [
+          0.9591470098864309,
+          0.0003602173799707098,
+          10207.11942962497
+        ],
+        [
+          -0.0003602173799707098,
+          0.9591470098864309,
+          1954.8855604319317
+        ]
+      ]
+    },
+    {
+      "source_time": 20.733333,
+      "registered": true,
+      "method": "scenery",
+      "inliers": 7,
+      "error": 0.16488943994045258,
+      "elapsed_diagnostic": 0.15270790015347302,
+      "matrix": [
+        [
+          0.9591470098864309,
+          0.0003602173799707098,
+          10207.379224138298
+        ],
+        [
+          -0.0003602173799707098,
+          0.9591470098864309,
+          1954.923736047872
+        ]
+      ]
+    },
+    {
+      "source_time": 20.866667,
+      "registered": true,
+      "method": "scenery",
+      "inliers": 6,
+      "error": 0.1957385241985321,
+      "elapsed_diagnostic": 0.18179489998146892,
+      "matrix": [
+        [
+          0.9591470098864309,
+          0.0003602173799707098,
+          10207.451253218349
+        ],
+        [
+          -0.0003602173799707098,
+          0.9591470098864309,
+          1954.8786238772257
+        ]
+      ]
+    }
+  ],
+  "positive_floor_roi": {
+    "source_time": 20.866667,
+    "bounds_xyxy": [416, 866, 424, 874],
+    "coordinate_space": "780x1387 normalized RGB, exclusive right and bottom",
+    "basis": "Visual review of original RGB without a detector overlay: exposed floor inside the lower-left warning rim, below the central target oval and away from party sprites. This is a lower-bound threat-footprint assertion, not full hazard geometry."
+  },
+  "limits": "Each saved transform independently accepted by unchanged cold MapNavigator offline. Middle source is deliberately unregistered in tests. This does not assert when those views were available in the timed trial."
+}

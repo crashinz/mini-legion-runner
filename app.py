@@ -150,7 +150,7 @@ class App(tk.Tk):
         self.quest_teleport_check=ttk.Checkbutton(line,text='Use Teleport',variable=self.quest_teleport_var,command=self.toggle_quest_teleport)
         self.quest_teleport_check.pack(side='left',padx=(8,0))
         ttk.Label(self.quest_options,text='0 repeats = continue until you stop',foreground='#9eafc6').pack(anchor='w',pady=(3,8))
-        ttk.Label(self.quest_options,text='Show one blue (Repeat) quest in the tracker or NPC list.\nUncheck Use Teleport to walk and ignore Teleport prompts.\nThe runner completes the quest, confirms rewards, and accepts it again.',wraplength=430).pack(anchor='w',pady=6)
+        ttk.Label(self.quest_options,text="Show one (Repeat) quest or Wolf's sorrow in the tracker or NPC list.\nUncheck Use Teleport to walk and ignore Teleport prompts.\nThe runner completes the quest, confirms rewards, and accepts it again.",wraplength=430).pack(anchor='w',pady=6)
         line=ttk.Frame(self.quest_options);line.pack(fill='x',pady=5)
         ttk.Label(line,text='Retry if progress stalls (seconds)').pack(side='left')
         self.quest_retry_var=tk.IntVar(value=self.cfg.get('quest_retry',90))

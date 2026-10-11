@@ -6,7 +6,7 @@ import math
 import cv2
 import numpy as np
 
-from .avoidance import DodgePlan, world_mask, visible_map_ground
+from .avoidance import DodgePlan, world_mask, visible_map_ground, choose_destination
 from .navigation import map_family
 
 
@@ -118,6 +118,8 @@ class PositionController:
         self.phase='fight' if profile else 'idle'
         self.warning_at=None;self.hazard=None;self.hazard_matrix=None
         self.auto_goal=None;self.arrived_at=None;self.phase_at=None
+        self.input_episode_at=None
+        self.escape_source_at=None
         self.escape_fallback=False
         self.trail=GoTrail()
         self.route_checked=False
@@ -148,9 +150,11 @@ class PositionController:
         if self.phase!='escape':return plan
         failed=(unverified_since is not None and self.phase_at is not None and unverified_since>=self.phase_at)
         # An unavailable control or map may prevent the first input entirely.
-        # Apply the existing verification window to that unsent attempt, while
-        # already-started retreats retain their separate progress verification.
-        unstarted=(self.phase_at is not None and now-self.phase_at>=3 and
+        # Its window starts with the original warning pixels: delayed planning
+        # must not grant a late first input. Later flashes keep their existing
+        # freshness veto below; started retreats retain progress verification.
+        first_source=self.escape_source_at if self.escape_source_at is not None else self.phase_at
+        unstarted=(self.phase_at is not None and first_source is not None and now-first_source>=3 and
                    (self.last_escape_input is None or self.last_escape_input<self.phase_at))
         # Fresh unmapped evidence still vetoes cancellation, but cannot renew
         # the old hazard's geometry or its own source timestamp by repetition.
@@ -220,6 +224,7 @@ class PositionController:
     def update(self,image,plan,view,now,warning_seen=None,observed_warning=None):
         if view is None or self.navigator is None:
             self.return_clear_since=None
+            if self.phase=='escape':self.arrived_at=None
             return self.retreat_wait(plan,now) if self.steering_stopped_at is not None else plan
         confirmed=plan.state in ('candidate','blocked') and plan.danger.any()
         observed_at=min(now,warning_seen) if warning_seen is not None else now
@@ -248,15 +253,26 @@ class PositionController:
                 if prepared:self.prepared_profile=prepared
         if confirmed:
             self.return_clear_since=None
+            # A later cue must not inherit an exhausted input budget. Source
+            # gaps can also be sparse observations of one cast, so renewing
+            # input permission must not restart the old route or its timer.
+            new_episode=self.warning_at is not None and observed_at-self.warning_at>=2.5
             if self.phase!='escape' or self.retreat_expired(now) or self.steering_stopped_at is not None:
-                self.phase_at=now;self.arrived_at=None;self.gather_at=None
+                self.phase_at=now;self.input_episode_at=now;self.arrived_at=None;self.gather_at=None
+                self.escape_source_at=observed_at
                 self.escape_fallback=False;self.auto_goal=None
                 self.steering_stopped_at=None
+            elif new_episode:self.input_episode_at=now
             self.phase='escape'
             # Retained flicker evidence may steer through a brief off phase,
             # but must not restart the follower hold on every remembered frame.
-            self.warning_at=observed_at
+            # An older observation cannot rewind the latest source clock and
+            # manufacture a quiet gap before a subsequent confirmation.
+            self.warning_at=max(self.warning_at,observed_at) if self.warning_at is not None else observed_at
             self.hazard=plan.danger.copy();self.hazard_matrix=view.screen_to_map.copy()
+            # A fresh/retained confirmed threat must not inherit arrival at an
+            # earlier, smaller footprint's waypoint.
+            self.arrived_at=None
             if self.auto_goal is None and plan.destination is not None:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
             gathering=self.gather(plan,view,plan.danger,now)
@@ -284,11 +300,28 @@ class PositionController:
                 # Release to existing Auto once the former hazard is visibly
                 # quiet; explicit saved fight positions keep their behavior.
                 self.phase='idle' if learned else 'fight'
-                self.phase_at=now;self.arrived_at=None;self.auto_goal=None
+                self.phase_at=now;self.input_episode_at=now;self.arrived_at=None;self.auto_goal=None
                 self.escape_fallback=False
                 self.fight_input_seconds=0.
                 self.steering_stopped_at=None
         if self.steering_stopped_at is not None:return self.retreat_wait(plan,now)
+        danger=plan.danger.copy()
+        formation_clear=False
+        clearance=None
+        if self.phase=='escape' and self.hazard is not None:
+            # Recheck the current formation before honoring an earlier arrival.
+            # A follower can lag behind or a later pulse can expand the hazard.
+            old=np.vstack((self.hazard_matrix,[0,0,1]))
+            fresh=np.vstack((view.screen_to_map,[0,0,1]))
+            transform=np.linalg.inv(fresh)@old
+            danger=cv2.warpAffine(self.hazard,transform[:2],image.size,flags=cv2.INTER_NEAREST)
+            if plan.leader_verified and danger.any():
+                clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+                x,y=plan.anchor
+                formation_clear=(view.walkable[y,x] and clearance[y,x]>=self.party_radius+45 and
+                    all(clearance[py,px]>=max(90,self.party_radius)+45 for px,py in plan.party))
+            if not formation_clear:self.arrived_at=None
+            elif self.arrived_at is None:self.arrived_at=now
         settled=(self.phase=='escape' and self.arrived_at is not None and now-self.arrived_at>1.2)
         if not confirmed and (settled or self.retreat_expired(now)):
             # Failure to see the old hazard clear blocks a forced return. It is
@@ -304,25 +337,7 @@ class PositionController:
         if self.phase=='idle' or (self.phase=='fight' and plan.state!='clear'):return plan
         goal=(self.profile.get(self.phase) if self.profile and not self.escape_fallback else self.auto_goal)
         if goal is None:return plan
-        if self.phase_at is None:self.phase_at=now
-        danger=plan.danger.copy()
-        if self.phase=='escape' and self.hazard is not None:
-            # A flashing/off phase still needs follower movement. Reproject the
-            # bounded hazard into the fresh camera view, then recheck all terrain.
-            old=np.vstack((self.hazard_matrix,[0,0,1]))
-            fresh=np.vstack((view.screen_to_map,[0,0,1]))
-            transform=np.linalg.inv(fresh)@old
-            danger=cv2.warpAffine(self.hazard,transform[:2],image.size,flags=cv2.INTER_NEAREST)
-            if not confirmed and plan.leader_verified and danger.any():
-                # The earlier destination is a means of gaining clearance,
-                # not a point to keep chasing after the formation is clear.
-                # Keep the conservative formation margin and check every
-                # visible follower against the reprojected, expanded hazard.
-                clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
-                x,y=plan.anchor
-                clear=(view.walkable[y,x] and clearance[y,x]>=self.party_radius+45 and
-                       all(clearance[py,px]>=max(90,self.party_radius)+45 for px,py in plan.party))
-                if clear and self.arrived_at is None:self.arrived_at=now
+        if self.phase_at is None:self.phase_at=now;self.input_episode_at=now
         gathering=self.gather(plan,view,danger,now)
         if gathering is not None:return gathering
         inverse=cv2.invertAffineTransform(view.screen_to_map)
@@ -332,7 +347,8 @@ class PositionController:
                 route=self.profile['route']
                 at=min(range(len(route)),key=lambda i:math.dist(goal,route[i]))
                 options+=list(reversed(route[:at]))
-            clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+            if clearance is None:
+                clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
             goal=None
             for option in options:
                 x,y=np.rint(inverse@np.array([*option,1.])).astype(int)
@@ -349,7 +365,26 @@ class PositionController:
                 return plan if confirmed else DodgePlan('blocked',danger,plan.anchor,reason='Retreat positions remain too close to the warning; awaiting a verified escape.',party=plan.party,screen_to_map=view.screen_to_map)
         target=inverse@np.array([*goal,1.])
         distance=math.dist(target,plan.anchor)
-        if distance<45:
+        if distance<45 and self.phase=='escape' and plan.leader_verified and not formation_clear and danger.any():
+            # Reaching the leader's waypoint may leave a slow follower inside
+            # the remembered warning. Use the existing formation/route planner
+            # for a farther verified target; do not invent a larger hazard.
+            allowed=world_mask(image.size,self.panel)
+            clickable=(None if self.gather_enabled else visible_map_ground(image,view.background,allowed)
+                       if view.background is not None else np.zeros_like(allowed))
+            target,whole_party_clear=choose_destination(image,allowed,danger,plan.anchor,
+                plan.party,self.party_radius,view.walkable,clickable,tuple(target))
+            if target is None:
+                return DodgePlan('blocked',danger,plan.anchor,
+                    reason='Leader reached the retreat point; followers still need a verified escape route.',
+                    party=plan.party,screen_to_map=view.screen_to_map)
+            self.escape_fallback=True
+            self.auto_goal=view.screen_to_map@np.array([*target,1.])
+            return DodgePlan('candidate',danger,plan.anchor,target,
+                'Continuing beyond the leader waypoint; verifying follower clearance after movement.',
+                plan.party,whole_party_clear,view.walkable,clickable,view.screen_to_map,
+                leader_verified=True,automatic_target=True)
+        if distance<45 and self.phase=='fight':
             if self.arrived_at is None:self.arrived_at=now
             # Keep clicking briefly after the leader arrives so followers can gather.
             if now-self.arrived_at>1.2:return plan if confirmed else DodgePlan('clear',danger,plan.anchor,reason='Positioning attempt complete; party clearance unverified.',party=plan.party,screen_to_map=view.screen_to_map)

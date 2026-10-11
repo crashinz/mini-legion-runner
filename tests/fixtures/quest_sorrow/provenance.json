@@ -1,0 +1,326 @@
+{
+  "description": "Exact supplied screenshot pixels. Partial desktop captures retain only the visible game viewport; no missing footer is padded or reconstructed. Partial fixtures are dialog/title observations only, never evidence of a full world screen.",
+  "normalization": "legion.vision.normalized: preserve aspect ratio, width780 LANCZOS",
+  "viewport_bounds_evidence": "Desktop top boundary is transition from flat title-bar RGB(34,34,45) to rendered game; right boundary is first column of constant toolbar, checked over rows40..900. Heights stop at actual screenshot bottom.",
+  "screenshots": [
+    {
+      "file": "dragon-complete.png",
+      "source_name": "Screenshot 2026-10-10 205304.png",
+      "source_sha256": "ce7ca1dc1fa399e2b7c5f3bf8a7f7352deb5cc4e06e50210fac1347cbc452f7d",
+      "source_size": [
+        1242,
+        982
+      ],
+      "crop": [
+        0,
+        35,
+        578,
+        982
+      ],
+      "size": [
+        578,
+        947
+      ],
+      "partial_viewport": true,
+      "sha256": "2f9bc04730b7a62332e70d5f81296f5aa5f28b7c835f4e0965558796c7144cb9"
+    },
+    {
+      "file": "dragon-reward.png",
+      "source_name": "Screenshot 2026-10-10 205408.png",
+      "source_sha256": "097f753bfde271e69a55304f95c655a5f7b0edb40947f2491cdb70ee8bf2ad0e",
+      "source_size": [
+        1143,
+        985
+      ],
+      "crop": [
+        0,
+        34,
+        580,
+        985
+      ],
+      "size": [
+        580,
+        951
+      ],
+      "partial_viewport": true,
+      "sha256": "b5290ff0ec9f30d5bd4f81d675f8f6f3c7b7c751bf3fc52fed4c547a3ad7f2d0"
+    },
+    {
+      "file": "dragon-accept.png",
+      "source_name": "Screenshot 2026-10-10 205442.png",
+      "source_sha256": "62e08d4d49d0c470b49e639da43dd6e7bdd7f6e8b6e3a8aa74a1835fdefa07c5",
+      "source_size": [
+        1221,
+        970
+      ],
+      "crop": [
+        0,
+        35,
+        576,
+        970
+      ],
+      "size": [
+        576,
+        935
+      ],
+      "partial_viewport": true,
+      "sha256": "4d91252da6123dae1eac84202b3bba9f65ece916691a76b1398999d35d7135da"
+    },
+    {
+      "file": "wolf-working-partial.png",
+      "source_name": "Screenshot 2026-10-10 205525.png",
+      "source_sha256": "927434eac919ce894bef62f6f3056e3b789e7edce66f37cc09cbde1dd1c6013b",
+      "source_size": [
+        1130,
+        976
+      ],
+      "crop": [
+        0,
+        32,
+        574,
+        976
+      ],
+      "size": [
+        574,
+        944
+      ],
+      "partial_viewport": true,
+      "sha256": "0ea5cb18e8d2bbe7a412c9de9b89aae1711fafaae1d63ab3a1ab67605f600176"
+    },
+    {
+      "file": "wolf-ready.png",
+      "source_name": "Screenshot 2026-10-10 210020.png",
+      "source_sha256": "f398e4378b5425adb85e08aa61e601ae24e15d00d688d635e13a10c11e3f2e9c",
+      "source_size": [
+        581,
+        1043
+      ],
+      "crop": null,
+      "size": [
+        581,
+        1043
+      ],
+      "partial_viewport": false,
+      "sha256": "e5e98ebce58575e7326432ceef6921e03ed67195e8efebef152b8789ecd6ae8e"
+    },
+    {
+      "file": "wolf-npc-complete.png",
+      "source_name": "Screenshot 2026-10-10 210055.png",
+      "source_sha256": "ac9d0b85428f7fb27d9f148078b83cf3ab67cdc9a43dd6e6deb3727eb2ec22f8",
+      "source_size": [
+        585,
+        1040
+      ],
+      "crop": null,
+      "size": [
+        585,
+        1040
+      ],
+      "partial_viewport": false,
+      "sha256": "5769316a89bd06a844b1770f69da7e201c3a952d0cf7aa194178f7c639989125"
+    },
+    {
+      "file": "wolf-complete.png",
+      "source_name": "Screenshot 2026-10-10 210106.png",
+      "source_sha256": "77566592ced8c787c3ee4b728fcbaab8a043428c28d776c73549a8c964af5725",
+      "source_size": [
+        577,
+        1033
+      ],
+      "crop": null,
+      "size": [
+        577,
+        1033
+      ],
+      "partial_viewport": false,
+      "sha256": "9d9f3a81b8a4da3bf52158ce239cea5c3250a59668deb8875421f871dc9b3f75"
+    },
+    {
+      "file": "wolf-reward.png",
+      "source_name": "Screenshot 2026-10-10 210127.png",
+      "source_sha256": "bda86d94ded31cc0b8b107c2adbc74dba26a7fab6112e34a6859021847833db8",
+      "source_size": [
+        585,
+        1036
+      ],
+      "crop": null,
+      "size": [
+        585,
+        1036
+      ],
+      "partial_viewport": false,
+      "sha256": "fba5a14d7d6d4d4caaa5a34298629ec3a2dc70d2de00fa43635e63f86afde5d0"
+    },
+    {
+      "file": "wolf-npc-accept.png",
+      "source_name": "Screenshot 2026-10-10 210141.png",
+      "source_sha256": "6e4e4499ea14bc0cd79400f5e82b365170ba0fdae26ef4f8ea61e386f868f2f1",
+      "source_size": [
+        577,
+        1036
+      ],
+      "crop": null,
+      "size": [
+        577,
+        1036
+      ],
+      "partial_viewport": false,
+      "sha256": "118bff29d8a88e0fd9785046ff8fed98cac54c2188b29a98230d5a5876d2b14b"
+    },
+    {
+      "file": "wolf-accept.png",
+      "source_name": "Screenshot 2026-10-10 210150.png",
+      "source_sha256": "cac275473f8fcf465fe2c4a105dfaf85f5d871576ad78e5a8036452b9ff433cd",
+      "source_size": [
+        575,
+        1036
+      ],
+      "crop": null,
+      "size": [
+        575,
+        1036
+      ],
+      "partial_viewport": false,
+      "sha256": "f81146bb35c47f8ffed62225bf4023a0ffc026201628e8aef31236b6acd6cf26"
+    }
+  ],
+  "assets": [
+    {
+      "file": "assets/quests/wolf-sorrow.png",
+      "fixture": "wolf-accept.png",
+      "normalized_crop": [
+        279,
+        351,
+        505,
+        376
+      ],
+      "sha256": "6c036e4546da6c40192f7e77c8ba3aaed317fce9d3c17cb2fd220a82d6a9792a"
+    },
+    {
+      "file": "assets/quests/wolf-sorrow-link.png",
+      "fixture": "wolf-npc-accept.png",
+      "normalized_crop": [
+        157,
+        535,
+        346,
+        556
+      ],
+      "sha256": "f8d23e5d936de869bd6f92f63b1b469279a3f92afade3eac6a91ca07b2e817f8"
+    },
+    {
+      "file": "assets/quests/wolf-sorrow-tracker.png",
+      "fixture": "wolf-ready.png",
+      "normalized_crop": [
+        28,
+        989,
+        156,
+        1003
+      ],
+      "sha256": "7008f2a43d813fae831bd3dc719b726c57c4dc2cb4a204dd907ad7afeac376a1"
+    },
+    {
+      "file": "assets/quests/wolf-sorrow-complete.png",
+      "fixture": "wolf-ready.png",
+      "normalized_crop": [
+        0,
+        1019,
+        165,
+        1045
+      ],
+      "sha256": "cead888f7a40fe4ec977b4670ff4aaf273727fd5e864ac2907721f51b59b8fb7"
+    },
+    {
+      "file": "assets/quests/wolf-sorrow-link-complete.png",
+      "fixture": "wolf-npc-complete.png",
+      "normalized_crop": [
+        169,
+        534,
+        356,
+        555
+      ],
+      "sha256": "8d785d40946eef7b89730c89e70853bbcc56954322ccdda2903d5c256daa903e"
+    }
+  ],
+  "config_archive_sha256": "c2910c991b3e1a3dd89e2229fbf908e84549ae50a5f952615e6a07ce0c666e56",
+  "config_member": "TaskData.txt",
+  "config_member_sha256": "a6ba4b902b75c84ba2a50589f2b7193478a6e3642c4c00f6789f4c5fc878ac6f",
+  "verified_quest_configs": [
+    {
+      "id": "CF1007001",
+      "lv": "25",
+      "nextTask": "",
+      "finishCondition": "F_KillMonsterByTid",
+      "finishConditionPars": "Mb1007011,20",
+      "finishResult": "addItem;addItem;addItem",
+      "finishResultPars": "10002,20;10014,100;I0030012,15",
+      "finishResultCount": "",
+      "acceptNpcId": "N1007003",
+      "relayNpcId": "N1007003",
+      "haveCondition": "1",
+      "relayRelation": "0",
+      "type": "2",
+      "quality": "",
+      "typeName": "Repeat Quest",
+      "taskLv": "25",
+      "name": "Wolf's sorrow",
+      "desc": "Slay Moon Werewolf <color=#2EEF15>%s</color>/20",
+      "other2": "",
+      "completeDesc": "Deceased's Locks",
+      "relayDesc": "Repeat for Blue Crystals, reputation, and bound gold.",
+      "relayDialogue": "Blue Crystals is the important materials for upgradign traning camp.",
+      "docmd": "killmonster,m1007,135,12",
+      "commitcmd": "",
+      "order": "5",
+      "subType": "0",
+      "resIds": "",
+      "flag": "",
+      "monsterPoint": "",
+      "reTaksTimes": "-1",
+      "cmd": "",
+      "weekReTaks": "",
+      "zidong": "",
+      "verNum": "0"
+    },
+    {
+      "id": "CF1008001",
+      "lv": "30",
+      "nextTask": "",
+      "finishCondition": "F_KillMonsterByTid",
+      "finishConditionPars": "Mb10080021,20",
+      "finishResult": "addItem;addItem;addItem",
+      "finishResultPars": "10002,30;10015,100;I0030012,20",
+      "finishResultCount": "",
+      "acceptNpcId": "N1008005",
+      "relayNpcId": "N1008005",
+      "haveCondition": "1",
+      "relayRelation": "0",
+      "type": "2",
+      "quality": "",
+      "typeName": "Repeat Quest",
+      "taskLv": "29",
+      "name": "Dragon's Sorrow (Repeat)",
+      "desc": "Slay Tiny Dino <color=#FF7878>%s</color>/20",
+      "other2": "",
+      "completeDesc": "<color=#2EEF15>Slay Tiny Dino 20/20</color>",
+      "relayDesc": "Repeat for Blue Crystals, reputation, and bound gold.",
+      "relayDialogue": "Blue Crystals is the important materials for upgradign traning camp.",
+      "docmd": "killmonster,m1008,157,35",
+      "commitcmd": "",
+      "order": "4",
+      "subType": "0",
+      "resIds": "",
+      "flag": "",
+      "monsterPoint": "",
+      "reTaksTimes": "-1",
+      "cmd": "",
+      "weekReTaks": "",
+      "zidong": "",
+      "verNum": "0"
+    }
+  ],
+  "client_semantics": {
+    "TaskManager.getTaskText": "TASK_STATE_COMPLETE uses completeDesc; other accepted states use desc with current count.",
+    "MainTaskUI.updateBranchTask": "Repeat quest title is blue; completion icon uses renwu_icon_15; accepted uses renwu_icon_04.",
+    "TaskNpcDlg.updateListItem": "Repeat complete and repeat acceptable links are blue and underlined."
+  }
+}

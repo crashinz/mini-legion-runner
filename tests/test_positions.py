@@ -106,8 +106,10 @@ class PositionTests(unittest.TestCase):
         image,view,nav=scene();danger=np.zeros((1387,780),np.uint8);danger[500:700,400:600]=255
         controller=PositionController(None,nav,{'fight':[500,600],'escape':[200,500]})
         controller.update(image,DodgePlan('candidate',danger,(500,600),(200,500)),view,0)
-        controller.update(image,DodgePlan('clear',np.zeros_like(danger),(200,500)),view,1)
-        result=controller.update(image,DodgePlan('clear',np.zeros_like(danger),(260,500)),view,2.3)
+        controller.update(image,DodgePlan('clear',np.zeros_like(danger),(200,500),leader_verified=True),view,1)
+        # The leader drifts outside the waypoint radius while remaining clear
+        # of the remembered hazard; this must not restart destination chasing.
+        result=controller.update(image,DodgePlan('clear',np.zeros_like(danger),(140,500),leader_verified=True),view,2.3)
         self.assertEqual(result.state,'holding');self.assertIsNone(result.destination)
     def test_map_outage_does_not_spend_fight_position_input_budget(self):
         image,view,nav=scene()

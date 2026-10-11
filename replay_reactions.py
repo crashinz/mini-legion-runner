@@ -23,6 +23,12 @@ from legion.engine import Runner,Control,Stopped,RunError
 from legion.positions import PositionController
 from legion.warning_scan import FastWarningScanner,MapTracker
 from legion.vision import normalized,prepare_video_frame
+try:
+    from legion.capture import PublishedFrames
+except ImportError:
+    # The same harness also measures frozen historical runtimes. Their
+    # scanners do not consume precursor history; report its absence explicitly.
+    PublishedFrames=None
 
 
 class ReplayCapture:
@@ -36,6 +42,7 @@ class ReplayCapture:
         self.frame_interval=.95/max_fps
         self.lock=threading.Lock();self.stopped=threading.Event();self.done=threading.Event()
         self.ready=threading.Event();self.frame=None;self.started=None;self.error=None
+        self.published_frames=PublishedFrames() if PublishedFrames is not None else None
         self.skipped_late=0;self.delivery_ages=[]
         self.first_source_time=None;self.last_source_time=None;self.completed=False
         self.prefetch_seconds=[];self.prefetch_underruns=0
@@ -111,7 +118,9 @@ class ReplayCapture:
                     if time.monotonic()-(target+self.source_delay)>self.frame_interval:
                         self.skipped_late+=1;continue
                     if self.stopped.wait(max(0,target+self.source_delay-time.monotonic())):break
-                    with self.lock:self.frame=(image,target)
+                    with self.lock:
+                        self.frame=(image,target)
+                        if self.published_frames is not None:self.published_frames.add(image,target)
                     self.delivery_ages.append(time.monotonic()-target);self.ready.set()
                     if self.first_source_time is None:self.first_source_time=t
                     self.last_source_time=t
@@ -149,6 +158,7 @@ class ReplayCapture:
                     if self.stopped.wait(max(0,target+self.source_delay-time.monotonic())):break
                     with self.lock:
                         self.frame=(image,target)
+                        if self.published_frames is not None:self.published_frames.add(image,target)
                     self.delivery_ages.append(time.monotonic()-target)
                     if self.first_source_time is None:self.first_source_time=t
                     self.last_source_time=t
@@ -162,8 +172,20 @@ class ReplayCapture:
         if frame is None or frame[1]<=after or time.monotonic()-frame[1]>max_age:return None
         return frame
 
+    def precursor(self,native,captured,after):
+        with self.lock:
+            if self.stopped.is_set() or self.error is not None or self.published_frames is None:return None
+            return self.published_frames.select(native,captured,after,time.monotonic())
+
+    def precursor_valid(self,packet):
+        with self.lock:
+            return (not self.stopped.is_set() and self.error is None and self.published_frames is not None
+                    and self.published_frames.valid(packet))
+
     def close(self):
         self.stopped.set()
+        with self.lock:
+            if self.published_frames is not None:self.published_frames.reset()
         if self.thread.ident is not None:self.thread.join(timeout=2)
         prefetch=getattr(self,'prefetch_thread',None)
         if prefetch is not None:prefetch.join(timeout=2)
@@ -171,7 +193,7 @@ class ReplayCapture:
 
     def stats(self):
         return dict(skipped_late=self.skipped_late,published=len(self.delivery_ages),
-                    completed=self.completed,error=self.error,
+                    completed=self.completed,error=self.error,precursor_history=self.published_frames is not None,
                     first_source_time=self.first_source_time,last_source_time=self.last_source_time,
                     source_coverage_complete=(self.first_source_time is not None and self.last_source_time is not None
                         and self.first_source_time-self.begin<=2*self.frame_interval

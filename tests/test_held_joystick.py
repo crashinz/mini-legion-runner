@@ -160,5 +160,26 @@ class HeldJoystickTests(unittest.TestCase):
                 self.assertTrue(any('Movement sent' in s for s in logs))
         finally:runner.held_joystick.close()
 
+    def test_rejected_continuation_does_not_refund_an_earlier_start(self):
+        cfg=config();cfg.update(avoidance_mode='Dodge',avoidance_input='Joystick drag')
+        runner=Runner(Device([]),cfg,FastControl())
+        image=Image.new('RGB',(780,1387));runner.native_size=image.size
+        ground=np.full((1387,780),255,np.uint8)
+        plan=DodgePlan('candidate',np.zeros_like(ground),(390,700),(500,500),mapped_ground=ground)
+        runner.held_joystick=self.hold
+        self.assertTrue(self.hold.steer((390,965),(440,917),9.9,'escape'))
+        runner.dodging.purpose='escape';runner.dodging.attempts=8;runner.dodging.last_move=9.9
+        runner.avoidance.update=Mock(return_value=plan);runner.combat_checked_image=image
+        runner.record_warning=Mock();runner.show_plan=Mock()
+        with patch('legion.engine.time.monotonic',return_value=10.),\
+                patch('legion.engine.escape_gesture',return_value=(390,965,440,917,300)):
+            runner.capture_started=9.5  # Accepted by planner; rejected by direct input's400ms limit.
+            runner.observe_warning(image)
+        self.assertEqual(runner.dodging.attempts,8)
+        self.assertEqual(runner.dodging.last_move,9.9)
+        self.assertEqual(runner.warning_drags,0)
+        self.assertIsNone(runner.first_warning_input_at)
+        self.assertEqual([call.args[0] for call in self.capture.joystick_touch.call_args_list],[0,2])
+
 
 if __name__=='__main__':unittest.main()

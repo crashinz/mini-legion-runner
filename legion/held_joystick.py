@@ -1,6 +1,7 @@
 """Renewable joystick contact, with an independent stop/freshness watchdog."""
 import threading
 import time
+import math
 
 
 class HeldJoystick:
@@ -11,6 +12,8 @@ class HeldJoystick:
         self.point = None
         self.origin = None
         self.deadline = 0.
+        self.route_captured = None
+        self.route_deadline = None
         self.started = None
         self.accounted = None
         self.seconds = {}
@@ -30,7 +33,7 @@ class HeldJoystick:
                 self.capture.stopped.is_set() or
                 bool(getattr(getattr(self.control,'session',None),'immediate_due',False)))
 
-    def steer(self, start, end, captured, purpose='fight', expected_origin=None):
+    def steer(self, start, end, captured, purpose='fight', expected_origin=None, *, max_hold_seconds=None):
         with self.lock:
             now = self.clock()
             self.tick()
@@ -41,6 +44,22 @@ class HeldJoystick:
             if expected_origin is not None and (self.origin is None or
                     any(abs(a-b)>1e-6 for a,b in zip(self.origin,expected_origin))):return False
             if now-captured > .4:return False
+            deadline = min(now+.65, captured+.85)
+            route_captured, route_deadline = self.route_captured, self.route_deadline
+            if max_hold_seconds is not None:
+                if not math.isfinite(max_hold_seconds) or max_hold_seconds<=0:
+                    self.release();return False
+                limit = now+max_hold_seconds
+                # One observation grants one contact budget. Only genuinely
+                # newer route pixels may extend it; an older/repeated source
+                # can still shorten the current allowance.
+                if route_captured is not None and captured<=route_captured:
+                    limit = min(limit, route_deadline)
+                route_captured = max(captured,route_captured) if route_captured is not None else captured
+                route_deadline = limit
+                deadline = min(deadline, limit)
+                if deadline<=now:
+                    self.release();return False
             self._account()
             self.purpose = purpose
             # A fresh route renews the same contact, never another down/up nudge.
@@ -55,7 +74,8 @@ class HeldJoystick:
                 self.release()
                 raise
             self.point = end
-            self.deadline = min(now+.65, captured+.85)
+            self.deadline = deadline
+            self.route_captured, self.route_deadline = route_captured, route_deadline
             return True
 
     def _account(self):
@@ -76,6 +96,7 @@ class HeldJoystick:
             point, self.point = self.point, None
             self.origin = None
             self.started = self.accounted = None
+            self.route_captured = self.route_deadline = None
             try:self.capture.joystick_touch(1, *point)
             except Exception as exc:self.error = str(exc)
 

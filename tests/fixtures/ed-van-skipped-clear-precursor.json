@@ -1,0 +1,70 @@
+{
+  "recording": "Screen Recording 2026-10-07 003106.mp4",
+  "recording_sha256": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+  "fixture_sha256": "69672e3c9e1d4e98332f01e695f5a6302119098418fb00b0e1bda60e0c940eee",
+  "source_times": [
+    46.333333333333336,
+    46.46666666666667,
+    46.53333333333333
+  ],
+  "normalization": {
+    "crop": [
+      0,
+      0,
+      784,
+      1392
+    ],
+    "transform": [
+      [
+        0.9948979591836735,
+        0,
+        0
+      ],
+      [
+        0,
+        0.9964080459770115,
+        0
+      ]
+    ],
+    "transform_dtype": "float32",
+    "native_size": [
+      900,
+      1600
+    ],
+    "normalized_size": [
+      780,
+      1387
+    ]
+  },
+  "source_runtime": "9afa3788365cc48873bdfd79bbdb84bcc035db438b749bf9744712ef23a2db17",
+  "actual_selected_sources": [
+    46.333333333333336,
+    46.53333333333333
+  ],
+  "skipped_delivered_source": 46.46666666666667,
+  "inputs": {
+    "image_0": "Exact selected normalized RGB from bundle-066.npz; actual registered arrays/points from same source.",
+    "image_1": "Skipped prepared normalized RGB from the same source/profile; independently aligned from image_0 with unchanged SceneryReference guards.",
+    "image_2": "Exact selected normalized RGB from bundle-079.npz; actual registered arrays/points from same source."
+  },
+  "independently_verified_precursor": {
+    "method": "scanner-stationary",
+    "inliers": 37,
+    "error": 0
+  },
+  "positive_roi": {
+    "source": 46.53333333333333,
+    "rectangle_xyxy": [
+      433,
+      746,
+      439,
+      754
+    ],
+    "rationale": "Unoccluded red floor inside the right rim, outside actor and target pixels; independently selected from original RGB before consulting output masks."
+  },
+  "limits": [
+    "Normalized RGB is the exact read-only detector input; native pixels are not duplicated in this fixture.",
+    "This tests a counterfactual clear-only read of one skipped delivered frame, not a historical worker confirmation or reaction-time claim.",
+    "Current-frame geometry/color/temporal thresholds are unchanged. Precursor pixels contribute only map-registered clear-floor evidence at their own source clock."
+  ]
+}

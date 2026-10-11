@@ -6,7 +6,7 @@ from .avoidance import world_mask, party_positions, mapped_destination
 from .warning_scan import SceneryReference
 
 
-def refresh_travel_view(image,view,captured,fresh,fresh_at,panel):
+def refresh_travel_view(image,view,captured,fresh,fresh_at,panel,*,validated_view=None):
     """Use newer camera pixels after slow absolute travel/map discovery.
 
     The old image is only a registration reference, never an input frame.
@@ -14,17 +14,27 @@ def refresh_travel_view(image,view,captured,fresh,fresh_at,panel):
     """
     if (view is None or view.background is None or image.size!=fresh.size or
             not 0<fresh_at-captured<=1.5):return None
+    current=validated_view(fresh,fresh_at,panel) if validated_view is not None else None
+    if current is not None:return current
     reference=SceneryReference(image,view,captured,panel,reuse_points=True)
+    # Absolute registration may finish during seed construction. It belongs
+    # to these exact fresh pixels, even when the old seed cannot track them.
+    current=validated_view(fresh,fresh_at,panel) if validated_view is not None else None
+    if current is not None:return current
     if not reference.usable():return None
-    return reference.align(fresh,fresh_at,panel)
+    current=reference.align(fresh,fresh_at,panel)
+    # The exact accepted pose can arrive while optical flow is failing too.
+    if current is None and validated_view is not None:
+        current=validated_view(fresh,fresh_at,panel)
+    return current
 
 
-def refresh_warning_view(image,view,mask,captured,fresh,fresh_at,panel):
+def refresh_warning_view(image,view,mask,captured,fresh,fresh_at,panel,*,validated_view=None):
     """Carry confirmed map-space warning evidence onto a matched newer scene."""
     if (view is None or view.background is None or mask is None or not mask.any() or
             mask.shape!=(image.height,image.width) or image.size!=fresh.size or
             not 0<fresh_at-captured<=.5):return None
-    current=refresh_travel_view(image,view,captured,fresh,fresh_at,panel)
+    current=refresh_travel_view(image,view,captured,fresh,fresh_at,panel,validated_view=validated_view)
     if current is None:return None
     transform=cv2.invertAffineTransform(current.screen_to_map)@np.vstack((view.screen_to_map,[0,0,1]))
     projected=cv2.warpAffine(mask,transform,fresh.size,flags=cv2.INTER_NEAREST)
@@ -72,7 +82,7 @@ class TravelScenery(RetreatScenery):
             self.frame=(image,view,captured)
 
 
-def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None,*,party_radius=140):
+def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None,*,party_radius=140,validated_view=None):
     def blocked(reason):
         if diagnostic is not None:diagnostic['steering_refresh_blocked']=reason
         return None
@@ -82,10 +92,16 @@ def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_f
             plan.destination is None or view is None or view.background is None or
             plan.screen_to_map is None or image.size!=fresh.size or
             not 0<fresh_at-captured<=.5):return blocked('not a recent registered escape')
-    reference=SceneryReference(image,view,captured,panel,reuse_points=True)
-    if not reference.usable(12):return blocked('insufficient scenery points')
-    current=reference.align(fresh,fresh_at,panel)
-    if current is None:return blocked('camera registration: '+str(reference.failure))
+    current=validated_view(fresh,fresh_at,panel) if validated_view is not None else None
+    if current is None:
+        reference=SceneryReference(image,view,captured,panel,reuse_points=True)
+        current=validated_view(fresh,fresh_at,panel) if validated_view is not None else None
+        if current is None:
+            if not reference.usable(12):return blocked('insufficient scenery points')
+            current=reference.align(fresh,fresh_at,panel)
+            if current is None and validated_view is not None:
+                current=validated_view(fresh,fresh_at,panel)
+            if current is None:return blocked('camera registration: '+str(reference.failure))
     transform=cv2.invertAffineTransform(current.screen_to_map)@np.vstack((plan.screen_to_map,[0,0,1]))
     danger=cv2.warpAffine(plan.danger,transform,fresh.size,flags=cv2.INTER_NEAREST)
     # Include any newly confirmed expansion seen by the independent scanner.

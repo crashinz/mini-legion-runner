@@ -134,16 +134,17 @@ def escape_gesture(image, plan, held_origin=None):
     duration = 250 if gathering else 300 if distance >= 100 else 150
     if plan.purpose=='escape' and plan.screen_to_map is not None:
         # Continue a long verified retreat through the usual retry interval.
-        # Short routes still release before their endpoint; never turn a small
-        # escape into an unbounded hold or steer past a mapped wall.
+        # Short routes receive a smaller contact budget. The 480 world-pixels/s
+        # estimate is not a measured player-speed ceiling; an in-progress game
+        # movement step may also finish after release. Recheck actual progress.
         scale=float(np.linalg.norm(plan.screen_to_map[:,0]))
         if not math.isfinite(scale) or scale<=0:return None
         duration=max(100,min(450,int(max(0,distance-45)*scale/480*1000)))
     if plan.purpose=='preclear':
         if plan.screen_to_map is None:return None
         # Longer travel holds reduce stop/start combat between gestures. Use
-        # the leader reader's conservative 480 world-pixels/s motion bound and
-        # leave a 45px margin before the waypoint, with a 650ms absolute cap.
+        # the same 480 world-pixels/s planning estimate and a 45px waypoint
+        # margin, with a 650ms contact cap. This cannot guarantee an endpoint.
         scale=float(np.linalg.norm(plan.screen_to_map[:,0]))
         duration=max(100,min(650,int(max(0,distance-45)*scale/480*1000)))
     return (*center, int(end[0]), int(end[1]), duration)

@@ -86,16 +86,20 @@ def project_walkable(grid, cell_size, world_size, matrix, size):
     """Project collision cells, clipping the partial cells at the map boundary."""
     w, h = size
     matrix=np.asarray(matrix,dtype=np.float32)
-    yy=np.arange(h,dtype=np.float32)[:,None]
     xx=np.arange(w,dtype=np.float32)[None,:]
-    mx = matrix[0, 0]*xx + matrix[0, 1]*yy + matrix[0, 2]
-    my = matrix[1, 0]*xx + matrix[1, 1]*yy + matrix[1, 2]
-    cx = np.floor(mx/cell_size[0]).astype(np.int32)
-    cy = np.floor(my/cell_size[1]).astype(np.int32)
-    valid = ((mx >= 0) & (my >= 0) & (mx < world_size[0]) & (my < world_size[1]) &
-             (cx >= 0) & (cy >= 0) & (cx < grid.shape[1]) & (cy < grid.shape[0]))
     result = np.zeros((h, w), np.uint8)
-    result[valid] = grid[cy[valid], cx[valid]].astype(np.uint8)*255
+    # Bound temporary arrays while preserving the original float32 operation
+    # order, cell-size scalar promotion and exact collision-cell boundaries.
+    for start in range(0,h,128):
+        yy=np.arange(start,min(h,start+128),dtype=np.float32)[:,None]
+        mx = matrix[0, 0]*xx + matrix[0, 1]*yy + matrix[0, 2]
+        my = matrix[1, 0]*xx + matrix[1, 1]*yy + matrix[1, 2]
+        cx = np.floor(mx/cell_size[0]).astype(np.int32)
+        cy = np.floor(my/cell_size[1]).astype(np.int32)
+        valid = ((mx >= 0) & (my >= 0) & (mx < world_size[0]) & (my < world_size[1]) &
+                 (cx >= 0) & (cy >= 0) & (cx < grid.shape[1]) & (cy < grid.shape[0]))
+        stripe=result[start:start+128]
+        stripe[valid] = grid[cy[valid], cx[valid]].astype(np.uint8)*255
     return result
 
 

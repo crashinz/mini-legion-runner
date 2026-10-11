@@ -62,6 +62,41 @@ def repeat_suffix(mask):
     return best
 
 
+@lru_cache(maxsize=1)
+def named_repeats():
+    # CF1007001 is repeatable (reTaksTimes=-1), but its client title omits
+    # '(Repeat)'. These recorded name variants do not admit other blue quests.
+    return [trimmed(blue(template(name))) for name in
+            ('wolf-sorrow','wolf-sorrow-link','wolf-sorrow-link-complete','wolf-sorrow-tracker')]
+
+
+def named_repeat(mask):
+    mask=trimmed(mask) if mask is not None else None
+    if mask is None:return False
+    for target in named_repeats():
+        ratio=(mask.shape[1]/mask.shape[0])/(target.shape[1]/target.shape[0])
+        if not .92<ratio<1.08:continue
+        shapes=[cv2.GaussianBlur(cv2.resize(value,(160,24),interpolation=cv2.INTER_AREA)
+                                .astype(np.float32),(3,3),.6) for value in (mask,target)]
+        if cv2.matchTemplate(*shapes,cv2.TM_CCOEFF_NORMED)[0,0]>=.90:return True
+    return False
+
+
+def wolf_complete(objective):
+    # Unlike its green *in-progress count*, this exact white completeDesc is
+    # emitted only for TASK_STATE_COMPLETE. Do not use green pixels for Wolf.
+    def white(rgb):
+        rgb=np.asarray(rgb,dtype=np.int16)
+        return ((rgb.min(axis=2)>190)&(rgb.max(axis=2)-rgb.min(axis=2)<55)).astype(np.uint8)*255
+    source=white(objective)
+    target=trimmed(white(template('wolf-sorrow-complete')))
+    for scale in (.9,.95,1,1.05,1.1):
+        sample=cv2.resize(target,(round(target.shape[1]*scale),round(target.shape[0]*scale)))
+        if source.shape[0]<sample.shape[0] or source.shape[1]<sample.shape[1]:continue
+        if cv2.minMaxLoc(cv2.matchTemplate(source,sample,cv2.TM_CCOEFF_NORMED))[1]>=.88:return True
+    return False
+
+
 @dataclass
 class Label:
     box: tuple
@@ -78,7 +113,7 @@ class Label:
 
 def title_name(mask):
     suffix=repeat_suffix(mask)
-    if suffix is None:return None
+    if suffix is None:return trimmed(mask) if named_repeat(mask) else None
     boundary=round(suffix[1])
     # Template scaling can place the suffix boundary one pixel into its opening
     # parenthesis. Split at the adjacent word space, never include that fragment
@@ -110,7 +145,7 @@ def wrapped_title(mask,stats,index):
     """Unwrap adjacent tracker lines, but require the literal Repeat suffix."""
     x,y,w,h,_=map(int,stats[index]);part=trimmed(mask[y:y+h,x:x+w])
     if part is None:return None
-    if repeat_suffix(part):return part,(x,y,w,h),set()
+    if repeat_suffix(part) or named_repeat(part):return part,(x,y,w,h),set()
     variants=[part];used=set();last_y=y;last_h=h
     right=x+w;bottom=y+h
     for _ in range(2):
@@ -140,13 +175,14 @@ def wrapped_title(mask,stats,index):
     return None
 
 
-def labels(image,world=False):
+def labels(image,world=False,closing=25):
     w,h=image.size
-    box=(26,round(h*.64),255,round(h*.78)) if world else (110,round(h*.15),650,round(h*.72))
+    # The tracker title starts at x21 in some window captures. x26 clips its W.
+    box=(18,round(h*.64),255,round(h*.78)) if world else (110,round(h*.15),650,round(h*.72))
     x0,y0,x1,y1=box
     rgb=np.asarray(image)
     mask=blue(rgb[y0:y1,x0:x1])
-    closed=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,25),np.uint8))
+    closed=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((3,closing),np.uint8))
     stats=cv2.connectedComponentsWithStats(closed)[2]
     result=[];consumed=set();rows=stats[1:]
     for index,(x,y,bw,bh,area) in enumerate(rows):
@@ -157,20 +193,27 @@ def labels(image,world=False):
             if folded is None:continue
             part,(x,y,bw,bh),used=folded
             suffix=repeat_suffix(part)
-            if not suffix or suffix[1]<20:continue
+            named=named_repeat(part)
+            if not named and (not suffix or suffix[1]<20):continue
             consumed.update(used)
             objective=rgb[y0+y+bh+2:min(y0+y+bh+64,h),6:235].astype(np.int16)
             r,g,b=objective.transpose(2,0,1)
             green=(g>130)&(g-r>45)&(g-b>40)
             bright=(objective.min(axis=2)>190)&(objective.max(axis=2)-objective.min(axis=2)<55)
             progress=cv2.resize((bright|green).astype(np.uint8),(115,30),interpolation=cv2.INTER_NEAREST)
-            result.append(Label((x0+x,y0+y,bw,bh),part,bool(green.sum()>55),progress,False))
+            ready=(wolf_complete(rgb[y0+y+bh+2:min(y0+y+bh+64,h),0:235])
+                   if named else bool(green.sum()>55))
+            result.append(Label((x0+x,y0+y,bw,bh),part,ready,progress,False))
             continue
         part=mask[y:y+bh,x:x+bw]
         part=part.copy()
         # NPC quest links have a blue underline, separate from their glyphs.
         counts=np.count_nonzero(part,axis=1)
         link=bool((counts>part.shape[1]*.75).any())
+        # At some capture scales the underline is a separate component, with
+        # three empty rows below the glyphs. It is still the same NPC link.
+        below=mask[y+bh:min(y+bh+max(5,round(bh*.25)),mask.shape[0]),x:x+bw]
+        if below.size and (np.count_nonzero(below,axis=1)>bw*.9).any():link=True
         for row in range(max(1,round(bh*.7)),bh):
             if counts[row]>bw*.25 and counts[row-1]<bw*.13:
                 link=True;part[row:]=0;break
@@ -182,7 +225,7 @@ def labels(image,world=False):
             shift=cols[gaps[0]+1];x+=shift;part=part[:,shift:];bw-=shift
         part=trimmed(part)
         suffix=repeat_suffix(part) if part is not None else None
-        if suffix is None or suffix[1]<20:continue
+        if not named_repeat(part) and (suffix is None or suffix[1]<20):continue
         result.append(Label((x0+x,y0+y,bw,bh),part,False,None,link))
     return sorted(result,key=lambda q:q.box[1])
 
@@ -221,10 +264,15 @@ def observe(image):
     gratz=find(image,'gratz',(.20,.18,.80,.43),.80)
     confirm=find(image,'confirm',(.26,.48,.73,.72),.82) if gratz else None
     if gratz:return Observation(labels=[],reward=True,confirm=point(confirm))
-    candidates=labels(image)
-    if not candidates:return Observation(labels=[])
     complete=find(image,'complete',(.25,.55,.74,.83),.84)
     accept=find(image,'accept',(.25,.55,.74,.83),.84)
+    candidates=labels(image)
+    if not candidates and (complete or accept):
+        # A blue NPC portrait can bridge to the details title with a 25px
+        # closing. Retry a narrower gap only in independently verified details;
+        # keep every glyph, the literal suffix, and the selected-name check.
+        candidates=labels(image,closing=21)
+    if not candidates:return Observation(labels=[])
     return Observation(labels=candidates,complete=point(complete),accept=point(accept))
 
 
@@ -242,6 +290,7 @@ class QuestPolicy:
         self.target=None;self.phase='start';self.completed=0
         self.last_kind=None
         self.last_input=-float('inf');self.last_navigation=-float('inf')
+        self.route_pending=False
         self.last_progress=0.;self.progress=None
         self.reward_seen=False;self.reward_missing=0
         self.cycle_active=True
@@ -253,6 +302,7 @@ class QuestPolicy:
     def next(self,obs,now,finish=False):
         if self.done:return None
         if finish and not self.cycle_active:return None
+        if not obs.world and (obs.labels or obs.reward or obs.complete or obs.accept):self.route_pending=False
         if self.phase in ('await_reward','reward_close'):
             if obs.reward:
                 self.reward_seen=True;self.reward_missing=0
@@ -273,7 +323,8 @@ class QuestPolicy:
                 return Action('complete',obs.complete) if len(same)==1 and obs.complete else None
         # Teleport has its own explicit word + orb + world-screen checks. Do
         # not hold it behind the longer navigation/menu debounce.
-        teleport_ready=self.use_teleport and obs.world and obs.teleport and now-self.last_navigation<60
+        teleport_ready=(self.use_teleport and self.route_pending and obs.world and obs.teleport
+                        and now-self.last_navigation<60)
         cooldown=(.35 if teleport_ready and self.last_kind in ('follow','return')
                   else (.75 if self.last_kind in ('quest','accept','confirm') else 1.5))
         if now-self.last_input<cooldown:return None
@@ -287,12 +338,13 @@ class QuestPolicy:
             self.target=candidates[0].mask.copy();self.last_progress=now
         matches_=[q for q in candidates if same_title(self.target,q.mask)]
         if obs.world:
+            if len(matches_)!=1:
+                if candidates:self.route_pending=False
+                self.status='Waiting for the same repeatable quest to be readable.'
+                return None
             if teleport_ready:
                 self.status='Using the quest Teleport prompt.'
                 return Action('teleport',obs.teleport)
-            if len(matches_)!=1:
-                self.status='Waiting for the same repeatable quest to be readable.'
-                return None
             quest=matches_[0]
             if self.progress is None or np.mean(self.progress!=quest.progress)>.025:
                 self.last_progress=now;self.progress=quest.progress
@@ -326,8 +378,10 @@ class QuestPolicy:
     def sent(self,action,now):
         self.last_input=now
         self.last_kind=action.kind
+        if action.kind not in ('follow','return'):self.route_pending=False
         if action.kind in ('follow','return','teleport'):
             self.last_navigation=now
+            self.route_pending=action.kind!='teleport'
             if action.kind!='teleport':self.phase='returning' if action.kind=='return' else 'working'
         elif action.kind=='quest':self.phase='details'
         elif action.kind=='accept':self.phase='start';self.progress=None;self.last_progress=now;self.cycle_active=True

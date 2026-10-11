@@ -13477,5 +13477,4181 @@
         "limit": "Local extracted client/config identity with the recorded runtime remains unverified."
       }
     }
+  },
+  "reliability_oct10_formation_and_quests": {
+    "date": "2026-10-10",
+    "status": "Unreleased source work. Installed/running application independently read as 0.3.0rc53; no live game input, dungeon entry or ticket spend.",
+    "user_priority": "Occasional false alarms are acceptable if real warnings are successfully dodged. Preserve early real cues and effective bounded movement before stricter effect filtering. Existing negative assertions remain visible, not deleted or marked expected failures.",
+    "changes": [
+      "Retreat settling requires a verified clear leader and visible followers, not leader waypoint proximity; new warning expansion cancels earlier arrival.",
+      "A lagging follower at the leader waypoint can trigger a farther target through the existing mapped formation planner.",
+      "Independent positioning episodes have independent start budgets; held gather renewals do not spend new starts; rejected held renewals do not refund prior accepted starts.",
+      "An already-published newer ScanFrame can replace repeated preplanning registration while retaining its own source clocks and screen/input guards; no such reuse occurred in the paired Ed Van trial.",
+      "Dragon's Sorrow details exclude the blue helmet; recorded Wolf's sorrow titles and the white Deceased's Locks completion objective are supported without allowing arbitrary blue quests.",
+      "A quest route permits one teleport, with identity/menu transitions ending permission; two action-sensitive Wolf turn-ins verify reward closure and20gold/100rep/15crystals each."
+    ],
+    "full_unit_checkpoint": {
+      "report": {
+        "path": "test-output/reliability-oct10-formation/holdout-full-unit-tests.json",
+        "sha256": "3b9cfaaf57b36e2e4a27ae277f2caf60ff33a0f97a79bd36dac677b0058720e3"
+      },
+      "tests_run": 709,
+      "passed": 703,
+      "failures": [
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_quiet_target_does_not_confirm_as_a_sector",
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_target_marker_does_not_confirm_before_actual_cone",
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_flint_target_and_blast_trap_do_not_confirm_before_actual_circle",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_caluso_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_gama_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_rudy_target_and_blast_trap_remain_quiet_through_next_real_frame"
+      ],
+      "errors": [],
+      "skipped": [],
+      "expected_failures": [],
+      "source_unchanged": true,
+      "seconds": 441.48399999993853,
+      "runtime_sha256": "771e0b0e1ee480d3244770b49439dc35b96a5423e4c6946a9ff1c68fd00c0d93",
+      "interpretation": "703/709; same six previously recorded false-positive cases, no new failure. This report binds the source checkpoint before the subsequent exact-map experiment."
+    },
+    "timed_checkpoint": {
+      "baseline": {
+        "path": "test-output/reliability-oct10-formation/timing-baseline/summary.json",
+        "sha256": "bacf458df73fee316a46d61c8ac71eb65322bfec16ca8c5f01fbbdcc6d7be032"
+      },
+      "candidate": {
+        "path": "test-output/reliability-oct10-formation/timing-candidate/summary.json",
+        "sha256": "ea7b250ab51ef9b1c88f153eddccc8111d0560c884abf10ee4dd2032297d81eb"
+      },
+      "repeats": 1,
+      "cases": [
+        "ed-van-oct7",
+        "zarcal-quiet-oct10"
+      ],
+      "baseline_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": null,
+              "delay_interval": null,
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 50.016,
+              "delay_interval": [
+                3.583,
+                3.649
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              50.01599999982864,
+              51.25
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 6.5,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.667,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 209.81
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 6.6,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 45.38
+        }
+      ],
+      "candidate_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": null,
+              "delay_interval": null,
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 50.156,
+              "delay_interval": [
+                3.723,
+                3.789
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              50.15599999995902,
+              51.54700000002049
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.0,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.467,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 198.34
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.2,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 42.56
+        }
+      ],
+      "comparison": {
+        "regressions": [],
+        "baseline_runtime": "3d5530e160927e3e9b30236b81b6433241e0be08d0a206ff42a835320b293c62",
+        "baseline_report_sha256": "bacf458df73fee316a46d61c8ac71eb65322bfec16ca8c5f01fbbdcc6d7be032"
+      },
+      "interpretation": "Both miss Ed Van first cue and react late to second (baseline50.016s, candidate50.156s, onset46.367-46.433s). Quiet Zarcal has no input in either. No errors, guard failures or coverage failures. A single pair establishes neither speed improvement nor timing reliability; complete release gate not passed."
+    },
+    "gui_smoke": {
+      "path": "test-output/reliability-oct10-formation/gui-smoke.json",
+      "sha256": "dc982910cf2d80ecd471002f4bfbd0f31c01dd99afcf532027d7873b00b5db71"
+    },
+    "rejected_filter": {
+      "change": "Require general rim support to have clear inner floor as well as its existing outer floor.",
+      "positive_audit": {
+        "path": "test-output/moonclaw-201118/inner-floor-positive-audit.json",
+        "sha256": "b43bd07b67036f642dd048008f739604126704f5bdddeaeb8658072875e764c5"
+      },
+      "grom_sequence": {
+        "path": "test-output/moonclaw-201118/inner-floor-full-grom/report.json",
+        "sha256": "0d266401059fa321d12ad0f330c362e324b3fe30541aba5c803dc7574d835a42"
+      },
+      "result": "Rejected and never integrated. Improved several quiet holdouts but produced16 positive failure entries across54 tests and delayed Grom first confirmation39.8->40.2s. Remaining planned paired windows were not all completed."
+    },
+    "rudy_new_recording": {
+      "assessment": {
+        "path": "test-output/moonclaw-201118/detector-rudy/assessment.json",
+        "sha256": "6f0b8ff768d5e426b5c737e902efdfd56f96eec5c583a348d75b36d9310517f8"
+      },
+      "scope": "Source-order detector opportunity on98 actual15fps frames,223.5..230s of201118 recording; all within user250s limit. Three pre-cue confirmations from player effects; first real confirmation226.6333 after manually reviewed onset226.5..226.5667. Does not test asynchronous dispatch or movement."
+    },
+    "limits": [
+      "An independently new false confirmation can prolong a retreat; the expiry is bounded after the last new source, not unconditionally from the first alarm.",
+      "Known correct recorded detection and simulated input cannot establish Android response, live formation clearance or whole-dungeon success.",
+      "The full timing gate has not passed and no new installer was built."
+    ],
+    "subsequent_changes": [
+      "A quiet source gap renews only the input-start budget, not the route phase or gathering timer. Older confirmations cannot rewind the warning clock.",
+      "An immutable accepted map snapshot can be reused only for the identical normalized capture, original source time, current panel and generation. Scanner observations are not replayed or reordered.",
+      "A failed local map registration retains already registered clear-floor history only within its original quarter-second lifetime; viewport changes discard it.",
+      "Preplanning and final steering query the exact map snapshot before and after reference-seed construction. Missing snapshots retain the original camera match. Raw selection and400ms input deadlines remain unchanged; leader, followers, route and screen guards still run.",
+      "Never-started retreat expiry uses the original warning source clock, so delayed planning cannot grant an old warning extra time to begin.",
+      "Confirmed registered warning planning avoids redundant preplanning camera registration and retains one final fresh camera, formation, route and screen check. Non-actionable plans retain a newer-frame fallback.",
+      "Directional held input obeys the existing gesture duration. Repeated/older sources cannot extend that contact budget; genuinely newer validated routes can renew the same contact. Centred waiting retains its prior default. This does not prove exact physical endpoint safety.",
+      "A broad current mapped-floor rim can confirm with partial recent clear-floor history, retaining original source clocks and existing geometry/target/screen guards. The added branch requires at least 20 raw supported angular bins before closing as well as strong current geometry; angular bins are not independent pixel counts.",
+      "Walkable-map projection processes 128-row tiles with the original float32 operation order, scalar promotion and strict world/grid bounds. Isolated full-output equality and focused tests support preserved projection semantics; any full-loop timing result is reported separately."
+    ],
+    "intermediate_timing_checkpoints": [
+      {
+        "report": {
+          "path": "test-output/reliability-oct10-final/timing-steering-reuse/summary.json",
+          "sha256": "2d1cb82b3de27236860501e1d60d8746aa224bdeb52064fab899018cdd300e85"
+        },
+        "runtime_sha256": "73fa8151e1a838ab3f1dfa6219c3d44beaa61b723986a8878f6a7341745f1040",
+        "source_unchanged": true,
+        "trials": [
+          {
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  20.7,
+                  20.8
+                ],
+                "first_input": 23.89,
+                "delay_interval": [
+                  3.09,
+                  3.19
+                ],
+                "passed": false
+              },
+              {
+                "onset_interval": [
+                  46.367,
+                  46.433
+                ],
+                "first_input": 47.75,
+                "delay_interval": [
+                  1.317,
+                  1.383
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "directional_intervals": [
+              [
+                23.890000000130385,
+                24.469000000040978
+              ],
+              [
+                24.530999999959022,
+                24.812000000150874
+              ],
+              [
+                25.17200000002049,
+                27.640000000130385
+              ],
+              [
+                47.75,
+                48.015000000130385
+              ]
+            ],
+            "unexpected_directional_intervals": [
+              [
+                25.3,
+                27.640000000130385
+              ]
+            ],
+            "unscorable_after_video": [],
+            "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+            "limitations": [],
+            "return_to_fight_inputs": [],
+            "follow_through_inputs": [
+              24.530999999959022,
+              25.17200000002049
+            ],
+            "scanner_fps": 7.1,
+            "guard_failures": 0,
+            "maximum_observation_gap": 0.733,
+            "coverage_failures": [],
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "elapsed": 179.91
+          },
+          {
+            "passed": true,
+            "episodes": [],
+            "unexpected_inputs": [],
+            "errors": {},
+            "directional_intervals": [],
+            "unexpected_directional_intervals": [],
+            "unscorable_after_video": [],
+            "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+            "limitations": [],
+            "return_to_fight_inputs": [],
+            "follow_through_inputs": [],
+            "scanner_fps": 6.9,
+            "guard_failures": 0,
+            "maximum_observation_gap": 0.467,
+            "coverage_failures": [],
+            "case": "zarcal-quiet-oct10",
+            "trial": 1,
+            "elapsed": 42.86
+          }
+        ],
+        "interpretation": "Both Ed Van responses were late; first response23.890s and unnecessary movement25.3-27.64s. Retained failed checkpoint, not acceptance."
+      },
+      {
+        "report": {
+          "path": "test-output/reliability-oct10-final/timing-single-final/summary.json",
+          "sha256": "11bdf00ad1a50ed074e379927bcdb7869da3b617b70bd3254f1f1b5b89b4806c"
+        },
+        "runtime_sha256": "9afa3788365cc48873bdfd79bbdb84bcc035db438b749bf9744712ef23a2db17",
+        "source_unchanged": true,
+        "trials": [
+          {
+            "passed": false,
+            "episodes": [
+              {
+                "onset_interval": [
+                  20.7,
+                  20.8
+                ],
+                "first_input": 21.422,
+                "delay_interval": [
+                  0.622,
+                  0.722
+                ],
+                "passed": false
+              },
+              {
+                "onset_interval": [
+                  46.367,
+                  46.433
+                ],
+                "first_input": 47.625,
+                "delay_interval": [
+                  1.192,
+                  1.258
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_inputs": [],
+            "errors": {},
+            "directional_intervals": [
+              [
+                21.42200000002049,
+                21.687000000150874
+              ],
+              [
+                23.469000000040978,
+                24.608999999938533
+              ],
+              [
+                47.625,
+                48.015000000130385
+              ],
+              [
+                50.04700000002049,
+                50.765000000130385
+              ]
+            ],
+            "unexpected_directional_intervals": [],
+            "unscorable_after_video": [],
+            "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+            "limitations": [],
+            "return_to_fight_inputs": [],
+            "follow_through_inputs": [],
+            "scanner_fps": 7.5,
+            "guard_failures": 0,
+            "maximum_observation_gap": 0.533,
+            "coverage_failures": [],
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "elapsed": 179.62
+          },
+          {
+            "passed": true,
+            "episodes": [],
+            "unexpected_inputs": [],
+            "errors": {},
+            "directional_intervals": [],
+            "unexpected_directional_intervals": [],
+            "unscorable_after_video": [],
+            "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+            "limitations": [],
+            "return_to_fight_inputs": [],
+            "follow_through_inputs": [],
+            "scanner_fps": 7.3,
+            "guard_failures": 0,
+            "maximum_observation_gap": 0.4,
+            "coverage_failures": [],
+            "case": "zarcal-quiet-oct10",
+            "trial": 1,
+            "elapsed": 41.64
+          }
+        ],
+        "interpretation": "Ed Van first response21.422s (.622-.722s after onset), second47.625s (1.192-1.258s after onset); neither met500ms target. No extra movement or guard/coverage failures. Quiet Zarcal passed. This precedes held-duration and precursor changes, so it does not qualify final source."
+      }
+    ],
+    "second_cue_diagnostic": {
+      "report": {
+        "path": "test-output/reliability-oct10-final/second-cue-trace/precursor-comparison.json",
+        "sha256": "c184bb2e6c68bb8c4266768e2bfba79118a3147769b5a691c5a3d1cd06c176f1"
+      },
+      "finding": "Actual selected46.333 to46.533 lacked recent clear-floor support. Skipped46.467 independently registered with37 inliers and0 reported error; inserting only its original-source mapped clear floor changes onset proposals0 to3 and conditional confirmation46.867 to46.533 without changing detector thresholds.",
+      "limits": "Partial42-49s instrumented warmup and counterfactual frame insertion. This is causal evidence, not full-loop timing or proof that the production scanner processed that frame."
+    },
+    "rejected_synchronous_precursor": {
+      "control": {
+        "path": "test-output/reliability-oct10-final/timing-precursor-control/summary.json",
+        "sha256": "1da59a65a59b2b55ffab7e737212b7808220c8d22e26178fca42286900fa4c83"
+      },
+      "candidate": {
+        "path": "test-output/reliability-oct10-final/timing-precursor-candidate/summary.json",
+        "sha256": "a1914d2a5cd74c75083d26dbbae2712b0f5328c16f7a01f936dee473ea5f929f"
+      },
+      "control_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.422,
+              "delay_interval": [
+                0.622,
+                0.722
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.25,
+              "delay_interval": [
+                0.817,
+                0.883
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.42199999978766,
+              21.734999999869615
+            ],
+            [
+              23.765999999828637,
+              24.07799999997951
+            ],
+            [
+              47.25,
+              47.937999999849126
+            ],
+            [
+              50.125,
+              50.34399999980815
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.1,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.6,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 186.66
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.4,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 41.84
+        }
+      ],
+      "candidate_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.547,
+              "delay_interval": [
+                0.747,
+                0.847
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.625,
+              "delay_interval": [
+                1.192,
+                1.258
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.54700000002049,
+              21.813000000081956
+            ],
+            [
+              23.813000000081956,
+              24.125
+            ],
+            [
+              24.516000000061467,
+              24.813000000081956
+            ],
+            [
+              47.625,
+              47.89100000006147
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            24.516000000061467
+          ],
+          "scanner_fps": 5.4,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.667,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 183.67
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 5.6,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 40.86
+        }
+      ],
+      "comparison": {
+        "regressions": [
+          {
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "reasons": [
+              "First directional response over 150 ms later; repeat to assess scheduling variation"
+            ]
+          }
+        ],
+        "baseline_runtime": "438dd336ae9038a5f2151a5a773c3947cb3711f0d05737e2d3494f9595d9160a",
+        "baseline_report_sha256": "1da59a65a59b2b55ffab7e737212b7808220c8d22e26178fca42286900fa4c83"
+      },
+      "source_unchanged": true,
+      "runtime_saved_under": "test-output/reliability-oct10-final/rejected-precursor",
+      "fixture": {
+        "path": "tests/fixtures/ed-van-skipped-clear-precursor.json",
+        "sha256": "12269fe1702cb3412183ab634d3294173eaef365100101dac5a8d180b85fec7f"
+      },
+      "benchmark": {
+        "path": "test-output/reliability-oct10-final/second-cue-trace/precursor-feature-benchmark.json",
+        "sha256": "937b6e8dd88a1d0c7006d8f4fb580c9200f68b398e25cb3329d46271de31610e"
+      },
+      "interpretation": "Although one recovered registered clear precursor confirmed an isolated positive earlier, synchronous recovery slowed complete Ed scanning7.1 to5.4fps and delayed first inputs21.422 to21.547 and47.250 to47.625. Quiet controls remained clear. Production capture/scanner changes and their feature-specific tests were removed and preserved with the failed experiment. The harness retains optional historical-runtime support so this comparison can be reproduced."
+    },
+    "current_floor_first_timing_checkpoint": {
+      "report": {
+        "path": "test-output/reliability-oct10-final/timing-current-floor/summary.json",
+        "sha256": "aaae3a145d2ed123fc17d54e9eb410fe55e28471a18e632ac946a0eed8dd048a"
+      },
+      "trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.485,
+              "delay_interval": [
+                0.685,
+                0.785
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 50.094,
+              "delay_interval": [
+                3.661,
+                3.727
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.485000000102445,
+              21.844000000040978
+            ],
+            [
+              23.594000000040978,
+              24.188000000081956
+            ],
+            [
+              50.09400000004098,
+              51.71900000004098
+            ],
+            [
+              52.688000000081956,
+              53.15600000019185
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 6.8,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.6,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 184.72
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.1,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 41.19
+        }
+      ],
+      "comparison": {
+        "regressions": [
+          {
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "reasons": [
+              "First directional response over 150 ms later; repeat to assess scheduling variation"
+            ]
+          }
+        ],
+        "baseline_runtime": "438dd336ae9038a5f2151a5a773c3947cb3711f0d05737e2d3494f9595d9160a",
+        "baseline_report_sha256": "1da59a65a59b2b55ffab7e737212b7808220c8d22e26178fca42286900fa4c83"
+      },
+      "source_unchanged": true,
+      "fixture": {
+        "path": "tests/fixtures/ed-van-skipped-clear-precursor.json",
+        "sha256": "12269fe1702cb3412183ab634d3294173eaef365100101dac5a8d180b85fec7f"
+      },
+      "leaf_benchmark": {
+        "path": "test-output/reliability-oct10-final/current-floor-onset-branch-benchmark.json",
+        "sha256": "9ea835e5174638afbdf64122c00bb0c9770fdbb332e333ce490589f8c13fd066"
+      },
+      "bounded_distribution": {
+        "path": "test-output/reliability-oct10-final/current-floor-onset-assessment-final.json",
+        "sha256": "7f45f5dbbd29bba0913799635ad3133af1d80765970976f733c0cd89e152c3ed"
+      },
+      "bounded_distribution_status": "Preliminary isolated closed-20 policy. Final production additionally requires at least 20 raw supported temporal angular bins before closing. This distribution is a broader-policy experiment, not an exact final-policy run; the separate final focused tests and leaf benchmark exercise the raw-20 implementation.",
+      "interpretation": "Exact selected-frame regression improves without precursor processing, but initial whole-loop pair remains failed: first21.485, second50.094. Quiet control passes. Causal trace and any later retained-source result are separate evidence; local detector success does not establish reaction or full-party clearance."
+    },
+    "current_floor_causal_trace": {
+      "analysis": {
+        "path": "test-output/reliability-oct10-final/current-floor-causal-trace/causal-analysis.json",
+        "sha256": "19fc63fcfb8e2ae6b15e3e9989f87bd961e2307cc86bbe933946ef53d4dfd391"
+      },
+      "source_trace": {
+        "path": "test-output/reliability-oct10-final/current-floor-causal-trace/scanner-profile.json",
+        "sha256": "a556e81df19bf0e962b36f81ef527e108f60b32c2d2031a59b3bd06aff496fb9"
+      },
+      "replay_result": {
+        "path": "test-output/reliability-oct10-final/current-floor-causal-trace/result.json",
+        "sha256": "50bf457e1e849e084a89e73df5081543fc4ccb48008ef4fae9e988c7325e67c3"
+      },
+      "evidence_index": {
+        "path": "test-output/reliability-oct10-final/current-floor-causal-trace/evidence/index.json",
+        "sha256": "2d2b835694f302c882b8350da7bf43f4fc9b1722067f97942acae44f2c098fdb"
+      },
+      "trace_helper": {
+        "path": "test-output/reliability-oct10-final/trace_current_floor_full.py",
+        "sha256": "79d84726b5efa2fbb7d83bf7035700ba385964ac489b5a52075f5dca93a67e3c"
+      },
+      "runtime_sha256": "86e07f9066b8a4f9429783e4d7b02bc3de2e1b77244d03426da9bd178730013f",
+      "harness_sha256": "8efba8d93779e4e624112a12b4e15d3263a4983f2ef62fe669378be0b2c15c00",
+      "recording_sha256": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+      "integrity": {
+        "completed": true,
+        "instrumentation_valid": true,
+        "source_unchanged": true,
+        "recording_unchanged": true,
+        "dropped_events": 0,
+        "dropped_bundles": 0,
+        "byte_drops": 0,
+        "instrumentation_errors": [],
+        "extension_errors": []
+      },
+      "original_instrumentation_valid": true,
+      "original_source_unchanged": true,
+      "exact_leaf_comparisons": {
+        "total": 9,
+        "reproduced_saved_output": 9
+      },
+      "stage_summaries": {
+        "all": {
+          "calls": 650,
+          "total_ms": 66354.1539,
+          "mean_ms": 102.0833136923077,
+          "median_ms": 98.89855,
+          "SceneryReferences.align.finish": {
+            "calls": 646,
+            "total_ms": 14680.4324,
+            "fraction_observe_wall": 0.22124360777961782
+          },
+          "quick.warning_regions.finish": {
+            "calls": 650,
+            "total_ms": 29446.6004,
+            "fraction_observe_wall": 0.4437793064828756
+          },
+          "sector_rim_arcs.finish": {
+            "calls": 583,
+            "total_ms": 5593.1353,
+            "fraction_observe_wall": 0.08429216516616603
+          },
+          "warning_rings.finish": {
+            "calls": 583,
+            "total_ms": 25572.2817,
+            "fraction_observe_wall": 0.3853908187653041
+          },
+          "unseparated_ms": 16633.98580000001,
+          "unseparated_fraction": 0.25068492057134056,
+          "notes": [
+            "warning_rings is nested within quick.warning_regions; do not add twice.",
+            "Residual includes clear sampling, resize, temporal checks and merge; not separately attributable.",
+            "Asynchronous floor work and loop telemetry are not shares of scanner observe wall time."
+          ]
+        },
+        "second_cue": {
+          "calls": 9,
+          "total_ms": 1653.2104,
+          "mean_ms": 183.69004444444442,
+          "median_ms": 184.9132,
+          "SceneryReferences.align.finish": {
+            "calls": 9,
+            "total_ms": 296.3119,
+            "fraction_observe_wall": 0.179234234190639
+          },
+          "quick.warning_regions.finish": {
+            "calls": 9,
+            "total_ms": 838.5288,
+            "fraction_observe_wall": 0.5072123911148878
+          },
+          "sector_rim_arcs.finish": {
+            "calls": 9,
+            "total_ms": 131.4886,
+            "fraction_observe_wall": 0.07953530899636246
+          },
+          "warning_rings.finish": {
+            "calls": 9,
+            "total_ms": 794.2431,
+            "fraction_observe_wall": 0.4804246936748039
+          },
+          "unseparated_ms": 386.88109999999983,
+          "unseparated_fraction": 0.23401806569811068,
+          "notes": [
+            "warning_rings is nested within quick.warning_regions; do not add twice.",
+            "Residual includes clear sampling, resize, temporal checks and merge; not separately attributable.",
+            "Asynchronous floor work and loop telemetry are not shares of scanner observe wall time."
+          ]
+        },
+        "quiet_30_44": {
+          "calls": 135,
+          "total_ms": 13656.6931,
+          "mean_ms": 101.16068962962963,
+          "median_ms": 99.1192,
+          "SceneryReferences.align.finish": {
+            "calls": 135,
+            "total_ms": 3222.807,
+            "fraction_observe_wall": 0.23598736358804165
+          },
+          "quick.warning_regions.finish": {
+            "calls": 135,
+            "total_ms": 5856.5204,
+            "fraction_observe_wall": 0.42883883800537337
+          },
+          "sector_rim_arcs.finish": {
+            "calls": 115,
+            "total_ms": 1163.3812,
+            "fraction_observe_wall": 0.08518762129903908
+          },
+          "warning_rings.finish": {
+            "calls": 115,
+            "total_ms": 4904.9698,
+            "fraction_observe_wall": 0.35916233630526556
+          },
+          "unseparated_ms": 3413.9845000000005,
+          "unseparated_fraction": 0.24998617710754592,
+          "notes": [
+            "warning_rings is nested within quick.warning_regions; do not add twice.",
+            "Residual includes clear sampling, resize, temporal checks and merge; not separately attributable.",
+            "Asynchronous floor work and loop telemetry are not shares of scanner observe wall time."
+          ]
+        }
+      },
+      "directional_intervals": [
+        [
+          21.328,
+          21.703
+        ],
+        [
+          23.453,
+          24.547
+        ],
+        [
+          47.312,
+          47.766
+        ],
+        [
+          47.859,
+          48.203
+        ],
+        [
+          49.469,
+          49.687
+        ],
+        [
+          49.969,
+          50.172
+        ]
+      ],
+      "limits": [
+        "Original 0-69 s manifest range and warmup are retained, but instrumentation cannot establish timing acceptance.",
+        "Instrumentation changes scheduling; exact selected order is preserved without replaying missed frames.",
+        "Pixel/context retention is bounded; NPZ/JSON serialization occurs after playback cleanup.",
+        "Original normalized pixels, float32 transform, source timestamps and manifest settings are unchanged.",
+        "Only 46.2-47.8 s inputs/temporal history are retained in detail; full-clip stages and selected source clocks are scalar events.",
+        "This replay did not reproduce the regular candidate response at 50.094 s.",
+        "46.8 s was not selected here; no claim is made about why that source failed in another run.",
+        "Scalar stages overlap across worker threads and nested functions. Only labeled nonnested scanner shares are additive.",
+        "Numexpr setting was not captured inside the timed process; avoidance.py explicitly sets it to one thread. A plain numexpr-import default of 16 is not the runtime configuration."
+      ],
+      "interpretation": "Full 0-69 s source-order instrumented diagnostic with detailed pixels only at 46.2-47.8 s. It did not reproduce the regular 50.094 s response, and 46.8 s was not selected in this trace. Nested warning_rings timing is part of quick.warning_regions, not an additional cost. Exact saved-input analysis and original source clocks are retained; this trace cannot establish timing acceptance.",
+      "first_visible_comparison": {
+        "predicate_support": {
+          "path": "test-output/reliability-oct10-final/current-floor-causal-trace/first-visible-comparison/predicate-support.json",
+          "sha256": "0c698f2abf50c6c13adba95535569a98eba76f83b352f8eb6896696da50cc89a"
+        },
+        "provenance": {
+          "path": "test-output/reliability-oct10-final/current-floor-causal-trace/first-visible-comparison/provenance.json",
+          "sha256": "fe71e41a36a5c48a70cb9d1efa5543519b6f91a1e8e644a2826df9500ff6d463"
+        },
+        "images": [
+          {
+            "path": "test-output/reliability-oct10-final/current-floor-causal-trace/first-visible-comparison/source-46.333333.png",
+            "sha256": "786a4e61fe35168d0dba68c49acaf874425815ecb8eaed39b0b65edf1db195f5"
+          },
+          {
+            "path": "test-output/reliability-oct10-final/current-floor-causal-trace/first-visible-comparison/source-46.400000.png",
+            "sha256": "e81b080d44975aced6ed2561dc33067591dd2a6505682b776892b6a6c7e4c3ef"
+          },
+          {
+            "path": "test-output/reliability-oct10-final/current-floor-causal-trace/first-visible-comparison/source-46.533333.png",
+            "sha256": "dcd4eb80d2c72ae2b64c7017275a69ee29f5e4d0ba812ec5efe8ee3ab1639a11"
+          }
+        ],
+        "sources": [
+          {
+            "source": 46.333333,
+            "leaf_bundle": "bundle-019.npz",
+            "rings": 0,
+            "onsets": 0,
+            "total_candidates": 86,
+            "raw_mask_pixels": 145,
+            "brown_vote_pixels": 102,
+            "best_reported_candidate": {
+              "circle": [
+                108.75,
+                285.75,
+                50.150001525878906
+              ],
+              "support": 15,
+              "run": 15,
+              "floor": 15,
+              "floor_run": 15,
+              "raw_new": 0,
+              "new": 0,
+              "new_run": 0,
+              "qualified": false
+            }
+          },
+          {
+            "source": 46.4,
+            "leaf_bundle": "bundle-032.npz",
+            "rings": 0,
+            "onsets": 0,
+            "total_candidates": 86,
+            "raw_mask_pixels": 139,
+            "brown_vote_pixels": 97,
+            "best_reported_candidate": {
+              "circle": [
+                242.25,
+                279.75,
+                70.25
+              ],
+              "support": 15,
+              "run": 14,
+              "floor": 15,
+              "floor_run": 14,
+              "raw_new": 0,
+              "new": 0,
+              "new_run": 0,
+              "qualified": false
+            }
+          },
+          {
+            "source": 46.533333,
+            "leaf_bundle": "bundle-045.npz",
+            "rings": 6,
+            "onsets": 2,
+            "total_candidates": 86,
+            "raw_mask_pixels": 340,
+            "brown_vote_pixels": 313,
+            "best_reported_candidate": {
+              "circle": [
+                177.75,
+                213.75,
+                49.30000305175781
+              ],
+              "support": 112,
+              "run": 73,
+              "floor": 112,
+              "floor_run": 73,
+              "raw_new": 25,
+              "new": 33,
+              "new_run": 13,
+              "qualified": true
+            }
+          }
+        ],
+        "limits": "Exact retained inputs at 46.333333, 46.4 and 46.533333 from one instrumented schedule. Predicate support and visual source provenance are distinct evidence; zero detector output is not proof that no cue is visible. Existing first-visible annotations, quiet-case classifications and acceptance criteria are unchanged. Angular support bins are not independent pixel counts."
+      }
+    },
+    "map_tracker_first_cue_diagnostic": {
+      "analysis": {
+        "path": "test-output/reliability-oct10-final/map-tracker-first-cue-profile/analysis-summary.json",
+        "sha256": "cfed1609ceb161981114b0b73b92147ca56e5c794458d189c8b7a58ea78a5636"
+      },
+      "profile": {
+        "path": "test-output/reliability-oct10-final/map-tracker-first-cue-profile/map-profile.json",
+        "sha256": "d7af877f54e9585a99c180c4b2f3969f79e6035de4525aa46828109662375849"
+      },
+      "replay_result": {
+        "path": "test-output/reliability-oct10-final/map-tracker-first-cue-profile/result.json",
+        "sha256": "5391aeb5fb62601a0b8bf55a32a7ec0a0c097d0b09dea1f214e3637bfe4f65eb"
+      },
+      "helper": {
+        "path": "test-output/reliability-oct10-final/profile_map_tracker_first_cue.py",
+        "sha256": "be4ac9d4830be1120874e834ecac892c262487e749a347b67b838d89ba153664"
+      },
+      "runtime_sha256": "cb20d6eca3859b541a6e1b6b942aef8afe26a762877d278b675c87d63a3ac3a2",
+      "harness_sha256": "8efba8d93779e4e624112a12b4e15d3263a4983f2ef62fe669378be0b2c15c00",
+      "integrity": {
+        "completed": true,
+        "instrumentation_valid": true,
+        "source_unchanged": true,
+        "recording_unchanged": true,
+        "dropped_events": 0,
+        "instrumentation_errors": []
+      },
+      "numexpr_threads": 1,
+      "stage_summaries": {
+        "MapNavigator.locate.finish": {
+          "count": 100,
+          "total_wall_ms": 10016.7547,
+          "median_wall_ms": 74.26995,
+          "p95_wall_ms": 192.6281,
+          "total_thread_cpu_ms": 8562.5
+        },
+        "MapNavigator.track.finish": {
+          "count": 100,
+          "total_wall_ms": 786.0653,
+          "median_wall_ms": 7.415649999999999,
+          "p95_wall_ms": 11.8888,
+          "total_thread_cpu_ms": 718.75
+        },
+        "MapNavigator.match_scenery.finish": {
+          "count": 38,
+          "total_wall_ms": 2989.0325000000003,
+          "median_wall_ms": 76.84245,
+          "p95_wall_ms": 116.7638,
+          "total_thread_cpu_ms": 2437.5
+        },
+        "MapNavigator.match_features.finish": {
+          "count": 2,
+          "total_wall_ms": 222.17199999999997,
+          "median_wall_ms": 111.08599999999998,
+          "p95_wall_ms": 138.7942,
+          "total_thread_cpu_ms": 203.125
+        },
+        "MapNavigator.project.finish": {
+          "count": 100,
+          "total_wall_ms": 4718.9314,
+          "median_wall_ms": 45.135099999999994,
+          "p95_wall_ms": 62.6989,
+          "total_thread_cpu_ms": 4171.875
+        },
+        "scanner.set_reference.finish": {
+          "count": 99,
+          "total_wall_ms": 1399.556,
+          "median_wall_ms": 7.5542,
+          "p95_wall_ms": 34.2831,
+          "total_thread_cpu_ms": 1109.375
+        },
+        "SceneryReference.construct.finish": {
+          "count": 99,
+          "total_wall_ms": 1245.6451,
+          "median_wall_ms": 6.1762,
+          "p95_wall_ms": 32.7986,
+          "total_thread_cpu_ms": 1015.625
+        },
+        "AcceptedMapFrame.copy.finish": {
+          "count": 99,
+          "total_wall_ms": 106.1354,
+          "median_wall_ms": 0.9673,
+          "p95_wall_ms": 1.625,
+          "total_thread_cpu_ms": 62.5
+        },
+        "MapNavigator.registration_mask.finish": {
+          "count": 100,
+          "total_wall_ms": 582.4579,
+          "median_wall_ms": 5.54205,
+          "p95_wall_ms": 9.2102,
+          "total_thread_cpu_ms": 437.5
+        },
+        "leader.read_coordinates.finish": {
+          "count": 100,
+          "total_wall_ms": 272.8763,
+          "median_wall_ms": 2.2834000000000003,
+          "p95_wall_ms": 7.7964,
+          "total_thread_cpu_ms": 187.5
+        }
+      },
+      "map_methods": {
+        "global": 2,
+        "scenery": 36,
+        "tracked": 62
+      },
+      "replay_summary": {
+        "scanner": {
+          "frames": 292,
+          "confirmed_frames": 1,
+          "confirmation_sources": {
+            "ring": 1
+          },
+          "map_frames": 275,
+          "exact_map_hits": {
+            "before": 0,
+            "after_failure": 0
+          },
+          "map_rejections": {
+            "no-reference": 3,
+            "scenery-track-lost": 14
+          },
+          "health_readable_frames": 74,
+          "checks_per_second": 11.6,
+          "error": null
+        },
+        "map_tracker": {
+          "attempts": 100,
+          "matches": 100,
+          "error": null
+        },
+        "recording_feed": {
+          "skipped_late": 0,
+          "published": 376,
+          "completed": true,
+          "error": null,
+          "precursor_history": false,
+          "first_source_time": 0.0,
+          "last_source_time": 25.0,
+          "source_coverage_complete": true,
+          "max_delivery_age": 0.1946666669100523,
+          "prefetch_underruns": 0,
+          "p95_prefetch_seconds": 0.012071900127921253,
+          "p95_delivery_age": 0.19166666665114462
+        },
+        "guard_failures": [],
+        "directional_intervals": [
+          [
+            21.25,
+            21.67200000002049
+          ],
+          [
+            23.531000000191852,
+            24.57800000021234
+          ]
+        ]
+      },
+      "conclusion": "View projection is the largest measured map-locate stage (47.1 percent). Map work overlaps first planning; this is not a counterfactual measurement of latency caused. No cadence or threshold change was made.",
+      "limits": [
+        "Partial 0-25s clip preserves original warmup/profile but is not a full replay acceptance test.",
+        "Instrumentation changes scheduling. Wall duration includes contention; thread CPU clocks are quantized on this platform.",
+        "Nested stage durations overlap. Concurrent map, scanner, floor, and Runner costs cannot be summed as a critical path.",
+        "Only scalar event metadata retained; no pixel copies, detector changes, waits, source-clock changes, or frame reordering.",
+        "MapNavigator.locate may return local tracking or an asset match; successful locate is not synonymous with SIFT."
+      ],
+      "interpretation": "A separate scalar-only 0-25 s first-cue diagnostic preserving original warmup and profile. Source 20.8 confirmed/published at 21.125; a final fresh-camera check used source 21.0 and input began at 21.25. This does not establish full-clip response acceptance. View projection occupied 47.1 percent of measured map-locate wall time, but nested/concurrent stages cannot be added as latency caused or a speedup prediction."
+    },
+    "tiled_projection_diagnostic": {
+      "report": {
+        "path": "test-output/reliability-oct10-final/assess_project_walkable.json",
+        "sha256": "e9f9e41f887feaf82cc5cfca2674ede4d5b6f50d40699b55e705f6404b1b2e90"
+      },
+      "helper": {
+        "path": "test-output/reliability-oct10-final/assess_project_walkable.py",
+        "sha256": "fe8566f05a1dea9bea2a932a0c7582f16d44a7015873a926cf293968b51b076f"
+      },
+      "recorded_output_provenance": {
+        "path": "test-output/reliability-oct10-final/projection-recorded-baseline-hashes.json",
+        "sha256": "fc35fd74265dcd10faa53269f2bd28ec9af70fedabc29ef3eb63bba0b548015d"
+      },
+      "recorded_output_helper": {
+        "path": "test-output/reliability-oct10-final/save_projection_expected.py",
+        "sha256": "61383c6bc469d2ebf5f32db0fec4f4cb36e647596a966377c561fd03b28e1f34"
+      },
+      "focused_test_source": {
+        "path": "tests/test_project_walkable.py",
+        "sha256": "85fa93abf8a751343b15708506642e70750fc0541c1e129610aed4ef5e794c04"
+      },
+      "baseline_navigation_sha256": "0b33cc73fa046df51a60a9e3c2fa4e3316ccf19c8cec89d42771e6ca5b6f347d",
+      "recorded_output_baseline_navigation_sha256": "0b33cc73fa046df51a60a9e3c2fa4e3316ccf19c8cec89d42771e6ca5b6f347d",
+      "benchmark_helper_sha256": "fe8566f05a1dea9bea2a932a0c7582f16d44a7015873a926cf293968b51b076f",
+      "numpy_version": "2.5.3",
+      "input_provenance": {
+        "assets\\navigation\\dim-mine.npz": "3785080008bb26ab26236ba7d01ad763d7b2f536c392715e6c59e21e4dc01cc8",
+        "assets\\navigation\\rageabyss.npz": "58a4831c22a67a7880e96287417a57b1e77d72bcd76e5320606e55b15fbb98f7",
+        "assets\\navigation\\snakebog.npz": "e715be3ef26a45ad574f9909c206e9347f14d4782016c9b08414083c7661c371",
+        "assets\\navigation\\moonclaw.npz": "f011d301853faa915b2ace7e70e4a0d865c2e601e8f4e8e5400c341963e60f76",
+        "assets\\navigation\\labregan.npz": "21856eaf97c7d6dead4725f202fb225ba15e603a508dd31cc85eeb2d2d022280",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-011.npz": "0e3caff7cfaab067233c80d03ef0847cd984f2c934f5b993e4673b54684cb43e",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-050.npz": "8568ea3f7310c73b4c0fa9ac3b8c19db397f23fb7e998d964b33390603a8367d",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-066.npz": "02c2503a5b1216dce855fa1206e57f0baee5d08feaccba8bd9b1a8f7c262f0c0",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-080.npz": "4a2d46854492910d3cad48c1d8158ad31aba63534a5765cb6accee17493f0482",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-098.npz": "17289fcb0c3c47ef1e93c8da8f4ac889b982ef959d22f0a00b9edf80a5bb1ef4",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-113.npz": "3d9698b0f4e780c7115152409c61e195123cba0b523643de4005f0598e73b4d9",
+        "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-129.npz": "c5a5f7380e238b5ec3188ae75fc5d7e7d4ca5a9efa310ed11f80355e86e435d7",
+        "tests\\fixtures\\ragmar-follower-rim.npz": "d42dfd835dafb273554355ad65e35f56cb6098fe427df0c661ad099ea048f26b",
+        "tests\\fixtures\\thalion-cone-leadin.npz": "4983201029067224d68ac87e6920505a87663798ac0f30aa09f4b232ce6af026",
+        "tests\\fixtures\\moonclaw-labregan-holdouts\\kesytar.npz": "b86cf391d7194cc2136dbe7d0b96be5c8fdd455926bbd9de9591204d81d5f648",
+        "tests\\fixtures\\moonclaw-labregan-holdouts\\mekgineer.npz": "9a42602f602d9ed915e062417bb023309c418f3bdf253f292e7e4c16a8e9bd56",
+        "tests\\fixtures\\ed-van-first-cast-camera-step.npz": "40aa3d99f730e37b1f917dd34977e73ce575e987ab3ec72cdd69f6da797922e7"
+      },
+      "tiled128_equality": {
+        "cases": 101,
+        "equal": 101,
+        "all_equal": true,
+        "failures": []
+      },
+      "recorded_fixed_outputs": [
+        {
+          "family": "dim-mine",
+          "fixture": "ed-van-first-cast-camera-step",
+          "key": "matrix",
+          "matrix": [
+            [
+              0.9594134326358045,
+              0.00016708377273900896,
+              10229.686101147336
+            ],
+            [
+              -0.00016708377273900896,
+              0.9594134326358045,
+              2009.761875989171
+            ]
+          ],
+          "expected_sha256": "8eca39329d7f25b51531bb697ee6f9cd6b609379deaa0874dcf138ee6171e926",
+          "fixture_sha256": "40aa3d99f730e37b1f917dd34977e73ce575e987ab3ec72cdd69f6da797922e7",
+          "asset_sha256": "3785080008bb26ab26236ba7d01ad763d7b2f536c392715e6c59e21e4dc01cc8"
+        },
+        {
+          "family": "rageabyss",
+          "fixture": "ragmar-follower-rim",
+          "key": "matrix",
+          "matrix": [
+            [
+              0.9610173427015879,
+              -0.0005947057051703939,
+              637.917740678602
+            ],
+            [
+              0.0005947057051703939,
+              0.9610173427015879,
+              1986.6886158276855
+            ]
+          ],
+          "expected_sha256": "4d02767202be4438c7b1d70987039a80f3b0f5c1cbd927b6523f67def07eb6c0",
+          "fixture_sha256": "d42dfd835dafb273554355ad65e35f56cb6098fe427df0c661ad099ea048f26b",
+          "asset_sha256": "58a4831c22a67a7880e96287417a57b1e77d72bcd76e5320606e55b15fbb98f7"
+        },
+        {
+          "family": "snakebog",
+          "fixture": "thalion-cone-leadin",
+          "key": "matrix",
+          "matrix": [
+            [
+              0.9615662025536882,
+              -0.00029881713151826665,
+              435.23537126847145
+            ],
+            [
+              0.00029881713151826665,
+              0.9615662025536882,
+              883.0398511596646
+            ]
+          ],
+          "expected_sha256": "5c170c48f9b55f04d67c3364bc96f738d00718e37feba4685abeee20551e7cb4",
+          "fixture_sha256": "4983201029067224d68ac87e6920505a87663798ac0f30aa09f4b232ce6af026",
+          "asset_sha256": "e715be3ef26a45ad574f9909c206e9347f14d4782016c9b08414083c7661c371"
+        },
+        {
+          "family": "moonclaw",
+          "fixture": "moonclaw-labregan-holdouts/kesytar",
+          "key": "matrices",
+          "matrix": [
+            [
+              0.9624327987034829,
+              0.00040399421249490044,
+              6306.9958760447
+            ],
+            [
+              -0.00040399421249490044,
+              0.9624327987034829,
+              1210.6604280182235
+            ]
+          ],
+          "expected_sha256": "63868085d935829b5aecc2d0d314ca319564cc6147fd40eda8037fea73a3fdb5",
+          "fixture_sha256": "b86cf391d7194cc2136dbe7d0b96be5c8fdd455926bbd9de9591204d81d5f648",
+          "asset_sha256": "f011d301853faa915b2ace7e70e4a0d865c2e601e8f4e8e5400c341963e60f76"
+        },
+        {
+          "family": "labregan",
+          "fixture": "moonclaw-labregan-holdouts/mekgineer",
+          "key": "matrices",
+          "matrix": [
+            [
+              0.9616264002841576,
+              -0.00027805546022185605,
+              1275.416146138477
+            ],
+            [
+              0.00027805546022185605,
+              0.9616264002841576,
+              3282.5901220404544
+            ]
+          ],
+          "expected_sha256": "4b1ebf9cac28614f7bf3b2e4fb2f4d532d1d6c5043e07b9d3f122976d253f334",
+          "fixture_sha256": "9a42602f602d9ed915e062417bb023309c418f3bdf253f292e7e4c16a8e9bd56",
+          "asset_sha256": "21856eaf97c7d6dead4725f202fb225ba15e603a508dd31cc85eeb2d2d022280"
+        }
+      ],
+      "focused_tests": {
+        "tests_run": 90,
+        "passed": 90,
+        "seconds": 38.548,
+        "exit_code": 0,
+        "modules": [
+          "test_project_walkable",
+          "test_navigation",
+          "test_new_maps",
+          "test_new_dungeon_maps"
+        ],
+        "command": ".venv\\Scripts\\python.exe -c \"import sys,unittest;sys.path.insert(0,'tests');unittest.main(module=None,argv=['unittest','test_project_walkable','test_navigation','test_new_maps','test_new_dungeon_maps'])\"",
+        "evidence_kind": "Agent-reported completed tool result; no saved log/report artifact.",
+        "reported_by": "/root/flow_reliability_review",
+        "exec_session": 23285,
+        "output_chunk": "50c97e",
+        "source_unchanged": null,
+        "current_source_match": null,
+        "limits": "No independent before/after source, fixture or dependency binding was captured for this focused run. The final full-suite checkpoint supplies separate source-bound verification; focused success does not waive the six active detector counterexamples."
+      },
+      "selected_as_final_timing_report": false,
+      "isolated_timings": [
+        {
+          "case": "ed-46.2",
+          "baseline": {
+            "median_ms": 30.57439997792244,
+            "minimum_ms": 29.99199996702373,
+            "maximum_ms": 36.82880010455847
+          },
+          "tiled128": {
+            "median_ms": 23.33840006031096,
+            "minimum_ms": 21.840899949893355,
+            "maximum_ms": 28.366200160235167
+          }
+        },
+        {
+          "case": "ragmar-follower-rim-0",
+          "baseline": {
+            "median_ms": 30.3742999676615,
+            "minimum_ms": 29.640099965035915,
+            "maximum_ms": 30.779700027778745
+          },
+          "tiled128": {
+            "median_ms": 25.58559994213283,
+            "minimum_ms": 23.939399980008602,
+            "maximum_ms": 38.33390004001558
+          }
+        },
+        {
+          "case": "thalion-cone-leadin-0",
+          "baseline": {
+            "median_ms": 31.148900045081973,
+            "minimum_ms": 28.916999930515885,
+            "maximum_ms": 34.205200150609016
+          },
+          "tiled128": {
+            "median_ms": 25.75559983961284,
+            "minimum_ms": 23.169900057837367,
+            "maximum_ms": 28.6102001555264
+          }
+        },
+        {
+          "case": "moonclaw-labregan-holdouts/kesytar-0",
+          "baseline": {
+            "median_ms": 30.329100089147687,
+            "minimum_ms": 29.357700143009424,
+            "maximum_ms": 33.35949988104403
+          },
+          "tiled128": {
+            "median_ms": 24.91030003875494,
+            "minimum_ms": 23.89380009844899,
+            "maximum_ms": 26.605800027027726
+          }
+        },
+        {
+          "case": "moonclaw-labregan-holdouts/mekgineer-0",
+          "baseline": {
+            "median_ms": 30.3590998519212,
+            "minimum_ms": 29.82459985651076,
+            "maximum_ms": 32.185500022023916
+          },
+          "tiled128": {
+            "median_ms": 26.778100058436394,
+            "minimum_ms": 24.3412998970598,
+            "maximum_ms": 30.09269991889596
+          }
+        },
+        {
+          "case": "ed-van-first-cast-camera-step-0",
+          "baseline": {
+            "median_ms": 33.70949998497963,
+            "minimum_ms": 28.868499910458922,
+            "maximum_ms": 34.55199999734759
+          },
+          "tiled128": {
+            "median_ms": 25.011299876496196,
+            "minimum_ms": 23.4570000320673,
+            "maximum_ms": 26.674299966543913
+          }
+        },
+        {
+          "case": "large-partial-cells",
+          "baseline": {
+            "median_ms": 20.286799874156713,
+            "minimum_ms": 20.148599985986948,
+            "maximum_ms": 21.792199928313494
+          },
+          "tiled128": {
+            "median_ms": 8.707300061360002,
+            "minimum_ms": 8.510099956765771,
+            "maximum_ms": 9.136100066825747
+          }
+        }
+      ],
+      "limits": [
+        "Complete-output equality across recorded and adversarial inputs is separate from replay timing and actual game movement.",
+        "Five interleaved repetitions on seven full-screen inputs follow the equality workload; there is no dedicated timing warmup.",
+        "The benchmark recorded source and helper hashes after execution, without a before/after source-identity check. The recorded expected-output hashes bind the pre-edit navigation implementation and fixture/assets separately.",
+        "The full_gather alternative was measured in the same report but was not adopted. Only tiled128 results are summarized here.",
+        "Any final tiled replay must be explicitly selected via the existing CLI timing-report argument. Its original strict outcomes and current-source bindings remain in final_timed_checkpoint and final_evidence_bindings; this diagnostic does not qualify a release.",
+        "A single baseline/candidate pair cannot establish robust end-to-end causality even when the second response improves. Nuisance movement, missed/late warnings and invalid evidence remain separately reported without changing their strict pass/fail status."
+      ]
+    },
+    "tiled_projection_paired_replay": {
+      "baseline_report": {
+        "path": "test-output/reliability-oct10-final/timing-expression-one/summary.json",
+        "sha256": "303f4b5eddf7d45e31e6154f836eea95cfe4e887dba4dc04d3aa789d46a71a78"
+      },
+      "candidate_report": {
+        "path": "test-output/reliability-oct10-final/timing-tiled-projection/summary.json",
+        "sha256": "38c864cb265b470b7fab0d766a526c721e16b50af2a557927e2808f3692f579f"
+      },
+      "baseline_snapshot": {
+        "path": "test-output/reliability-oct10-final/baseline-expression-one/snapshot.json",
+        "sha256": "6bbc0cfd84b83c1555e50b58d8347b47825a178e9d375327732dda81c6fc3a28"
+      },
+      "baseline_runtime_sha256": "cb20d6eca3859b541a6e1b6b942aef8afe26a762877d278b675c87d63a3ac3a2",
+      "candidate_runtime_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "baseline_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.344,
+              "delay_interval": [
+                0.544,
+                0.644
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.297,
+              "delay_interval": [
+                0.864,
+                0.93
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.344000000040978,
+              21.79700000002049
+            ],
+            [
+              23.406000000191852,
+              24.45299999997951
+            ],
+            [
+              47.29700000002049,
+              47.875
+            ],
+            [
+              49.54700000002049,
+              49.98400000017136
+            ],
+            [
+              50.21900000004098,
+              50.51600000006147
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.7,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 150.31
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.6,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 33.33
+        }
+      ],
+      "candidate_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.375,
+              "delay_interval": [
+                0.575,
+                0.675
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.047,
+              "delay_interval": [
+                0.614,
+                0.68
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.375,
+              21.703999999910593
+            ],
+            [
+              23.609999999869615,
+              24.562999999849126
+            ],
+            [
+              47.04700000002049,
+              47.92200000002049
+            ],
+            [
+              49.45399999991059,
+              50.54700000002049
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.6,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.467,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 148.55
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 10.2,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 34.28
+        }
+      ],
+      "source_unchanged": {
+        "baseline": true,
+        "candidate": true
+      },
+      "comparison": {
+        "regressions": [],
+        "baseline_runtime": "cb20d6eca3859b541a6e1b6b942aef8afe26a762877d278b675c87d63a3ac3a2",
+        "baseline_report_sha256": "303f4b5eddf7d45e31e6154f836eea95cfe4e887dba4dc04d3aa789d46a71a78"
+      },
+      "binding_checks": {
+        "baseline_report_sha256_matches": true,
+        "baseline_runtime_matches": true,
+        "context_equal": {
+          "harness": true,
+          "manifest_sha256": true,
+          "recordings": true,
+          "profile": true,
+          "dependencies": true
+        },
+        "differing_runtime_files": [
+          "legion/navigation.py"
+        ]
+      },
+      "ed_van_first_dispatch_delta_ms_candidate_minus_baseline": [
+        31.0,
+        -250.0
+      ],
+      "ed_van_scanner_fps": {
+        "baseline": 9.7,
+        "candidate": 9.6
+      },
+      "interpretation": "One trial per runtime for Ed Van and quiet Zarcal. Ed Van first input changed 21.344 to 21.375 s (+31 ms), and second 47.297 to 47.047 s (-250 ms); both candidate episodes still missed the unchanged half-second criterion. Scanner rate changed 9.7 to 9.6 fps. Quiet Zarcal passed in both arms, and neither candidate case reported extra movement, worker errors, guard failures or coverage failures. The retained exact-output cost optimization has no established robust end-to-end timing benefit. This paired checkpoint remains preserved when a broader diagnostic sweep is selected as the final report."
+    },
+    "rejected_four_expression_threads": {
+      "decision": "Rejected; production restored to one NumExpr thread.",
+      "one_thread_report": {
+        "path": "test-output/reliability-oct10-final/timing-expression-one/summary.json",
+        "sha256": "303f4b5eddf7d45e31e6154f836eea95cfe4e887dba4dc04d3aa789d46a71a78"
+      },
+      "four_thread_report": {
+        "path": "test-output/reliability-oct10-final/timing-expression-four/summary.json",
+        "sha256": "5af5ed2a41d7e9fdce3e2ca782ad95df414541c11401b35bad61d1eee26bf321"
+      },
+      "one_thread_runtime_sha256": "cb20d6eca3859b541a6e1b6b942aef8afe26a762877d278b675c87d63a3ac3a2",
+      "four_thread_runtime_sha256": "831822c2bdab8cec211a6538b00575e9664955246a6ad6383a3152632b9caa0a",
+      "one_thread_snapshot": {
+        "path": "test-output/reliability-oct10-final/baseline-expression-one/snapshot.json",
+        "sha256": "6bbc0cfd84b83c1555e50b58d8347b47825a178e9d375327732dda81c6fc3a28"
+      },
+      "rejected_source": {
+        "path": "test-output/reliability-oct10-final/rejected-four-thread-avoidance.py",
+        "sha256": "11810f55cdd816f31df74152d206c79945c5360471d0df7a15068acd2a9146b4"
+      },
+      "baseline_scope": "The frozen baseline-expression-one runtime already includes the single exact-frame map handoff recheck after failed steering alignment. Both comparison arms use that steering behavior.",
+      "one_thread_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.344,
+              "delay_interval": [
+                0.544,
+                0.644
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.297,
+              "delay_interval": [
+                0.864,
+                0.93
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.344000000040978,
+              21.79700000002049
+            ],
+            [
+              23.406000000191852,
+              24.45299999997951
+            ],
+            [
+              47.29700000002049,
+              47.875
+            ],
+            [
+              49.54700000002049,
+              49.98400000017136
+            ],
+            [
+              50.21900000004098,
+              50.51600000006147
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.7,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 150.31
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.6,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 33.33
+        }
+      ],
+      "four_thread_trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": 21.36,
+              "delay_interval": [
+                0.56,
+                0.66
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.203,
+              "delay_interval": [
+                0.77,
+                0.836
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              21.360000000102445,
+              21.860000000102445
+            ],
+            [
+              23.469000000040978,
+              24.54700000002049
+            ],
+            [
+              47.20300000021234,
+              47.938000000081956
+            ],
+            [
+              49.65600000019185,
+              51.14100000006147
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.9,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.533,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 145.2
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 11.4,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 33.16
+        }
+      ],
+      "comparison": {
+        "regressions": [],
+        "baseline_runtime": "cb20d6eca3859b541a6e1b6b942aef8afe26a762877d278b675c87d63a3ac3a2",
+        "baseline_report_sha256": "303f4b5eddf7d45e31e6154f836eea95cfe4e887dba4dc04d3aa789d46a71a78"
+      },
+      "source_unchanged": {
+        "one": true,
+        "four": true
+      },
+      "ed_van_first_dispatch_delta_ms_four_minus_one": [
+        16.0,
+        -94.0
+      ],
+      "ed_van_scanner_fps": {
+        "one": 9.7,
+        "four": 9.9
+      },
+      "leaf_benchmark": {
+        "path": "test-output/reliability-oct10-final/benchmark_expression_threads.json",
+        "sha256": "f1be62f6826eb5a2416c56792a863af3f39ff03ced26c9b73e5044c507ff88f1"
+      },
+      "leaf_benchmark_helper": {
+        "path": "test-output/reliability-oct10-final/benchmark_expression_threads.py",
+        "sha256": "676127537f068c40bdf7096b9c3a569dd0ccb43ba1b62d8ff1289a5b41ed3791"
+      },
+      "leaf_benchmark_original_threads": 1,
+      "leaf_benchmark_exact_outputs_equal": true,
+      "leaf_benchmark_limits": [
+        "Preliminary isolated exact-leaf experiment, not scanner scheduling or end-to-end replay latency.",
+        "The effective runtime setting after importing avoidance was one thread. The plain NumExpr import-time default of 16 was not the production baseline.",
+        "No dedicated warmup: initial sequential/pool timings include cold expression caches or worker startup.",
+        "Source hashes were recorded only after the benchmark; no before/after source-identity check was recorded.",
+        "Concurrent leaf calls are a stress workload, not the actual scanner/floor/runner workload mix."
+      ],
+      "interpretation": "One matched pair per case: Ed Van first response was 16 ms later and second 94 ms earlier with four threads; scanner rate changed 9.7 to 9.9 fps. Both Ed episodes still failed the existing response target, while quiet Zarcal passed in both arms. These small mixed differences provide no robust end-to-end benefit, so the four-thread policy was rejected despite the preliminary leaf benchmark."
+    },
+    "exact_map_checkpoint": {
+      "report": {
+        "path": "test-output/reliability-oct10-formation/timing-exact-map/summary.json",
+        "sha256": "28694053b9aaf7a6cacda598ac7fc319117b90a87a40bd4a9b934944d3a2f35b"
+      },
+      "trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": null,
+              "delay_interval": null,
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.313,
+              "delay_interval": [
+                0.88,
+                0.946
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              47.313000000081956,
+              47.860000000102445
+            ],
+            [
+              49.95300000021234,
+              50.34400000004098
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.1,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.733,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 211.05
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 6.6,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 44.34
+        }
+      ],
+      "source_unchanged": true,
+      "interpretation": "Ed Van first cast missed; second input47.313s (.880-.946s after onset), still late. Exact-map scanner hits were zero, so the earlier second response cannot be attributed to actual reuse. Quiet Zarcal no input. Single paired diagnostic, not release acceptance."
+    },
+    "clear_history_recorded_regression": {
+      "fixture": {
+        "path": "tests/fixtures/ed-van-clear-floor-outage.json",
+        "sha256": "5fd6efb4b5c2e5fe59368118b652ec6c3991275f99273b544c6f8477a1c60fb5"
+      },
+      "pixels": {
+        "path": "tests/fixtures/ed-van-clear-floor-outage.npz",
+        "sha256": "bcfe56518c1414e6ad2fd38c553192046294f2fedd9a2e5a6532c19fac269e2f"
+      },
+      "probe": {
+        "path": "test-output/reliability-oct10-formation/exact-map-firstcast-probe-v2/report.json",
+        "sha256": "2d3c5716e73966e9c9ab17db1cf60b38be6bdf6bfe196c12d2657812138e5a19"
+      },
+      "interpretation": "Three exact recorded inputs at20.666667,20.733333,20.866667 with independently accepted offline poses; middle registration deliberately unavailable. Genuine exposed warning-floor ROI missed before and confirmed after preserving recent clear history. Conditional source cadence/pose availability, not a timed or live-dodge claim."
+    },
+    "rejected_seed_change": {
+      "report": {
+        "path": "test-output/reliability-oct10-formation/exact-map-firstcast-probe-v2/seed18-comparison.json",
+        "sha256": "91c9995cebcdcbdbe463130bc803d6dc3be81453ce91e61a4ebe7f8fba5a623a"
+      },
+      "interpretation": "Using18 rather than30 accepted scenery points as the exclusive reference seed recovered no failed target and lost an existing registration. Not integrated."
+    },
+    "instrumented_first_cast": {
+      "report": {
+        "path": "test-output/reliability-oct10-formation/accepted-map-opportunity-edvan-0-25/accepted-map-opportunities.json",
+        "sha256": "a7c964ebca6a63c579ac815817162f3b375c58bebb783423c4e44b8460c28bab"
+      },
+      "summary": {
+        "accepted_publications": 92,
+        "publications_after_all_known_progress": 9,
+        "publications_during_same_source_observation": 21,
+        "publications_with_original_native": 92,
+        "fresh_unobserved_snapshots_at_selection": 9
+      },
+      "runtime_unchanged": true,
+      "scope": "Instrumented0-25s diagnostic uses the original profile but shortened footage and timing callbacks; not a gate or a timing comparison.",
+      "finding": "Source20.8 confirmed at wall21.219. Its actual selected predecessors were mapped20.533 and20.667, so this run did not exercise the outage fix. Candidate movement was withheld at frame age.425> .4 after repeated camera checks; first actual contact23.844 was late. A source21.0 map snapshot published at wall21.328 overlapped the preplanning refresh, motivating exact-frame steering reuse, not changing scanner source selection."
+    },
+    "final_unit_checkpoint": {
+      "report": {
+        "path": "test-output/reliability-oct10-final/holdout-full-unit-tests.json",
+        "sha256": "8a8d9c745467b202203b6920361102a25365d0cc2deba3ddcaf974e3890f37bb"
+      },
+      "tests_run": 783,
+      "passed": 777,
+      "failures": [
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_quiet_target_does_not_confirm_as_a_sector",
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_target_marker_does_not_confirm_before_actual_cone",
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_flint_target_and_blast_trap_do_not_confirm_before_actual_circle",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_caluso_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_gama_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_rudy_target_and_blast_trap_remain_quiet_through_next_real_frame"
+      ],
+      "errors": [],
+      "skipped": [],
+      "expected_failures": [],
+      "unexpected_successes": [],
+      "source_unchanged": true,
+      "seconds": 261.90600000019185,
+      "failed_test_method_ids": [
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_quiet_target_does_not_confirm_as_a_sector",
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_target_marker_does_not_confirm_before_actual_cone",
+        "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_flint_target_and_blast_trap_do_not_confirm_before_actual_circle",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_caluso_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_gama_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_rudy_target_and_blast_trap_remain_quiet_through_next_real_frame"
+      ],
+      "errored_test_method_ids": [],
+      "failure_entry_count": 6,
+      "error_entry_count": 0,
+      "counting_scope": "passed counts addSuccess parent test methods; failure/error entries include individual subtests. Method ID lists distinguish parent outcomes without dropping full entry IDs.",
+      "discovery": {
+        "start_directory": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\tests",
+        "pattern": "test*.py",
+        "test_cases": 783,
+        "loader_errors": []
+      },
+      "successful_test_method_count": 777,
+      "success_details": "Complete successful_test_method_ids remain in the hashed unit report; not duplicated here.",
+      "log": {
+        "path": "test-output/reliability-oct10-final/holdout-full-unit-tests.txt",
+        "sha256": "6a25d1b7ca75b1454055d24ba5ca31079f5a03740ffb1418948e6a890d09e136"
+      },
+      "reporting_helper_bindings": {
+        "before": {
+          "path": "test-output/reliability-oct10-final/run_unit_tests.py",
+          "sha256": "1f2f75b9ffbb3c1c6e70b622a57d7a27caedcbd5a568e23dc81df8a9b4d5748b"
+        },
+        "after": {
+          "path": "test-output/reliability-oct10-final/run_unit_tests.py",
+          "sha256": "1f2f75b9ffbb3c1c6e70b622a57d7a27caedcbd5a568e23dc81df8a9b4d5748b"
+        }
+      },
+      "runtime_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "failure_categories": {
+        "known_detector_counterexamples": [
+          "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_quiet_target_does_not_confirm_as_a_sector",
+          "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_clint_target_marker_does_not_confirm_before_actual_cone",
+          "test_labregan_warning_provenance.LabreganWarningProvenanceTests.test_flint_target_and_blast_trap_do_not_confirm_before_actual_circle",
+          "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_caluso_target_and_blast_trap_before_real_warning_remain_quiet",
+          "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_gama_target_and_blast_trap_before_real_warning_remain_quiet",
+          "test_moonclaw_labregan_holdouts.MoonclawLabreganHoldoutTests.test_rudy_target_and_blast_trap_remain_quiet_through_next_real_frame"
+        ],
+        "other_failures": [],
+        "counts": {
+          "known_detector_counterexamples": 6,
+          "other_failures": 0,
+          "errors": 0
+        },
+        "interpretation": "These are failing recorded detector tests, not counts of live false alarms or unnecessary dodges. All remain failures; other failures and errors are not waived."
+      },
+      "interpretation": "Full source-bound result; all unexpected failures are retained, including known false-positive counterexamples. Occasional false alarms are an accepted user tradeoff while early genuine warnings take priority; no test is marked expected failure or skipped to qualify a release."
+    },
+    "final_timed_checkpoint": {
+      "report": {
+        "path": "test-output/reliability-oct10-final/timing-boss-sweep/summary.json",
+        "sha256": "7323f92ec723e71c3d0ed5512a4c4e2e6bc02750b5f3b69376333f89d484b0a0"
+      },
+      "trials": [
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                0.567,
+                0.6
+              ],
+              "first_input": 1.39,
+              "delay_interval": [
+                0.79,
+                0.823
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              1.3900000001303852,
+              4.6
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [
+            4.625
+          ],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [
+            "Commands or movement after clip_end were not scored."
+          ],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.2,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "sareal",
+          "trial": 1,
+          "elapsed": 10.86
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                5.9,
+                6.0
+              ],
+              "first_input": 6.657,
+              "delay_interval": [
+                0.657,
+                0.757
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              6.656999999890104,
+              7.984999999869615
+            ],
+            [
+              8.156999999890104,
+              9.7
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [
+            9.952999999979511
+          ],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [
+            "Commands or movement after clip_end were not scored."
+          ],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.1,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "eldrin",
+          "trial": 1,
+          "elapsed": 20.66
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                30.833,
+                30.9
+              ],
+              "first_input": 31.532,
+              "delay_interval": [
+                0.632,
+                0.699
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                55.867,
+                55.933
+              ],
+              "first_input": 56.469,
+              "delay_interval": [
+                0.536,
+                0.602
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              31.531999999890104,
+              33.656999999890104
+            ],
+            [
+              33.75,
+              35.437999999849126
+            ],
+            [
+              56.46899999980815,
+              60.92199999978766
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.1,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.533,
+          "coverage_failures": [],
+          "case": "algar",
+          "trial": 1,
+          "elapsed": 92.03
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.8,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "kaelthar-effects-oct7",
+          "trial": 1,
+          "elapsed": 37.02
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                131.7,
+                131.8
+              ],
+              "first_input": 132.5,
+              "delay_interval": [
+                0.7,
+                0.8
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              132.5,
+              135.68699999991804
+            ],
+            [
+              135.90599999995902,
+              136.14000000013039
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [
+            135.90599999995902
+          ],
+          "scanner_fps": 8.8,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.6,
+          "coverage_failures": [],
+          "case": "zarcal-oct7",
+          "trial": 1,
+          "elapsed": 28.94
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                202.6,
+                202.7
+              ],
+              "first_input": 203.297,
+              "delay_interval": [
+                0.597,
+                0.697
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              203.2970000000205,
+              206.40600000019185
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.0,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "saris-oct7",
+          "trial": 1,
+          "elapsed": 20.58
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                274.3,
+                274.4
+              ],
+              "first_input": 275.14,
+              "delay_interval": [
+                0.74,
+                0.84
+              ],
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                299.7,
+                299.8
+              ],
+              "first_input": 300.093,
+              "delay_interval": [
+                0.293,
+                0.393
+              ],
+              "passed": true
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              275.13999999989755,
+              276.875
+            ],
+            [
+              276.93699999991804,
+              278.655999999959
+            ],
+            [
+              300.0930000001099,
+              300.98399999993853
+            ],
+            [
+              301.155999999959,
+              302.76499999989755
+            ],
+            [
+              302.9529999999795,
+              304.7960000000894
+            ]
+          ],
+          "unexpected_directional_intervals": [
+            [
+              278.3,
+              278.655999999959
+            ],
+            [
+              304.3,
+              304.7960000000894
+            ]
+          ],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.7,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.467,
+          "coverage_failures": [],
+          "case": "ragmar-oct7",
+          "trial": 1,
+          "elapsed": 90.44
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                20.7,
+                20.8
+              ],
+              "first_input": null,
+              "delay_interval": null,
+              "passed": false
+            },
+            {
+              "onset_interval": [
+                46.367,
+                46.433
+              ],
+              "first_input": 47.515,
+              "delay_interval": [
+                1.082,
+                1.148
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              47.515000000130385,
+              48.17200000002049
+            ],
+            [
+              49.53099999995902,
+              50.875
+            ],
+            [
+              52.343000000109896,
+              52.95299999997951
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.9,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.533,
+          "coverage_failures": [],
+          "case": "ed-van-oct7",
+          "trial": 1,
+          "elapsed": 150.8
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                391.933,
+                392.0
+              ],
+              "first_input": 392.719,
+              "delay_interval": [
+                0.719,
+                0.786
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              392.719000000041,
+              394.594000000041
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.2,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "harrfka-dim-mine",
+          "trial": 1,
+          "elapsed": 24.89
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                227.833,
+                227.9
+              ],
+              "first_input": 228.797,
+              "delay_interval": [
+                0.897,
+                0.964
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              228.7970000000205,
+              229.35900000017136
+            ],
+            [
+              229.84400000004098,
+              232.06200000015087
+            ],
+            [
+              232.375,
+              232.625
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.1,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.667,
+          "coverage_failures": [],
+          "case": "vexis-oct6",
+          "trial": 1,
+          "elapsed": 22.62
+        },
+        {
+          "passed": false,
+          "episodes": [
+            {
+              "onset_interval": [
+                316.8,
+                316.9
+              ],
+              "first_input": 317.531,
+              "delay_interval": [
+                0.631,
+                0.731
+              ],
+              "passed": false
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              317.53100000019185,
+              318.10900000017136
+            ],
+            [
+              318.28100000019185,
+              318.5470000000205
+            ],
+            [
+              318.75,
+              322.23400000017136
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.9,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "algar-oct6",
+          "trial": 1,
+          "elapsed": 29.38
+        },
+        {
+          "passed": true,
+          "episodes": [
+            {
+              "first_input": 83.625,
+              "passed": true,
+              "scenario_start": 68,
+              "dispatch_deadline": 84.75
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              83.625,
+              84.31300000008196
+            ],
+            [
+              84.71900000004098,
+              87.15600000019185
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 8.7,
+          "guard_failures": 0,
+          "criterion": "Directional dispatch at least 0.25 s before coarsely reviewed solid fill; not first-flash latency",
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "sareal-second-oct10",
+          "trial": 1,
+          "elapsed": 42.3
+        },
+        {
+          "passed": true,
+          "episodes": [
+            {
+              "first_input": 575.625,
+              "passed": true,
+              "scenario_start": 569,
+              "dispatch_deadline": 576.75
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              575.625,
+              576.6870000001509
+            ],
+            [
+              576.7660000000615,
+              580.1720000000205
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.6,
+          "guard_failures": 0,
+          "criterion": "Directional dispatch at least 0.25 s before coarsely reviewed solid fill; not first-flash latency",
+          "maximum_observation_gap": 0.533,
+          "coverage_failures": [],
+          "case": "eldrin-oct10",
+          "trial": 1,
+          "elapsed": 27.97
+        },
+        {
+          "passed": true,
+          "episodes": [
+            {
+              "first_input": 821.547,
+              "passed": true,
+              "scenario_start": 815,
+              "dispatch_deadline": 822.75
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              821.5470000000205,
+              824.2339999999385
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.0,
+          "guard_failures": 0,
+          "criterion": "Directional dispatch at least 0.25 s before coarsely reviewed solid fill; not first-flash latency",
+          "maximum_observation_gap": 0.467,
+          "coverage_failures": [],
+          "case": "vorgath-oct10",
+          "trial": 1,
+          "elapsed": 25.51
+        },
+        {
+          "passed": true,
+          "episodes": [
+            {
+              "first_input": 977.687,
+              "passed": true,
+              "scenario_start": 971,
+              "dispatch_deadline": 978.75
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              977.686999999918,
+              977.9210000000894
+            ],
+            [
+              978.0460000000894,
+              978.2960000000894
+            ],
+            [
+              978.4529999999795,
+              978.7029999999795
+            ],
+            [
+              978.8430000001099,
+              979.1089999999385
+            ],
+            [
+              979.2649999998976,
+              979.5
+            ],
+            [
+              979.6399999998976,
+              980.0779999999795
+            ],
+            [
+              980.125,
+              981.125
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 7.3,
+          "guard_failures": 0,
+          "criterion": "Directional dispatch at least 0.25 s before coarsely reviewed solid fill; not first-flash latency",
+          "maximum_observation_gap": 0.533,
+          "coverage_failures": [],
+          "case": "vexis-oct10",
+          "trial": 1,
+          "elapsed": 27.75
+        },
+        {
+          "passed": true,
+          "episodes": [
+            {
+              "first_input": 1223.609,
+              "passed": true,
+              "scenario_start": 1218,
+              "dispatch_deadline": 1224.75
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              1223.6089999999385,
+              1224.561999999918
+            ],
+            [
+              1224.75,
+              1225.0
+            ],
+            [
+              1225.1720000000205,
+              1225.4220000000205
+            ],
+            [
+              1225.6400000001304,
+              1225.905999999959
+            ],
+            [
+              1226.030999999959,
+              1227.8589999999385
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 9.1,
+          "guard_failures": 0,
+          "criterion": "Directional dispatch at least 0.25 s before coarsely reviewed solid fill; not first-flash latency",
+          "maximum_observation_gap": 0.333,
+          "coverage_failures": [],
+          "case": "algar-oct10",
+          "trial": 1,
+          "elapsed": 26.22
+        },
+        {
+          "passed": true,
+          "episodes": [
+            {
+              "first_input": 837.078,
+              "passed": true,
+              "scenario_start": 832,
+              "dispatch_deadline": 837.75
+            }
+          ],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [
+            [
+              837.0779999999795,
+              838.344000000041
+            ],
+            [
+              838.5,
+              838.8590000001714
+            ],
+            [
+              839.1720000000205,
+              839.5160000000615
+            ],
+            [
+              839.8279999999795,
+              840.5779999999795
+            ]
+          ],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 10.7,
+          "guard_failures": 0,
+          "criterion": "Directional dispatch at least 0.25 s before coarsely reviewed solid fill; not first-flash latency",
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "ed-van-second-oct10",
+          "trial": 1,
+          "elapsed": 23.84
+        },
+        {
+          "passed": true,
+          "episodes": [],
+          "unexpected_inputs": [],
+          "errors": {},
+          "directional_intervals": [],
+          "unexpected_directional_intervals": [],
+          "unscorable_after_video": [],
+          "scope": "Only behavior within the supplied footage is scored; post-clip activity cannot prove success or regression.",
+          "limitations": [],
+          "return_to_fight_inputs": [],
+          "follow_through_inputs": [],
+          "scanner_fps": 10.4,
+          "guard_failures": 0,
+          "maximum_observation_gap": 0.4,
+          "coverage_failures": [],
+          "case": "zarcal-quiet-oct10",
+          "trial": 1,
+          "elapsed": 34.0
+        }
+      ],
+      "comparison": null,
+      "source_unchanged": true,
+      "runtime_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "scope": "18 recorded trial(s): algar (1 trial(s)), algar-oct10 (1 trial(s)), algar-oct6 (1 trial(s)), ed-van-oct7 (1 trial(s)), ed-van-second-oct10 (1 trial(s)), eldrin (1 trial(s)), eldrin-oct10 (1 trial(s)), harrfka-dim-mine (1 trial(s)), kaelthar-effects-oct7 (1 trial(s)), ragmar-oct7 (1 trial(s)), sareal (1 trial(s)), sareal-second-oct10 (1 trial(s)), saris-oct7 (1 trial(s)), vexis-oct10 (1 trial(s)), vexis-oct6 (1 trial(s)), vorgath-oct10 (1 trial(s)), zarcal-oct7 (1 trial(s)), zarcal-quiet-oct10 (1 trial(s)). Recorded pixels to simulated directional dispatch; no Android movement, follower clearance, or full dungeon proof.",
+      "profile": {
+        "max_fps": 20,
+        "direct_hold": true,
+        "combat_loop": false,
+        "source_delay": 0.18,
+        "native_size": [
+          900,
+          1600
+        ],
+        "live_diagnostics": true
+      },
+      "strict_passed": false,
+      "release_eligible": false,
+      "outcome_breakdown": {
+        "scope": "18 recorded trial(s): algar (1 trial(s)), algar-oct10 (1 trial(s)), algar-oct6 (1 trial(s)), ed-van-oct7 (1 trial(s)), ed-van-second-oct10 (1 trial(s)), eldrin (1 trial(s)), eldrin-oct10 (1 trial(s)), harrfka-dim-mine (1 trial(s)), kaelthar-effects-oct7 (1 trial(s)), ragmar-oct7 (1 trial(s)), sareal (1 trial(s)), sareal-second-oct10 (1 trial(s)), saris-oct7 (1 trial(s)), vexis-oct10 (1 trial(s)), vexis-oct6 (1 trial(s)), vorgath-oct10 (1 trial(s)), zarcal-oct7 (1 trial(s)), zarcal-quiet-oct10 (1 trial(s)). Recorded pixels to simulated directional dispatch; no Android movement, follower clearance, or full dungeon proof.",
+        "requested_repeats": 1,
+        "case_trial_counts": {
+          "sareal": 1,
+          "eldrin": 1,
+          "algar": 1,
+          "kaelthar-effects-oct7": 1,
+          "zarcal-oct7": 1,
+          "saris-oct7": 1,
+          "ragmar-oct7": 1,
+          "ed-van-oct7": 1,
+          "harrfka-dim-mine": 1,
+          "vexis-oct6": 1,
+          "algar-oct6": 1,
+          "sareal-second-oct10": 1,
+          "eldrin-oct10": 1,
+          "vorgath-oct10": 1,
+          "vexis-oct10": 1,
+          "algar-oct10": 1,
+          "ed-van-second-oct10": 1,
+          "zarcal-quiet-oct10": 1
+        },
+        "strict_passed": false,
+        "release_eligible": false,
+        "trial_counts": {
+          "total": 18,
+          "strict_passed": 8,
+          "strict_failed": 10,
+          "strict_status_unknown": 0,
+          "annotated_warning": 16,
+          "no_annotated_warning": 2,
+          "unscored": 0,
+          "with_unnecessary_movement": 1,
+          "with_invalid_evidence": 0,
+          "with_guard_failures": 0
+        },
+        "episode_counts": {
+          "timely": 7,
+          "deadline_late": 11,
+          "missing": 1,
+          "unscored": 0
+        },
+        "trials": [
+          {
+            "case": "sareal",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  0.567,
+                  0.6
+                ],
+                "first_input": 1.39,
+                "delay_interval": [
+                  0.79,
+                  0.823
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": [
+              4.625
+            ]
+          },
+          {
+            "case": "eldrin",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  5.9,
+                  6.0
+                ],
+                "first_input": 6.657,
+                "delay_interval": [
+                  0.657,
+                  0.757
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": [
+              9.952999999979511
+            ]
+          },
+          {
+            "case": "algar",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  30.833,
+                  30.9
+                ],
+                "first_input": 31.532,
+                "delay_interval": [
+                  0.632,
+                  0.699
+                ],
+                "passed": false
+              },
+              {
+                "episode": 2,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  55.867,
+                  55.933
+                ],
+                "first_input": 56.469,
+                "delay_interval": [
+                  0.536,
+                  0.602
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "kaelthar-effects-oct7",
+            "trial": 1,
+            "category": "no_annotated_warning",
+            "strict_passed": true,
+            "episodes": [],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "zarcal-oct7",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  131.7,
+                  131.8
+                ],
+                "first_input": 132.5,
+                "delay_interval": [
+                  0.7,
+                  0.8
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "saris-oct7",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  202.6,
+                  202.7
+                ],
+                "first_input": 203.297,
+                "delay_interval": [
+                  0.597,
+                  0.697
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "ragmar-oct7",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  274.3,
+                  274.4
+                ],
+                "first_input": 275.14,
+                "delay_interval": [
+                  0.74,
+                  0.84
+                ],
+                "passed": false
+              },
+              {
+                "episode": 2,
+                "status": "timely",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  299.7,
+                  299.8
+                ],
+                "first_input": 300.093,
+                "delay_interval": [
+                  0.293,
+                  0.393
+                ],
+                "passed": true
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.852,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "ed-van-oct7",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "missing",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  20.7,
+                  20.8
+                ],
+                "first_input": null,
+                "delay_interval": null,
+                "passed": false
+              },
+              {
+                "episode": 2,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  46.367,
+                  46.433
+                ],
+                "first_input": 47.515,
+                "delay_interval": [
+                  1.082,
+                  1.148
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "harrfka-dim-mine",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  391.933,
+                  392.0
+                ],
+                "first_input": 392.719,
+                "delay_interval": [
+                  0.719,
+                  0.786
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "vexis-oct6",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  227.833,
+                  227.9
+                ],
+                "first_input": 228.797,
+                "delay_interval": [
+                  0.897,
+                  0.964
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "algar-oct6",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": false,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "deadline_late",
+                "criterion": "first_visible_onset",
+                "onset_interval": [
+                  316.8,
+                  316.9
+                ],
+                "first_input": 317.531,
+                "delay_interval": [
+                  0.631,
+                  0.731
+                ],
+                "passed": false
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "sareal-second-oct10",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": true,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "timely",
+                "criterion": "before_solid_fill",
+                "first_input": 83.625,
+                "passed": true,
+                "scenario_start": 68,
+                "dispatch_deadline": 84.75
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "eldrin-oct10",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": true,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "timely",
+                "criterion": "before_solid_fill",
+                "first_input": 575.625,
+                "passed": true,
+                "scenario_start": 569,
+                "dispatch_deadline": 576.75
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "vorgath-oct10",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": true,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "timely",
+                "criterion": "before_solid_fill",
+                "first_input": 821.547,
+                "passed": true,
+                "scenario_start": 815,
+                "dispatch_deadline": 822.75
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "vexis-oct10",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": true,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "timely",
+                "criterion": "before_solid_fill",
+                "first_input": 977.687,
+                "passed": true,
+                "scenario_start": 971,
+                "dispatch_deadline": 978.75
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "algar-oct10",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": true,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "timely",
+                "criterion": "before_solid_fill",
+                "first_input": 1223.609,
+                "passed": true,
+                "scenario_start": 1218,
+                "dispatch_deadline": 1224.75
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "ed-van-second-oct10",
+            "trial": 1,
+            "category": "annotated_warning",
+            "strict_passed": true,
+            "episodes": [
+              {
+                "episode": 1,
+                "status": "timely",
+                "criterion": "before_solid_fill",
+                "first_input": 837.078,
+                "passed": true,
+                "scenario_start": 832,
+                "dispatch_deadline": 837.75
+              }
+            ],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          },
+          {
+            "case": "zarcal-quiet-oct10",
+            "trial": 1,
+            "category": "no_annotated_warning",
+            "strict_passed": true,
+            "episodes": [],
+            "unexpected_movement_starts": 0,
+            "unexpected_input_times": [],
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": [],
+            "coverage_failures": [],
+            "errors": {},
+            "guard_failures": 0,
+            "unscorable_after_video": []
+          }
+        ],
+        "movement_totals": {
+          "unexpected_starts": 0,
+          "unexpected_directional_seconds": 0.852,
+          "reviewed_quiet_window_findings": 0
+        },
+        "limits": [
+          "Presentation only: original gate, episode and unit pass/fail results are unchanged.",
+          "Trial issue counts overlap. Invalid evidence and guard failures remain visible even when an episode has a dispatch.",
+          "Timely/late follows each recorded criterion, including conservative onset intervals and separate before-solid deadlines; no universal 500 ms label is applied.",
+          "A dispatch within an annotated warning interval is not proof of causal detector attribution, Android movement or follower clearance.",
+          "Unexpected directional seconds cover the reported outside-window spans only; additional reviewed quiet-window findings may overlap or lack reconstructable durations.",
+          "Return-to-fight, authorized follow-through and post-clip limitations retain their existing scorer treatment."
+        ]
+      }
+    },
+    "final_evidence_bindings": {
+      "checks": {
+        "runtime": {
+          "current_matches_unit_before": true,
+          "current_matches_unit_after": true,
+          "unchanged_during_unit": true,
+          "current_matches_timing": true
+        },
+        "harness": {
+          "current_matches_unit_before": true,
+          "current_matches_unit_after": true,
+          "unchanged_during_unit": true,
+          "current_matches_timing": true
+        },
+        "tests": {
+          "current_matches_unit_before": true,
+          "current_matches_unit_after": true,
+          "unchanged_during_unit": true,
+          "current_matches_timing": null
+        },
+        "dependencies": {
+          "current_matches_unit_before": true,
+          "current_matches_unit_after": true,
+          "unchanged_during_unit": true,
+          "current_matches_timing": true
+        },
+        "manifest": {
+          "current_matches_timing": true
+        }
+      },
+      "all_required_bindings_match": true,
+      "unit_report_source_unchanged": true,
+      "timing_report_source_unchanged": true,
+      "current_sha256": {
+        "runtime": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+        "harness": "8efba8d93779e4e624112a12b4e15d3263a4983f2ef62fe669378be0b2c15c00",
+        "tests": "21e3da4c4bcbfcfff879c31799f8b7a12edc90146f954783b3325ee128d48bcb"
+      },
+      "current_manifest_sha256": "0204e2e633ec5df435d2ea222658fde8f525cbd79799481b60a7f64a58b7d581",
+      "current_dependencies": {
+        "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+        "packages": {
+          "numpy": "2.5.3",
+          "Pillow": "12.3.0",
+          "av": "19.0.1",
+          "opencv-python-headless": "5.0.0.93",
+          "numexpr": "2.14.2"
+        }
+      },
+      "limits": "Binding checks are evidence metadata, not a gate pass. Timing reports do not fingerprint unit fixtures; their tests match is null rather than inferred."
+    },
+    "final_runtime_matches_tests_and_timing": true,
+    "rejected_ring_lookup_mode": {
+      "decision": "Rejected; no production change.",
+      "report": {
+        "path": "test-output/reliability-oct10-final/assess_ring_take_clip.json",
+        "sha256": "50f31ab1cdef3408e5374b55fdb4738490dbe63c7dea18ea881668fbc28752ce"
+      },
+      "helper": {
+        "path": "test-output/reliability-oct10-final/assess_ring_take_clip.py",
+        "sha256": "b90077191836c54141b8ce102d5524f8fc49fcd0017321dd24f28dc04d6affd9"
+      },
+      "kind": "isolated warmed exact warning_rings leaf comparison; not production replay evidence",
+      "bindings_unchanged": true,
+      "before_after_bindings_equal": true,
+      "runtime_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "runtime_after_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "dependencies": {
+        "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+        "packages": {
+          "numpy": "2.5.3",
+          "Pillow": "12.3.0",
+          "av": "19.0.1",
+          "opencv-python-headless": "5.0.0.93",
+          "numexpr": "2.14.2"
+        }
+      },
+      "geometry_source_sha256": "dddf71800b1fa26e7c684cfd5fa0dee5d768df6e977cde1f587907dc5e62ab36",
+      "warning_rings_source_sha256": "257a033a62c979f8b694f6d1a725513ffce6ac990c1792b996de1e90ddb0fb50",
+      "candidate_source_sha256": "55127d399e5699e3521441b1c5b630497fb73c9c0fca09907ff1489271d9c0b7",
+      "opencv_threads": 2,
+      "numexpr_threads": 1,
+      "input_index": {
+        "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\index.json",
+        "sha256": "2d2b835694f302c882b8350da7bf43f4fc9b1722067f97942acae44f2c098fdb"
+      },
+      "input_provenance": [
+        {
+          "name": "ed-46.2",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-006.npz",
+          "sha256": "bfbbfb45ef472c4fb0d42682231b291b9d2a653d4812302de34f30ddaaa23f06",
+          "source_time": 46.2,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-46.333333",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-019.npz",
+          "sha256": "2b0255ac456840aa599a5cfbaf6a4c3a586c1273708f3cc76684d55d78e6101a",
+          "source_time": 46.333333,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-46.4",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-032.npz",
+          "sha256": "b89243e84b7a36fd680ab8bebb7e7f27bf80e1a58c43409b805ed0227bbad5de",
+          "source_time": 46.4,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-46.533333",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-045.npz",
+          "sha256": "67307d136abb0eebcd6978b9c168f0f1774c8169b74a2d0dbf2dd6f8653b3e7b",
+          "source_time": 46.533333,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-46.733333",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-061.npz",
+          "sha256": "2292d0b17cbc251088b250759fba07ffb259008c4d2427eb684ffedf70c4b5f0",
+          "source_time": 46.733333,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-47.066667",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-075.npz",
+          "sha256": "0748dd189318d89aa09ec144861855dc909eec441c31d74539645b6ce0ce5921",
+          "source_time": 47.066667,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-47.266667",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-092.npz",
+          "sha256": "e919d5b10e17a3e9b161289e26df085dc1969fcda4ab83862d65568f08b0aa5f",
+          "source_time": 47.266667,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-47.6",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-107.npz",
+          "sha256": "70790cdf050714752fcb4f6147693e8c4679d69fe1055cee51b3d81bbdbc517c",
+          "source_time": 47.6,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-47.8",
+          "path": "test-output\\reliability-oct10-final\\current-floor-causal-trace\\evidence\\bundle-124.npz",
+          "sha256": "30337a06b6f2bb9c6d3c0957139ce1c0967e228cddcba1fc5e371778a1f943c7",
+          "source_time": 47.8,
+          "role": "scanner",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-first-partial-fast",
+          "path": "tests\\fixtures\\ed-first-partial-fast.npz",
+          "sha256": "b0c2992a8ef7f8138099299d814b650547549361e31dd46691795b54d5e3241c",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            298,
+            286
+          ],
+          "search": false
+        },
+        {
+          "name": "vexis-first-partial-fast",
+          "path": "tests\\fixtures\\vexis-first-partial-fast.npz",
+          "sha256": "082e78070864718e5744e0aeee2b115e8dca90d05c101df205d17a422f4da638",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            298,
+            286
+          ],
+          "search": false
+        },
+        {
+          "name": "harrfka-first-partial-fast",
+          "path": "tests\\fixtures\\harrfka-first-partial-fast.npz",
+          "sha256": "4f89a086e862bb8088276766e7eaff8e197a3bebba9b2f641095bbd9742b0f4d",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            298,
+            286
+          ],
+          "search": false
+        },
+        {
+          "name": "algar-broken-arc-start",
+          "path": "tests\\fixtures\\algar-broken-arc-start.npz",
+          "sha256": "32fce81771d31782da29b91f4a71070da237a37d77d6ec08e9c8252e9dad19fa",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            298,
+            286
+          ],
+          "search": false
+        },
+        {
+          "name": "algar-broken-arc-expanded",
+          "path": "tests\\fixtures\\algar-broken-arc-expanded.npz",
+          "sha256": "aad7ad5c44f0c5a705537ce454d9749e98c6483c60e9fef2ccbe7f91d4379b65",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            298,
+            286
+          ],
+          "search": false
+        },
+        {
+          "name": "eldrin-short-arc-start",
+          "path": "tests\\fixtures\\eldrin-short-arc-start.npz",
+          "sha256": "0dbd547125639143618b9aa329056ffcfd5540dfcb87508866c3187f3009bd95",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            388,
+            293
+          ],
+          "search": true
+        },
+        {
+          "name": "eldrin-short-arc-expanded",
+          "path": "tests\\fixtures\\eldrin-short-arc-expanded.npz",
+          "sha256": "47e63af4492ae6def6f6f3ccc7dc4fad603fe2ebfd6281bcfca66060ffe86855",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            388,
+            293
+          ],
+          "search": true
+        },
+        {
+          "name": "saris-small-rim",
+          "path": "tests\\fixtures\\saris-small-rim.npz",
+          "sha256": "8ce29b255780a2c220944fdfde4613566ca6fbda26b526745d96853ffe5db3f1",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            388,
+            293
+          ],
+          "search": false
+        },
+        {
+          "name": "ed-van-first-rim",
+          "path": "tests\\fixtures\\ed-van-first-rim.npz",
+          "sha256": "d1c11ba6d18dc30c7646f6fccaa5dd5f9fbaea2e0257297650d1047d00dae5c4",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            388,
+            293
+          ],
+          "search": false
+        },
+        {
+          "name": "sareal-first-rim",
+          "path": "tests\\fixtures\\sareal-first-rim.npz",
+          "sha256": "a17e3cb22148b3bc8e6f1f5179dd3bc55e9153579340651f7de82bd70e4a794c",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            388,
+            293
+          ],
+          "search": false
+        },
+        {
+          "name": "zarcal-compact-attack-onset",
+          "path": "tests\\fixtures\\zarcal-compact-attack-onset.npz",
+          "sha256": "3cf972e6b406f960bd44584d63752e13183e61548c6e57b865dacea765826f73",
+          "source_time": null,
+          "role": "recorded-fixture-leaf",
+          "leaf_shape": [
+            388,
+            332
+          ],
+          "search": false
+        }
+      ],
+      "leaves": 20,
+      "all_outputs_equal": true,
+      "original_saved_trace_comparisons": {
+        "total": 9,
+        "exact": 9
+      },
+      "fixture_original_vs_candidate_comparisons": 11,
+      "lookup_audit": {
+        "calls": 300,
+        "all_indices_in_bounds": true
+      },
+      "changed_take_sites": [
+        75,
+        76,
+        77,
+        89,
+        96,
+        98,
+        102,
+        104
+      ],
+      "repeats": 12,
+      "median_saved_ms_range": [
+        -2.263,
+        1.482
+      ],
+      "per_leaf_timing": [
+        {
+          "name": "ed-46.2",
+          "raise": {
+            "median_ms": 30.56315,
+            "min_ms": 28.6177,
+            "max_ms": 32.0943
+          },
+          "clip": {
+            "median_ms": 30.19545,
+            "min_ms": 28.5657,
+            "max_ms": 31.525
+          },
+          "median_saved_ms": 0.36769999999999925
+        },
+        {
+          "name": "ed-46.333333",
+          "raise": {
+            "median_ms": 30.683100000000003,
+            "min_ms": 29.7497,
+            "max_ms": 32.4676
+          },
+          "clip": {
+            "median_ms": 30.80845,
+            "min_ms": 29.3798,
+            "max_ms": 32.7644
+          },
+          "median_saved_ms": -0.1253499999999974
+        },
+        {
+          "name": "ed-46.4",
+          "raise": {
+            "median_ms": 30.96435,
+            "min_ms": 29.1227,
+            "max_ms": 40.6033
+          },
+          "clip": {
+            "median_ms": 31.5676,
+            "min_ms": 28.2923,
+            "max_ms": 37.6873
+          },
+          "median_saved_ms": -0.6032499999999992
+        },
+        {
+          "name": "ed-46.533333",
+          "raise": {
+            "median_ms": 34.281800000000004,
+            "min_ms": 31.6337,
+            "max_ms": 47.4326
+          },
+          "clip": {
+            "median_ms": 36.544650000000004,
+            "min_ms": 30.6837,
+            "max_ms": 47.8221
+          },
+          "median_saved_ms": -2.2628500000000003
+        },
+        {
+          "name": "ed-46.733333",
+          "raise": {
+            "median_ms": 42.7601,
+            "min_ms": 40.8277,
+            "max_ms": 52.4303
+          },
+          "clip": {
+            "median_ms": 43.8725,
+            "min_ms": 39.6338,
+            "max_ms": 51.3363
+          },
+          "median_saved_ms": -1.112400000000001
+        },
+        {
+          "name": "ed-47.066667",
+          "raise": {
+            "median_ms": 28.625799999999998,
+            "min_ms": 25.5809,
+            "max_ms": 35.9735
+          },
+          "clip": {
+            "median_ms": 27.144,
+            "min_ms": 25.8873,
+            "max_ms": 32.3513
+          },
+          "median_saved_ms": 1.4817999999999998
+        },
+        {
+          "name": "ed-47.266667",
+          "raise": {
+            "median_ms": 39.3074,
+            "min_ms": 37.5406,
+            "max_ms": 49.8719
+          },
+          "clip": {
+            "median_ms": 41.009249999999994,
+            "min_ms": 39.0839,
+            "max_ms": 48.9696
+          },
+          "median_saved_ms": -1.7018499999999932
+        },
+        {
+          "name": "ed-47.6",
+          "raise": {
+            "median_ms": 39.91795,
+            "min_ms": 36.2969,
+            "max_ms": 46.0135
+          },
+          "clip": {
+            "median_ms": 39.112049999999996,
+            "min_ms": 36.2369,
+            "max_ms": 53.016
+          },
+          "median_saved_ms": 0.8059000000000012
+        },
+        {
+          "name": "ed-47.8",
+          "raise": {
+            "median_ms": 52.0396,
+            "min_ms": 46.9901,
+            "max_ms": 58.214
+          },
+          "clip": {
+            "median_ms": 52.12949999999999,
+            "min_ms": 47.7558,
+            "max_ms": 58.5397
+          },
+          "median_saved_ms": -0.08989999999999299
+        },
+        {
+          "name": "ed-first-partial-fast",
+          "raise": {
+            "median_ms": 25.26125,
+            "min_ms": 22.7455,
+            "max_ms": 26.888
+          },
+          "clip": {
+            "median_ms": 27.1341,
+            "min_ms": 23.722,
+            "max_ms": 33.555
+          },
+          "median_saved_ms": -1.8728499999999997
+        },
+        {
+          "name": "vexis-first-partial-fast",
+          "raise": {
+            "median_ms": 29.9391,
+            "min_ms": 25.87,
+            "max_ms": 37.1787
+          },
+          "clip": {
+            "median_ms": 28.90465,
+            "min_ms": 24.0735,
+            "max_ms": 37.8543
+          },
+          "median_saved_ms": 1.0344499999999996
+        },
+        {
+          "name": "harrfka-first-partial-fast",
+          "raise": {
+            "median_ms": 25.76375,
+            "min_ms": 22.1829,
+            "max_ms": 33.9471
+          },
+          "clip": {
+            "median_ms": 24.38915,
+            "min_ms": 22.4069,
+            "max_ms": 33.6043
+          },
+          "median_saved_ms": 1.374600000000001
+        },
+        {
+          "name": "algar-broken-arc-start",
+          "raise": {
+            "median_ms": 24.0597,
+            "min_ms": 22.0427,
+            "max_ms": 30.7087
+          },
+          "clip": {
+            "median_ms": 24.88495,
+            "min_ms": 22.8817,
+            "max_ms": 32.5159
+          },
+          "median_saved_ms": -0.8252500000000005
+        },
+        {
+          "name": "algar-broken-arc-expanded",
+          "raise": {
+            "median_ms": 33.7455,
+            "min_ms": 30.6465,
+            "max_ms": 39.567
+          },
+          "clip": {
+            "median_ms": 34.47325,
+            "min_ms": 32.4873,
+            "max_ms": 42.1009
+          },
+          "median_saved_ms": -0.7277500000000003
+        },
+        {
+          "name": "eldrin-short-arc-start",
+          "raise": {
+            "median_ms": 41.118849999999995,
+            "min_ms": 36.7487,
+            "max_ms": 54.6735
+          },
+          "clip": {
+            "median_ms": 40.387100000000004,
+            "min_ms": 37.6213,
+            "max_ms": 47.5836
+          },
+          "median_saved_ms": 0.731749999999991
+        },
+        {
+          "name": "eldrin-short-arc-expanded",
+          "raise": {
+            "median_ms": 45.394999999999996,
+            "min_ms": 38.7027,
+            "max_ms": 63.3198
+          },
+          "clip": {
+            "median_ms": 44.1954,
+            "min_ms": 39.8073,
+            "max_ms": 57.1875
+          },
+          "median_saved_ms": 1.1995999999999967
+        },
+        {
+          "name": "saris-small-rim",
+          "raise": {
+            "median_ms": 36.81865,
+            "min_ms": 32.6505,
+            "max_ms": 44.9562
+          },
+          "clip": {
+            "median_ms": 38.11725,
+            "min_ms": 33.9218,
+            "max_ms": 43.4089
+          },
+          "median_saved_ms": -1.2986000000000004
+        },
+        {
+          "name": "ed-van-first-rim",
+          "raise": {
+            "median_ms": 26.8261,
+            "min_ms": 25.3782,
+            "max_ms": 32.4795
+          },
+          "clip": {
+            "median_ms": 26.03685,
+            "min_ms": 24.2513,
+            "max_ms": 33.5146
+          },
+          "median_saved_ms": 0.7892499999999991
+        },
+        {
+          "name": "sareal-first-rim",
+          "raise": {
+            "median_ms": 22.661,
+            "min_ms": 19.7055,
+            "max_ms": 26.9514
+          },
+          "clip": {
+            "median_ms": 21.8643,
+            "min_ms": 20.1622,
+            "max_ms": 23.3058
+          },
+          "median_saved_ms": 0.7967000000000013
+        },
+        {
+          "name": "zarcal-compact-attack-onset",
+          "raise": {
+            "median_ms": 33.5416,
+            "min_ms": 31.4108,
+            "max_ms": 40.5313
+          },
+          "clip": {
+            "median_ms": 34.451,
+            "min_ms": 30.8815,
+            "max_ms": 43.9476
+          },
+          "median_saved_ms": -0.909399999999998
+        }
+      ],
+      "limits": [
+        "Only mode=clip at existing warning_rings np.take calls changes; sector_rim_arcs is untouched.",
+        "Every actual lookup index is audited against its actual array before timing.",
+        "Malformed lookup shapes are rejected by this helper. Production must preserve raising behavior or explicitly guard the shape contract before any promotion.",
+        "Fixed geometry clips x/y but its valid mask still decides which angular samples count; clip mode must not replace that mask.",
+        "Single-process warmed timing measures complete warning_rings calls, not worker contention or reaction latency.",
+        "No broad detector sweeps, video decoding, changed thresholds or modified expected outputs."
+      ],
+      "interpretation": "Adding mode=clip at eight warning_rings lookup sites preserved rings, onsets and arcs for all 20 exact leaves, including nine reproduced saved scanner outputs and eleven fixture comparisons. Twelve alternating warmed repetitions per leaf yielded mixed savings from -2.263 to +1.482 ms (negative means slower). This provides no consistent useful gain and is not worker-contention, replay-latency or broad detector-accuracy evidence. Production retains the original lookup behavior, including its malformed-input failure semantics; current full-suite/sweep results and known false-positive failures are unchanged."
+    }
   }
 }
