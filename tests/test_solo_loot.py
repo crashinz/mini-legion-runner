@@ -347,6 +347,9 @@ class SoloLootTests(unittest.TestCase):
                 runner=self.loot_runner()
                 runner.cfg.update(runs=1,bosses=2,catalog_id=key,restart=[])
                 runner.skull_order=False;runner.avoidance_mode='Off'
+                # This orchestration case has no readable minimap label.
+                # The explicit catalog remains the fallback in that case.
+                runner.screen=Mock(return_value=Image.new('RGB',(780,1387)))
                 runner.control.finish_requested=False
                 runner.recover=lambda fn:fn()
                 events=[]

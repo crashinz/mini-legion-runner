@@ -2,11 +2,15 @@
 from __future__ import annotations
 
 import heapq
+import copy
+import json
 import math
+from functools import lru_cache
 import cv2
 import numpy as np
 
 from .avoidance import DodgePlan, world_mask, visible_map_ground, choose_destination
+from .config import assets
 from .navigation import map_family
 
 
@@ -16,10 +20,37 @@ def map_key(config):
 
 
 def boss_positions(config,index):
-    row=config.get('boss_positions',{}).get(map_key(config),{}).get(str(index),{})
-    if not row.get('enabled') or not all(valid_point(row.get(k)) for k in ('fight','escape')):
+    family=map_key(config)
+    saved=config.get('boss_positions',{}).get(family,{})
+    if str(index) in saved:
+        # A saved disable or incomplete edit is intentional; never replace it
+        # with a bundled preference behind the user's back.
+        row=saved[str(index)]
+    else:
+        row=_recorded_retreats().get(family,{}).get(str(index),{}) if family=='f1004' else {}
+    if not isinstance(row,dict) or not row.get('enabled'):
         return None
-    return row
+    required=('escape',) if row.get('escape_only') is True else ('fight','escape')
+    if not all(valid_point(row.get(k)) for k in required):
+        return None
+    options=row.get('escape_options',[])
+    if not isinstance(options,(list,tuple)) or not all(valid_point(p) for p in options):
+        return None
+    return copy.deepcopy(row)
+
+
+@lru_cache(maxsize=1)
+def _recorded_retreats():
+    """Bundled world-space preferences, separate from the user's fight setup."""
+    path=assets()/'navigation'/'moonclaw-retreats.json'
+    if not path.exists():return {}
+    data=json.loads(path.read_text(encoding='utf8')).get('profiles',{})
+    # Bundled points have no observed connecting route and cannot force a
+    # fight position. Invalid asset rows remain unavailable.
+    rows=data.get('f1004',{}) if isinstance(data,dict) else {}
+    if not isinstance(rows,dict):return {}
+    return {'f1004':{key:row for key,row in rows.items()
+                     if isinstance(row,dict) and row.get('escape_only') is True and 'route' not in row}}
 
 
 def valid_point(point):
@@ -115,7 +146,7 @@ class PositionController:
     def __init__(self,panel,navigator,profile=None,party_radius=140,gather_enabled=False):
         self.panel=panel;self.navigator=navigator;self.profile=profile
         self.party_radius=party_radius
-        self.phase='fight' if profile else 'idle'
+        self.phase='fight' if profile and profile.get('escape_only') is not True else 'idle'
         self.warning_at=None;self.hazard=None;self.hazard_matrix=None
         self.auto_goal=None;self.arrived_at=None;self.phase_at=None
         self.input_episode_at=None
@@ -262,7 +293,13 @@ class PositionController:
                 self.escape_source_at=observed_at
                 self.escape_fallback=False;self.auto_goal=None
                 self.steering_stopped_at=None
-            elif new_episode:self.input_episode_at=now
+            elif new_episode:
+                self.input_episode_at=now
+                if self.profile and self.profile.get('escape_only') is True:
+                    # A later source-separated warning re-evaluates recorded
+                    # preferences against its new footprint. Within one threat,
+                    # keep a chosen automatic fallback instead of reversing it.
+                    self.escape_fallback=False;self.auto_goal=None
             self.phase='escape'
             # Retained flicker evidence may steer through a brief off phase,
             # but must not restart the follower hold on every remembered frame.
@@ -284,7 +321,8 @@ class PositionController:
                 self.auto_goal=view.screen_to_map@np.array([*plan.destination,1.])
                 return plan
         elif self.phase=='escape':
-            learned=not self.profile or self.profile.get('source')=='Go-route'
+            learned=(not self.profile or self.profile.get('source')=='Go-route' or
+                     self.profile.get('escape_only') is True)
             eligible_return=now-self.warning_at>=2.5 and now-self.phase_at>=(3. if learned else 6.)
             # During the mandatory retreat, comparing the whole former hazard
             # with the floor cannot permit a return. Keep that work out of the
@@ -298,7 +336,8 @@ class PositionController:
                 # A learned approach supplies an escape preference, not an
                 # instruction to drag the party back to its old fighting spot.
                 # Release to existing Auto once the former hazard is visibly
-                # quiet; explicit saved fight positions keep their behavior.
+                # quiet; escape-only preferences behave the same way. Explicit
+                # saved fight positions keep their behavior.
                 self.phase='idle' if learned else 'fight'
                 self.phase_at=now;self.input_episode_at=now;self.arrived_at=None;self.auto_goal=None
                 self.escape_fallback=False
@@ -343,6 +382,16 @@ class PositionController:
         inverse=cv2.invertAffineTransform(view.screen_to_map)
         if self.phase=='escape':
             options=[goal]
+            if self.profile and not self.escape_fallback:
+                # These are independent observed destinations, not invented
+                # route segments. waypoint() still finds and checks terrain.
+                options.extend(self.profile.get('escape_options',[]))
+                if self.profile.get('escape_only') is True:
+                    # The same boss can be pulled outside or fought inside its
+                    # arena. Prefer the nearer usable endpoint in this camera,
+                    # rather than always walking toward the first recording.
+                    origin=view.screen_to_map@np.array([*plan.anchor,1.])
+                    options.sort(key=lambda point:math.dist(origin,point))
             if self.profile and self.profile.get('route') and not self.escape_fallback:
                 route=self.profile['route']
                 at=min(range(len(route)),key=lambda i:math.dist(goal,route[i]))

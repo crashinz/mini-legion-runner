@@ -1,0 +1,46 @@
+{
+  "profiles": {
+    "f1004": {
+      "0": {
+        "enabled": true,
+        "escape_only": true,
+        "escape": [4110, 2910],
+        "escape_options": [[4770, 2790], [3690, 3090]],
+        "source": "Recorded retreat"
+      },
+      "4": {
+        "enabled": true,
+        "escape_only": true,
+        "escape": [6150, 3330],
+        "escape_options": [[7110, 2910], [1410, 3150]],
+        "source": "Recorded retreat"
+      }
+    }
+  },
+  "coordinate_system": "World-space cell centres: (minimap cell + 0.5) * 60",
+  "evidence": {
+    "recording": "Screen Recording 2026-10-11 123157.mp4",
+    "recording_sha256": "0ee8052923db1d389982a1d9ac5e618d0a7d5319cbf838aaef90dcc8a812d7d3",
+    "grom_escape": {"time_seconds": [43.5, 44], "minimap": [68, 48]},
+    "grom_eastern_escape": {
+      "recording": "Screen Recording 2026-10-11 124719.mp4",
+      "recording_sha256": "16bf4e8e8e247e48d047df10b545e9a3ea64263e76bd5b78a4d3f1517193f9f8",
+      "time_seconds": [40.5, 42],
+      "minimap": [79, 46],
+      "preceding_observation": {"time_seconds": 39, "minimap": [77, 47]},
+      "visual_evidence": "Party moves toward right-side barrels after a lower-left warning. This is an alternate endpoint, not a mandatory direction."
+    },
+    "grom_fallback": {"source": "User-selected staging point", "minimap": [61, 51]},
+    "caluso_escape": {"time_seconds": 290, "minimap": [102, 55]},
+    "caluso_fallback": {"time_seconds": [226, 228], "minimap": [23, 52], "source": "Garr defeated area"},
+    "caluso_inside_escape": {
+      "recording": "Screen Recording 2026-10-11 123949.mp4",
+      "recording_sha256": "6e01535b51783be414c78b3bed8a3c1e582deabf0ea66c2dfd62c1e8afea7330",
+      "time_seconds": 260,
+      "minimap": [118, 48],
+      "preceding_observation": {"time_seconds": 250, "minimap": [111, 48]},
+      "visual_evidence": "Caluso's cone is lower-left of the party at the observed endpoint; this does not prove a connecting route or later safety."
+    }
+  },
+  "limits": "Independent preferred destinations, not an observed connecting route or proof of safe ground in a later fight. Escape-only profiles consider nearer endpoints first from the current mapped position, subject to current terrain, warning and party-clearance checks. The distant Garr area remains a fallback destination. Do not force return to a fight coordinate."
+}

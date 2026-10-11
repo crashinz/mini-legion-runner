@@ -998,6 +998,10 @@ if __name__=='__main__':
         for name in ('go','skull'): Image.open(assets()/f'{name}.png').load()
         from legion.solo_loot import template as solo_loot_template
         for name in ('title','free','open','world-side','world-lock','world-lid','item-type','tap-close','reward-behind-item','dg-ticket','ticket-cost-one'):solo_loot_template(name).load()
+        from legion.dungeon_mode import _label as dungeon_label
+        for mode in ('normal','hero'):dungeon_label(mode).load()
+        from legion.positions import boss_positions
+        for index in (0,4):assert boss_positions({'catalog_id':'S_f1004'},index)['escape_only']
         from legion.health import glyphs
         glyphs()
         # Exercise the compiled warning expressions in packaged builds too.

@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 import time
 import random
+from dataclasses import dataclass
 from PIL import Image
 
 from .config import data_dir, template_path, resolve_template
@@ -36,6 +37,12 @@ class EncounterChanged(RunError):
 class SetupError(RunError):
     """A changed coordinate system needs calibration, not recognition retries."""
     pass
+
+
+@dataclass(frozen=True)
+class ApproachCombat:
+    """A boss HUD interrupted this approach; it does not identify that boss."""
+    index: int
 
 
 class PauseEvent(threading.Event):
@@ -160,6 +167,9 @@ class Runner:
         self.positioning_index=None
         self.positioning_engaged=False
         self.go_capture=None
+        self.approach_combat_index=None
+        self.approach_quiet_since=None
+        self.approach_quiet_observed_at=None
         self.panel_policy=PanelPolicy()
         self.panel_toggle_sent_at=-float('inf')
         self.last_preview_at=0.
@@ -656,10 +666,18 @@ class Runner:
         low, high = self.cfg["waits"][index]
         seconds = random.uniform(low, high)
         timed = self.cfg["mode"] == "Per-boss timers"
+        observed_combat=getattr(self,'approach_combat_index',None)==index
+        minimum_until=None
         if timed:
             self.log(f"Boss {index+1}: random wait {seconds:.1f}s ({low:g}–{high:g}s), then checking its skull.")
-            self.control.wait(seconds)
-            budget = 8
+            if observed_combat:
+                # Check an unidentified fight during the timing floor too;
+                # its disappearance may require selecting our actual target.
+                minimum_until=self.control.active_time()+seconds
+                budget=seconds+8
+            else:
+                self.control.wait(seconds)
+                budget = 8
         else:
             self.log(f"Boss {index+1}: watching for its skull (limit {self.cfg['max_wait']} seconds).")
             budget = self.cfg["max_wait"]
@@ -668,6 +686,12 @@ class Runner:
             started=self.control.active_time()
             image = self.screen()
             self.check_defeat(image,index)
+            if getattr(self,'approach_combat_index',None)==index:
+                self.ensure_combat_screen(image)
+                if self.panel_policy.hidden:
+                    self.restore_boss_panel()
+                    if self.panel_policy.hidden:raise RunError('Waiting to verify the boss list before monitoring approach combat.')
+                    continue
             visible = self.visible(image)
             missing=missing+1 if index not in visible else 0
             if missing >= 3:
@@ -678,9 +702,12 @@ class Runner:
                 missing=0
             killed = index in visible and self.row_status(image, index, visible[index])[0] == 'skull'
             consecutive = consecutive + 1 if killed else 0
-            if consecutive >= 2:
+            if consecutive >= 2 and (minimum_until is None or self.control.active_time()>=minimum_until):
                 self.log(f"Boss {index+1}: defeated (skull confirmed).")
+                self.approach_combat_index=None
                 return
+            if getattr(self,'approach_combat_index',None)==index:
+                self.retry_approach_combat(index,image,visible,quiet=not killed)
             self.control.wait(1.2)
             elapsed += max(1.2,self.control.active_time()-started)
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
@@ -1166,9 +1193,9 @@ class Runner:
         self.restore_boss_panel()
         if self.cfg.get('clear_mobs',False):
             self.log(f'Boss {index+1}: retrying the optional mob approach after revival.')
-            self.clear_approach(index)
-            self.restore_boss_panel()
-        self.start_encounter(index)
+            approach=self.clear_approach(index)
+            self.start_after_approach(index,approach)
+        else:self.start_encounter(index)
         self.defeat_pending=False
         self.log(f'Boss {index+1}: revived; resuming this boss without repeating cleared bosses.')
 
@@ -1176,6 +1203,9 @@ class Runner:
         from .defeat import defeat_screen
         if defeat_screen(image):
             if self.held_joystick:self.held_joystick.release()
+            self.approach_combat_index=None
+            self.approach_quiet_since=None
+            self.approach_quiet_observed_at=None
             self.defeat_pending=True
             raise RunError(f'Character defeated at boss {index+1}; preparing safe revival and retry.')
 
@@ -1216,6 +1246,7 @@ class Runner:
             consecutive=consecutive+1 if defeated else 0
             if consecutive>=2 and self.control.active_time()-started>=minimum:
                 self.log(f'Boss {index+1}: defeated (skull confirmed).')
+                self.approach_combat_index=None
                 return
             boss_visible=boss_bar(image)
             # Warning evaluation and movement own this frame before an optional
@@ -1224,8 +1255,16 @@ class Runner:
             enemies=boss_visible or (enemy_bars(image,None if hidden else self.cfg['panel']) if not self.panel_policy.boss_seen else 0)
             action=self.panel_policy.update(enemies,time.monotonic(),boss=boss_visible,framed_enemies=True)
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
-            warning_pending=(getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
-                or getattr(self.positioning,'phase',None)=='escape')
+            current_warning=getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
+            retreat_holding=getattr(self.positioning,'phase',None)=='escape'
+            warning_pending=current_warning or retreat_holding
+            if getattr(self,'approach_combat_index',None)==index and retreat_holding:
+                # An offscreen former hazard may leave the phase at escape
+                # after its bounded hold expires. It cannot veto this target's
+                # quiet recheck forever; current warning evidence still does.
+                retreat_holding=not self.positioning.retreat_expired(time.monotonic(),hold=True)
+            self.retry_approach_combat(index,image,visible,
+                quiet=not defeated and not recent_warning and not current_warning and not retreat_holding and self.fast_warning_mask is None)
             inspect_retreat=self.panel_policy.stale_retreat_inspection(
                 time.monotonic(),recent_warning or self.fast_warning_mask is not None or getattr(plan,'state',None)=='checking',
                 # Match the DG Goal tap deadline, not the stricter joystick
@@ -1274,11 +1313,40 @@ class Runner:
             self.wait_combat_frame()
         raise RunError(f'Boss {index+1}: no confirmed skull before the wait limit. Recheck the fight.')
 
+    def verify_reward_mode(self):
+        """Resolve the recorded Normal/Hero mismatch outside combat only.
+
+        Two fresh complete minimap labels must agree. The correction is local
+        to this dungeon's loot policy; saved rosters and waypoints stay intact.
+        """
+        from .navigation import map_family
+        from .dungeon_mode import detect_dungeon_mode
+        family=map_family(self.cfg.get('catalog_id',''))
+        if family!='f1004' or getattr(self,'reward_mode_confirmed',False):return
+        previous=None
+        for _ in range(3):
+            image=self.screen()
+            found=detect_dungeon_mode(image)
+            if found is not None and found[0]==family and found==previous:
+                self.reward_catalog_id=('S_' if found[1]=='hero' else '')+family
+                self.reward_mode_confirmed=True
+                mode='Hero' if found[1]=='hero' else 'Normal'
+                reward=('the floating red chest ! for group rewards' if found[1]=='hero'
+                        else 'individual boss chests for solo rewards')
+                self.log(f'Detected Moonclaw ({mode}) on two fresh screens; using {reward}.')
+                return
+            previous=found if found is not None and found[0]==family else None
+            self.control.wait(.15)
+
+    def solo_rewards(self,verify=False):
+        from .solo_loot import solo_dungeon
+        if verify:self.verify_reward_mode()
+        return solo_dungeon({'catalog_id':getattr(self,'reward_catalog_id',self.cfg.get('catalog_id'))})
+
     def restart(self):
         restarted=False
         for index, step in enumerate(self.cfg["restart"]):
-            from .solo_loot import solo_dungeon
-            if solo_dungeon(self.cfg) and index<3:
+            if self.solo_rewards() and index<3:
                 continue  # Solo rewards were claimed beside each confirmed skull.
             if index>=3:self.control.check_boundary()
             self.emit('stage',('Claiming rewards: ' if index<3 else 'Restarting: ')+step['name'])
@@ -1500,15 +1568,27 @@ class Runner:
             self.control.wait(.35)
         raise RunError(f"Could not recognize '{step['name']}' or its allowed next screen.")
 
-    def start_encounter(self,index):
+    def start_encounter(self,index,*,require_quiet=False):
         # A released drag can rebound to the top between seek and the final tap.
         # Reacquire this same learned boss; never advance the index on a retry.
         for attempt in range(4):
             self.control.check()
             kind,hit=self.seek_ordered(index) if self.skull_order else self.seek(index)
-            if kind=='skull': return None
+            if kind=='skull':
+                self.approach_combat_index=None
+                return None
             def validate(image):
                 self.ensure_dungeon_screen(image)
+                if require_quiet:
+                    self.check_defeat(image,index)
+                    from .preclear import enemy_bars,mob_target_bar
+                    seen=self.warning_scanner.last_confirmation() if self.warning_scanner else None
+                    recent=any(isinstance(at,(int,float)) and 0<=time.monotonic()-at<2
+                               for at in (seen,self.avoidance.confirmed_at))
+                    if (recent or self.fast_warning_mask is not None or boss_bar(image) or
+                            mob_target_bar(image) or enemy_bars(image,self.cfg['panel'])):
+                        self.approach_quiet_since=None;self.approach_quiet_observed_at=None
+                        raise RunError('Combat or warning evidence returned before the approach retry; watching this same boss without Go.')
                 visible=self.visible(image)
                 if index in visible:
                     kind,current=self.row_status(image,index,visible[index])
@@ -1518,6 +1598,9 @@ class Runner:
             try:
                 if not self.tap(hit.x,hit.y,validate): return None
                 self.go_at=time.monotonic()
+                self.approach_combat_index=None
+                self.approach_quiet_since=None
+                self.approach_quiet_observed_at=None
                 self.panel_policy.begin_encounter()
                 self.positioning=None
                 from .steering import RetreatScenery
@@ -1530,6 +1613,56 @@ class Runner:
                     raise RunError(f'Boss {index+1} still changes before clicking after 4 automatic checks.')
                 self.log(f'Boss {index+1}: row changed before clicking; automatically finding and verifying it again ({attempt+1}/3).')
                 self.control.wait(.35)
+
+    def start_after_approach(self,index,result):
+        """Observe existing combat without clicking Go or claiming its identity."""
+        if isinstance(result,ApproachCombat) and result.index==index:
+            image=self.screen()
+            self.check_defeat(image,index)
+            self.ensure_combat_screen(image)
+            if boss_bar(image) and 0<=time.monotonic()-self.capture_started<=.9:
+                if self.held_joystick:self.held_joystick.release()
+                self.positioning=None;self.positioning_index=None;self.positioning_engaged=False
+                self.go_capture=None;self.go_at=None
+                from .steering import RetreatScenery
+                self.retreat_scenery=RetreatScenery()
+                self.panel_policy.begin_encounter()
+                self.panel_policy.update(True,time.monotonic(),boss=True,framed_enemies=True)
+                self.approach_combat_index=index
+                self.approach_quiet_since=None;self.approach_quiet_observed_at=None
+                self.log(f'Boss {index+1}: boss combat observed during the approach; releasing travel and checking this requested boss without another Go. The HUD alone does not identify the boss.')
+                return result
+        self.restore_boss_panel()
+        return self.start_encounter(index)
+
+    def retry_approach_combat(self,index,image,visible,quiet):
+        """A different fight ending cannot strand this still-unfinished target."""
+        if getattr(self,'approach_combat_index',None)!=index:return
+        from .preclear import enemy_bars,mob_target_bar
+        captured=self.capture_started
+        now=self.control.active_time()
+        fresh=0<=time.monotonic()-captured<=.9
+        prior=self.approach_quiet_observed_at
+        if prior is not None and captured<=prior:
+            self.approach_quiet_since=None
+            return
+        self.approach_quiet_observed_at=captured
+        if prior is not None and captured-prior>2:self.approach_quiet_since=None
+        clear=(quiet and fresh and not self.panel_policy.hidden and index in visible and
+            self.row_status(image,index,visible[index])[0]=='go' and not boss_bar(image) and
+            not mob_target_bar(image) and not enemy_bars(image,self.cfg['panel']))
+        if not clear:
+            self.approach_quiet_since=None
+            return
+        if self.approach_quiet_since is None:self.approach_quiet_since=now
+        if now-self.approach_quiet_since<15:return
+        self.log(f'Boss {index+1}: combat has stayed quiet but its row is still Go; verifying and selecting this same target.')
+        if self.held_joystick:self.held_joystick.release()
+        was_in_combat=self.in_combat
+        self.in_combat=False
+        try:self.start_encounter(index,require_quiet=True)
+        finally:self.in_combat=was_in_combat
+        raise RunError(f'Boss {index+1}: approach combat ended; refreshing this same boss monitoring.')
 
     def position_screen(self):
         """Read lossless pixels without Android's slow PNG compression."""
@@ -1555,7 +1688,7 @@ class Runner:
         encounter clear, and never toggles either Auto button.
         """
         import numpy as np
-        from .preclear import encounter_point,MobClearance,enemy_bars,mob_target_bar,staging_point,near_staging,approaching_staging,TravelProgress
+        from .preclear import encounter_point,MobClearance,enemy_bars,mob_target_bar,staging_point,near_staging,approaching_staging,TravelProgress,clearance_timing
         from .leader import LeaderPosition,read_coordinates
         from .joystick import joystick_center
         from .positions import waypoint,grid_route,map_key
@@ -1570,7 +1703,8 @@ class Runner:
         if nav is None:
             self.log(f'Boss {index+1}: mob clearing skipped; no verified map/encounter landmark is available.')
             return False
-        state=MobClearance(point if point is not None else [0,0],max(6,min(25,self.cfg.get('clear_mobs_distance',12)))*60)
+        settle,quiet=clearance_timing(self.cfg,index)
+        state=MobClearance(point if point is not None else [0,0],max(6,min(25,self.cfg.get('clear_mobs_distance',12)))*60,settle=settle,quiet=quiet)
         # Travel gestures and map analysis can span more than half a second.
         # Combat keeps its stricter default; staging still requires fresh map
         # evidence, plausible speed and agreement before initial movement.
@@ -1598,8 +1732,8 @@ class Runner:
                 self.ensure_combat_screen(image)
                 now=self.control.active_time()
                 if boss_bar(image):
-                    self.log(f'Boss {index+1}: boss already engaged; ending the mob-clearing stage without claiming clearance.')
-                    return False
+                    self.log(f'Boss {index+1}: boss combat visible; ending the mob-clearing stage without claiming clearance or boss identity.')
+                    return ApproachCombat(index)
                 if not self.panel_policy.hidden:
                     if self.toggle_boss_panel(image,'collapse'):
                         leader=LeaderPosition(max_gap=1.5);continue
@@ -1621,7 +1755,7 @@ class Runner:
                         image=self.position_screen()
                         self.check_defeat(image,index)
                         self.ensure_combat_screen(image)
-                        if boss_bar(image):return False
+                        if boss_bar(image):return ApproachCombat(index)
                         cell=read_coordinates(image)
                         if cell is not None:
                             now=self.control.active_time()
@@ -1679,7 +1813,7 @@ class Runner:
                             self.held_joystick.release();continue
                         if boss_bar(fresh):
                             self.log(f'Boss {index+1}: boss engaged during map refresh; ending the optional mob stop.')
-                            return False
+                            return ApproachCombat(index)
                         from .steering import refresh_travel_view
                         current=refresh_travel_view(image,view,self.capture_started,fresh,captured,panel)
                         if current is not None:
@@ -1760,7 +1894,7 @@ class Runner:
                     self.log(f'Boss {index+1}: already inside the approach margin; no safe earlier stopping point was observed. Mob clearance unverified.')
                     return False
                 if phase=='cleared':
-                    self.log(f'Boss {index+1}: no mob target or enemy bars seen during five seconds of continuous checks; continuing to boss. Hidden enemies remain unverified.')
+                    self.log(f'Boss {index+1}: no mob target or enemy bars seen during {state.quiet:g} seconds of continuous checks; continuing to boss. Hidden enemies remain unverified.')
                     return True
                 if (phase in ('stop','return') or gathering) and anchor is not None:
                     if phase=='return' and travel_progress.stalled(world,state.hold,now):
@@ -1812,6 +1946,8 @@ class Runner:
                                 state.input_stopped(self.control.active_time())
                                 self.emit('stage',f'Clearing trailing mobs before boss {index+1}')
                                 self.log(f'Boss {index+1}: reached the mob stop; gathering briefly, then releasing movement to fight trailing mobs. Auto controls unchanged.')
+                                if state.settle>8:
+                                    self.log(f'Boss {index+1}: allowing at least {state.settle:g} seconds for the late pack, then requiring {state.quiet:g} seconds of continuous quiet checks.')
                         else:reason='waiting for a fresh movement frame after map analysis'
                 if reason and now-last_status>=5:
                     self.log(f'Mob stop: {reason}; retrying automatically.')
@@ -1831,12 +1967,16 @@ class Runner:
         completed = 0
         while self.cfg["runs"] == 0 or completed < self.cfg["runs"]:
             self.control.check_boundary()
+            self.reward_catalog_id=self.cfg.get('catalog_id')
+            self.reward_mode_confirmed=False
             self.solo_loot_progress={}
             self.log(f"Dungeon {completed+1}: finding the first unfinished boss.")
             if self.skull_order:
                 self.recover(self.begin_ordered_list)
+            self.recover(self.verify_reward_mode)
             for index in range(self.cfg["bosses"]):
                 alive_before_approach=False
+                self.approach_combat_index=None
                 self.emit('stage',f'Finding boss {index+1}/{self.cfg["bosses"]}')
                 if self.cfg.get('clear_mobs'):
                     kind,_=self.recover(lambda:self.seek_ordered(index) if self.skull_order else self.seek(index))
@@ -1847,14 +1987,13 @@ class Runner:
                         self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
                         continue
                     alive_before_approach=True
-                    self.recover(lambda:self.approach_with_revival(index))
-                    self.recover(self.restore_boss_panel)
-                hit=self.recover(lambda:self.start_encounter(index))
+                    approach=self.recover(lambda:self.approach_with_revival(index))
+                    hit=self.recover(lambda:self.start_after_approach(index,approach))
+                else:hit=self.recover(lambda:self.start_encounter(index))
                 if hit is None:
                     if alive_before_approach:
-                        from .solo_loot import solo_dungeon
                         self.log(f'Boss {index+1}: defeated during the approach; checking its rewards before continuing.')
-                        if solo_dungeon(self.cfg):
+                        if self.solo_rewards(verify=True):
                             self.recover(lambda:self.collect_solo_chest(index))
                         continue
                     self.log(f'Boss {index+1}: already defeated; continuing to the next boss.')
@@ -1862,8 +2001,7 @@ class Runner:
                 self.control.wait(.1 if self.avoidance_mode!='Off' else 2)
                 self.emit('stage',f'Fighting boss {index+1}/{self.cfg["bosses"]}')
                 self.recover(lambda: self.wait_for_boss(index, hit))
-                from .solo_loot import solo_dungeon
-                if solo_dungeon(self.cfg):
+                if self.solo_rewards(verify=True):
                     self.recover(lambda:self.collect_solo_chest(index))
             completed += 1
             self.emit("count", completed)

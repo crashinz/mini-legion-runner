@@ -25,6 +25,17 @@ def encounter_point(config,index):
     return np.array(rows[index])*60+30 if 0<=index<len(rows) else None
 
 
+def clearance_timing(config,index):
+    """Arrival minimum and continuous quiet period for this optional stop."""
+    family=map_family(config.get('catalog_id',''))
+    stop=config.get('mob_stops',{}).get(family,{}).get(str(index))
+    if family=='f1004' and index==4 and isinstance(stop,(list,tuple)) and tuple(stop)==(106,58):
+        # Caluso's recorded stop had a late pack nine seconds after arrival,
+        # following a 4.5-second lull. These waits apply only to that location.
+        return 25,10
+    return 8,5
+
+
 def staging_point(navigator,cell):
     """Permit at most one diagonal cell of adjustment beside a map boundary."""
     if not isinstance(cell,(list,tuple)) or len(cell)!=2 or not all(isinstance(v,(int,float)) and math.isfinite(v) for v in cell):return None

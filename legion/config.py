@@ -77,6 +77,14 @@ def load():
         config.setdefault('mob_stops',{}).setdefault('f1002',{}).setdefault('5',[97,26])
         config['snake_vexis_stop_added']=True
         save(config)
+    if not config.get('moonclaw_mob_stops_added'):
+        # User-selected minimap stops; Normal and Hero share the same map.
+        # Keep saved coordinates and explicit skips, and leave clearing opt-in.
+        rows=config.setdefault('mob_stops',{}).setdefault('f1004',{})
+        for i,point in enumerate(([61,51],None,None,None,[106,58],None,None)):
+            rows.setdefault(str(i),point)
+        config['moonclaw_mob_stops_added']=True
+        save(config)
     return config
 
 

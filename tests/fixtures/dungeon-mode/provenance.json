@@ -1,0 +1,666 @@
+{
+  "scope": "Exact lossless crops of explicit minimap labels; placed at original canonical coordinates on neutral canvases in tests. No invented labels or map poses. Other account/world pixels are excluded.",
+  "canonical_size": [
+    780,
+    1387
+  ],
+  "template_bounds": [
+    578,
+    335,
+    724,
+    362
+  ],
+  "fixture_bounds": [
+    550,
+    315,
+    758,
+    378
+  ],
+  "templates": {
+    "moonclaw-normal.png": "45e5c139c646ecf97b1f51a8259edc67ec711980bcb92a3dd636c77a6d91b67c",
+    "moonclaw-hero.png": "00f8475fddcf668f7c2bac61d7fa72f183484fe41a94099b1b94b1ec4aed6c2d"
+  },
+  "hero_calibration": {
+    "kind": "Measure current recording HUD scale independently; no map/detector execution.",
+    "reference": "test-output\\moonclaw-201118\\calibration\\normalized-00005.000.png",
+    "reference_sha256": "ed02137b0f93af190a21dfd65d47c1274e6dc6761f7448d485d3e96291f436c1",
+    "source_size": [
+      572,
+      1044
+    ],
+    "target_size": [
+      780,
+      1387
+    ],
+    "matrix": [
+      [
+        1.3368771969909823,
+        -0.0008058712776338583,
+        7.214651861590869
+      ],
+      [
+        0.0008058712776338583,
+        1.3368771969909823,
+        1.2567346208673889
+      ]
+    ],
+    "method": "Independent fixed Leave/minimap bezel feature correspondences. Source60 fits similarity;90,150,300 independently checked. No world registration or label pixels used.",
+    "observations": [
+      {
+        "source_time": 60,
+        "source_file": "test-output\\rc55-moonclaw\\raw-060.png",
+        "source_sha256": "c7b1352f6be7ca09a0cbd5206b3ab44914f073a5c3ff0880851140a84c4a8566",
+        "matches": 52,
+        "inliers": 46,
+        "leave_inliers": 20,
+        "bezel_inliers": 26,
+        "matrix": [
+          [
+            1.3368771969909823,
+            -0.0008058712776338583,
+            7.214651861590869
+          ],
+          [
+            0.0008058712776338583,
+            1.3368771969909823,
+            1.2567346208673889
+          ]
+        ],
+        "held_out": false,
+        "selected_fit_median_error": 0.28639097295407706,
+        "selected_fit_max_error": 1.0638262518394292
+      },
+      {
+        "source_time": 90,
+        "source_file": "test-output\\rc55-moonclaw\\raw-090.png",
+        "source_sha256": "116c46e4889dc9d4e22da12a52da619fef0486553902a1416a24c27df6f0e34a",
+        "matches": 57,
+        "inliers": 50,
+        "leave_inliers": 18,
+        "bezel_inliers": 32,
+        "matrix": [
+          [
+            1.3370986499675617,
+            -0.0004132759483104185,
+            7.1941670600631795
+          ],
+          [
+            0.0004132759483104185,
+            1.3370986499675617,
+            1.4455091964511215
+          ]
+        ],
+        "held_out": true,
+        "selected_fit_median_error": 0.2861477383474583,
+        "selected_fit_max_error": 1.2777532202113024
+      },
+      {
+        "source_time": 150,
+        "source_file": "test-output\\rc55-moonclaw\\raw-150.png",
+        "source_sha256": "99f0755780ac9e8b273a114d2df355e53c2e2b70117ae97013749d6e1bcbdafc",
+        "matches": 50,
+        "inliers": 47,
+        "leave_inliers": 15,
+        "bezel_inliers": 32,
+        "matrix": [
+          [
+            1.3365384955327966,
+            -0.0010854065162554307,
+            7.384736129502852
+          ],
+          [
+            0.0010854065162554307,
+            1.3365384955327966,
+            1.160205396820357
+          ]
+        ],
+        "held_out": true,
+        "selected_fit_median_error": 0.2816537308293919,
+        "selected_fit_max_error": 1.3409523371728267
+      },
+      {
+        "source_time": 300,
+        "source_file": "test-output\\rc55-moonclaw\\raw-300.png",
+        "source_sha256": "39a25b9d208da2f8555d36edd3b365bebc88a5dde205587c88e1e59b5aac20a0",
+        "matches": 53,
+        "inliers": 46,
+        "leave_inliers": 7,
+        "bezel_inliers": 39,
+        "matrix": [
+          [
+            1.33724285574981,
+            -0.0008224304569656944,
+            7.000153953184242
+          ],
+          [
+            0.0008224304569656944,
+            1.33724285574981,
+            1.183962035940592
+          ]
+        ],
+        "held_out": true,
+        "selected_fit_median_error": 0.358422969488268,
+        "selected_fit_max_error": 1.1356245258031485
+      }
+    ],
+    "helper_sha256": "4fc7172fe38241d8e7a077057f30820ca850ae510c1e4c25c040d9fdaa43ed22",
+    "recording": "Screen Recording 2026-10-11 122341.mp4",
+    "recording_sha256": "6005ae7d1fb5f497fb0167b306a389d49ac31a02abfc208f4185f730fedbb382"
+  },
+  "normal_calibration": {
+    "recording": "Screen Recording 2026-10-10 201118.mp4",
+    "recording_sha256": "4fcdcd462fdf640db036186131599fcf1aec0e7e8a44b4b266ff3cd426ada54e",
+    "source_size": [
+      578,
+      1038
+    ],
+    "target_size": [
+      780,
+      1387
+    ],
+    "hard_analysis_cutoff_exclusive": 250.0,
+    "reference": "test-output\\reliability-moon-lab\\detector-kesytar-solo\\first-positive.png",
+    "reference_sha256": "b61348e72bae57531c149a46adfd56f4d1564d582424ea5408dba747df88450e",
+    "method": "Independent SIFT matches on fixed Leave, gear and collapsed-HUD bottom navigation; pooled similarity RANSAC at5,95,195s; held-out checks45,145,245s. No prior transform reused. ORB-only attempts were rejected for insufficient distributed support.",
+    "reference_boxes": {
+      "leave": [
+        8,
+        7,
+        103,
+        101
+      ],
+      "gear": [
+        693,
+        410,
+        770,
+        494
+      ],
+      "bottom_tabs": [
+        0,
+        1265,
+        780,
+        1368
+      ]
+    },
+    "crop": [
+      0,
+      0,
+      578,
+      1038
+    ],
+    "matrix": [
+      [
+        1.337087375956575,
+        -0.0005580869011692491,
+        4.507189429312432
+      ],
+      [
+        0.0005580869011692491,
+        1.337087375956575,
+        1.3481229080653103
+      ]
+    ],
+    "matrix_dtype": "float64",
+    "inliers": 1014,
+    "median_error": 0.2104783711573901,
+    "max_error": 1.8801654537953982,
+    "per_frame": [
+      {
+        "source_time": 5.0,
+        "matches": 345,
+        "inliers": 314,
+        "regions": {
+          "leave": 18,
+          "gear": 3,
+          "bottom_tabs": 289
+        },
+        "matrix": [
+          [
+            1.3370983450330305,
+            -0.0006120580707084362,
+            4.539999383312143
+          ],
+          [
+            0.0006120580707084362,
+            1.3370983450330305,
+            1.3396662217031599
+          ]
+        ],
+        "median_error": 0.2814597124185994,
+        "max_error": 2.0066410854080328,
+        "source_bounds": [
+          [
+            15.809322357177734,
+            41.354148864746094
+          ],
+          [
+            555.5620727539062,
+            1020.8890380859375
+          ]
+        ],
+        "used_to_fit": true,
+        "pooled_fit_median_error": 0.276953505565982,
+        "pooled_fit_max_error": 2.0179437762608297
+      },
+      {
+        "source_time": 45.0,
+        "matches": 378,
+        "inliers": 333,
+        "regions": {
+          "leave": 16,
+          "gear": 3,
+          "bottom_tabs": 312
+        },
+        "matrix": [
+          [
+            1.3370622642845802,
+            -0.0005130286464121363,
+            4.47321857833243
+          ],
+          [
+            0.0005130286464121363,
+            1.3370622642845802,
+            1.3692510555420927
+          ]
+        ],
+        "median_error": 0.19680120632121456,
+        "max_error": 1.8632121602523748,
+        "source_bounds": [
+          [
+            19.981895446777344,
+            38.43379592895508
+          ],
+          [
+            554.3119506835938,
+            1020.8120727539062
+          ]
+        ],
+        "used_to_fit": false,
+        "pooled_fit_median_error": 0.19353300298791556,
+        "pooled_fit_max_error": 1.8535806557872012
+      },
+      {
+        "source_time": 95.0,
+        "matches": 376,
+        "inliers": 329,
+        "regions": {
+          "leave": 14,
+          "gear": 4,
+          "bottom_tabs": 310
+        },
+        "matrix": [
+          [
+            1.3371241273772143,
+            -0.0006076355328034073,
+            4.573554387671295
+          ],
+          [
+            0.0006076355328034073,
+            1.3371241273772143,
+            1.2982816935040435
+          ]
+        ],
+        "median_error": 0.21917964355263073,
+        "max_error": 1.9571328953903158,
+        "source_bounds": [
+          [
+            20.62248420715332,
+            19.606517791748047
+          ],
+          [
+            555.40185546875,
+            1020.7435302734375
+          ]
+        ],
+        "used_to_fit": true,
+        "pooled_fit_median_error": 0.21349513910590914,
+        "pooled_fit_max_error": 2.0264001854045604
+      },
+      {
+        "source_time": 145.0,
+        "matches": 386,
+        "inliers": 349,
+        "regions": {
+          "leave": 27,
+          "gear": 2,
+          "bottom_tabs": 319
+        },
+        "matrix": [
+          [
+            1.3370823432440404,
+            -0.0005610678834894787,
+            4.527228201909361
+          ],
+          [
+            0.0005610678834894787,
+            1.3370823432440404,
+            1.3604755755056814
+          ]
+        ],
+        "median_error": 0.2288092671088309,
+        "max_error": 1.6909201141003387,
+        "source_bounds": [
+          [
+            15.905338287353516,
+            19.954965591430664
+          ],
+          [
+            555.43505859375,
+            1021.1926879882812
+          ]
+        ],
+        "used_to_fit": false,
+        "pooled_fit_median_error": 0.2302866853290743,
+        "pooled_fit_max_error": 1.7132580588299158
+      },
+      {
+        "source_time": 195.0,
+        "matches": 411,
+        "inliers": 374,
+        "regions": {
+          "leave": 25,
+          "gear": 2,
+          "bottom_tabs": 345
+        },
+        "matrix": [
+          [
+            1.3370970253146433,
+            -0.0005205457626356165,
+            4.4667309616398665
+          ],
+          [
+            0.0005205457626356165,
+            1.3370970253146433,
+            1.341954612027144
+          ]
+        ],
+        "median_error": 0.16985834341409564,
+        "max_error": 1.6305832265400861,
+        "source_bounds": [
+          [
+            15.870932579040527,
+            17.93794059753418
+          ],
+          [
+            555.6470947265625,
+            1021.1907348632812
+          ]
+        ],
+        "used_to_fit": true,
+        "pooled_fit_median_error": 0.16647879467848883,
+        "pooled_fit_max_error": 1.6402316632475975
+      },
+      {
+        "source_time": 245.0,
+        "matches": 229,
+        "inliers": 219,
+        "regions": {
+          "leave": 26,
+          "gear": 2,
+          "bottom_tabs": 191
+        },
+        "matrix": [
+          [
+            1.337073855412981,
+            -0.0005994595565295633,
+            4.533988313510175
+          ],
+          [
+            0.0005994595565295633,
+            1.337073855412981,
+            1.3028947009933176
+          ]
+        ],
+        "median_error": 0.32381069919324657,
+        "max_error": 1.4555939784380758,
+        "source_bounds": [
+          [
+            15.952908515930176,
+            27.805864334106445
+          ],
+          [
+            555.4514770507812,
+            1020.272705078125
+          ]
+        ],
+        "used_to_fit": false,
+        "pooled_fit_median_error": 0.3322586996100195,
+        "pooled_fit_max_error": 1.4159604551568135
+      }
+    ]
+  },
+  "frames": [
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-hero-060.png",
+      "sha256": "0ab2ec99759e801269c6694024bf65d94b16571f23bca0a3f70a32a461ab8cee",
+      "mode": "hero",
+      "source_time": 60,
+      "source_normalized": "test-output/rc55-moonclaw/normalized-060.png",
+      "source_normalized_sha256": "47763db12b24b34e3b865ce125681b5fd4aea2f69132aa73aecff60c87291aae",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-hero-090.png",
+      "sha256": "e85e47f68afc5b04195cc476420d7f607a8c99299c3b1c3459c0d7f95dd47808",
+      "mode": "hero",
+      "source_time": 90,
+      "source_normalized": "test-output/rc55-moonclaw/normalized-090.png",
+      "source_normalized_sha256": "3d976411580d3f7da20190bf71268e28fb3a533b313af4db6bb18341d2b4b7b2",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-hero-150.png",
+      "sha256": "c03f4aa448c54d7f48ff5810afe9581ddd0adf1377098fba14bf1363047bc928",
+      "mode": "hero",
+      "source_time": 150,
+      "source_normalized": "test-output/rc55-moonclaw/normalized-150.png",
+      "source_normalized_sha256": "bc74502ea9345ece26de19cdd8f6bb6f36e473978f5847a9cd0bad51bd46163d",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-hero-300.png",
+      "sha256": "e96ebe06e8f2719b049dbd74fb14f76f6191a3c064d1a5732f2a068ca90c3c72",
+      "mode": "hero",
+      "source_time": 300,
+      "source_normalized": "test-output/rc55-moonclaw/normalized-300.png",
+      "source_normalized_sha256": "03a8d08cddba14b4a16a3171fdacd31371907f1e2c4708e603fd4e4e10ed391f",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-normal-005.png",
+      "sha256": "3cea21317305ce7370ba51611516d49682dd1760974a887310254887dd90464a",
+      "mode": "normal",
+      "source_time": 5,
+      "source_normalized": "test-output/moonclaw-201118/calibration/normalized-00005.000.png",
+      "source_normalized_sha256": "ed02137b0f93af190a21dfd65d47c1274e6dc6761f7448d485d3e96291f436c1",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-normal-045.png",
+      "sha256": "f32da08a5aa1c404ca6573564ae58df3bbb68dbe9271ee9600f8cb45de023728",
+      "mode": "normal",
+      "source_time": 45,
+      "source_normalized": "test-output/moonclaw-201118/calibration/normalized-00045.000.png",
+      "source_normalized_sha256": "11a7bf989709f60fa0eda71db47f65edc0450eaf8bd62cc0ccf3ebf8ccab24c5",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-normal-095.png",
+      "sha256": "a9b0c4f2791804c61bd0faf7e25f62bc22fe16abb6e0ae5207735ad30666e3a7",
+      "mode": "normal",
+      "source_time": 95,
+      "source_normalized": "test-output/moonclaw-201118/calibration/normalized-00095.000.png",
+      "source_normalized_sha256": "b6d2e2aa83a0f2a46390d0087a7cdfcd1e05f8318c9829fa71c7c06b7ceaaf2f",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-hero-second-282.png",
+      "sha256": "f31aff0cc09af987a97090718679fd9a902f883677f13b424ff534d94fa763ed",
+      "mode": "hero",
+      "source_time": 282,
+      "source_normalized": "test-output/rc55-moonclaw/second-recording/normalized-282.png",
+      "source_normalized_sha256": "e9857306fbfeb01d723b535ccdf44da38c90141a921385cf0bbe08aba29c1634",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "independent_recording": true
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-hero-second-439.png",
+      "sha256": "d2fc654a5fe939a75d31111f797579532b50b9d1d103e2a2ab047690fa7a8090",
+      "mode": "hero",
+      "source_time": 439,
+      "source_normalized": "test-output/rc55-moonclaw/second-recording/normalized-439.png",
+      "source_normalized_sha256": "fd11df57eced105e89855c53281232da8643adff944ddb8475385f8b9a9dc149",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "independent_recording": true
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/moonclaw-modal-second-440.png",
+      "sha256": "85009001ed00b124b8444885107a9f02e993d835441a87d1bb3e7985a05b45a6",
+      "mode": null,
+      "source_time": 440,
+      "source_normalized": "test-output/rc55-moonclaw/second-recording/normalized-440.png",
+      "source_normalized_sha256": "c51d6a2b1572a17caf94cbb1e8af680cc8e00fab67a93b6321043271f16ec113",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ],
+      "independent_recording": true
+    },
+    {
+      "fixture": "tests/fixtures/dungeon-mode/labregan-normal.png",
+      "sha256": "635acd5a8700c769fe8ef771005ebdd916fa6f43a5612a07197cf97839206664",
+      "mode": null,
+      "visible_label": "Labregan",
+      "source_time": 148.33333333333334,
+      "recording": "Screen Recording 2026-10-10 193716.mp4",
+      "recording_sha256": "db3d77ef209260444c2b67d696c0ddcbe44345e728725acd7b949ec9b88f3751",
+      "source_normalized": "test-output/reliability-moon-lab/detector-mekgineer-solo/first-positive.png",
+      "source_normalized_sha256": "a0579e0feee3ea6794f4b429380e9321e8f90946bc110775a213726b3e02e1fb",
+      "canonical_crop": [
+        550,
+        315,
+        758,
+        378
+      ]
+    }
+  ],
+  "second_recording_calibration": {
+    "source_video": "Screen Recording 2026-10-11 123157.mp4",
+    "source_size": [
+      580,
+      1038
+    ],
+    "normalized_size": [
+      780,
+      1387
+    ],
+    "matrix": [
+      [
+        1.3369790631619947,
+        -0.0004969744027650787,
+        -2.19640369792305
+      ],
+      [
+        0.0004969744027650787,
+        1.3369790631619947,
+        1.3084727113782089
+      ]
+    ],
+    "calibration": [
+      {
+        "source_time": 282,
+        "source_sha256": "4999d543060c5a4a6d5dd2af38c006571115df846689562840cb2923c1ae26c1",
+        "held_out": false,
+        "inliers": 53,
+        "leave_inliers": 15,
+        "bezel_inliers": 38,
+        "median_error": 0.23691927407100408,
+        "max_error": 0.8892166033327105,
+        "independently_fitted_matrix": [
+          [
+            1.3369790631619947,
+            -0.0004969744027650787,
+            -2.19640369792305
+          ],
+          [
+            0.0004969744027650787,
+            1.3369790631619947,
+            1.3084727113782089
+          ]
+        ]
+      },
+      {
+        "source_time": 439,
+        "source_sha256": "17d6883ea365ecaf86a48ea4317ee331701ccc81b6005f1c5a84225e421e619e",
+        "held_out": true,
+        "inliers": 41,
+        "leave_inliers": 18,
+        "bezel_inliers": 23,
+        "median_error": 0.3115342750852764,
+        "max_error": 1.2750493010060338,
+        "independently_fitted_matrix": [
+          [
+            1.336834353369359,
+            -0.000665733066775481,
+            -2.0181577007726683
+          ],
+          [
+            0.000665733066775481,
+            1.336834353369359,
+            1.331500686382793
+          ]
+        ]
+      }
+    ],
+    "reference": "test-output\\moonclaw-201118\\calibration\\normalized-00005.000.png",
+    "reference_sha256": "ed02137b0f93af190a21dfd65d47c1274e6dc6761f7448d485d3e96291f436c1",
+    "video_sha256": "0ee8052923db1d389982a1d9ac5e618d0a7d5319cbf838aaef90dcc8a812d7d3"
+  }
+}
