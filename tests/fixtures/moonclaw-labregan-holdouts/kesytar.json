@@ -1,0 +1,241 @@
+{
+  "case": "kesytar",
+  "classification": "true_circle_with_Blast_Trap_overlap",
+  "recording": "Screen Recording 2026-10-10 193305.mp4",
+  "recording_sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+  "calibration": {
+    "reference": "test-output\\reliability-moon-lab\\moonclaw-normalized-0.png",
+    "reference_sha256": "43616e1654e6820fb5153a85ae48ae4a54d1790f89c12bbddfb113d6f0588579",
+    "method": "ORB fixed Leave, gear, abilities and Auto HUD; pooled RANSAC similarity across three distant frames",
+    "crop": [
+      0,
+      0,
+      582,
+      1030
+    ],
+    "matrix": [
+      [
+        1.3370992751438222,
+        -0.0005187539286672491,
+        1.8887487672993475
+      ],
+      [
+        0.0005187539286672491,
+        1.3370992751438222,
+        4.10284094269591
+      ]
+    ],
+    "per_frame": [
+      {
+        "source_time": 5,
+        "matches": 196,
+        "inliers": 122,
+        "matrix": [
+          [
+            1.3378680982103321,
+            0.000909968115164779,
+            0.4219913429867484
+          ],
+          [
+            -0.000909968115164779,
+            1.3378680982103321,
+            3.554941982412828
+          ]
+        ],
+        "median_error": 0.9305082549098238,
+        "source_bounds": [
+          [
+            59.040000915527344,
+            323.0
+          ],
+          [
+            547.0,
+            910.0
+          ]
+        ]
+      },
+      {
+        "source_time": 115,
+        "matches": 212,
+        "inliers": 145,
+        "matrix": [
+          [
+            1.3379382242186395,
+            0.0006614134213237103,
+            0.4048199079522204
+          ],
+          [
+            -0.0006614134213237103,
+            1.3379382242186395,
+            3.483763748915328
+          ]
+        ],
+        "median_error": 1.0144378641989062,
+        "source_bounds": [
+          [
+            50.400001525878906,
+            50.400001525878906
+          ],
+          [
+            538.0,
+            907.0
+          ]
+        ]
+      },
+      {
+        "source_time": 275,
+        "matches": 127,
+        "inliers": 77,
+        "matrix": [
+          [
+            1.3359546981730628,
+            -0.0023560801585082486,
+            3.680437969469652
+          ],
+          [
+            0.0023560801585082486,
+            1.3359546981730628,
+            4.8795466431869485
+          ]
+        ],
+        "median_error": 0.9375715194295682,
+        "source_bounds": [
+          [
+            108.864013671875,
+            818.4000244140625
+          ],
+          [
+            473.4720458984375,
+            913.0
+          ]
+        ]
+      }
+    ],
+    "inliers": 324,
+    "median_error": 0.9160178987994032
+  },
+  "original_first_positive": 230.8,
+  "genuine_cue_range": [
+    230.5,
+    231.1
+  ],
+  "genuine_cue_visual_note": "Independent RGB review sees a separate real floor rim by source230.6667, before the yellow Blast Trap fire. The sampled visual interval is independent of original_first_positive, which records detector timing only.",
+  "genuine_cue_review": "test-output/reliability-moon-lab/quiet-vs-real-review/moon-solo-first-positive-review.json",
+  "baseline_outputs": [
+    {
+      "captured": 230.66666666666666,
+      "pixels": 0,
+      "sha256": "edcaa5d1db2ece75166b020b861ee4886a0be7f54bb8f276910344e9cbc2ae2f",
+      "pieces": []
+    },
+    {
+      "captured": 230.73333333333332,
+      "pixels": 0,
+      "sha256": "edcaa5d1db2ece75166b020b861ee4886a0be7f54bb8f276910344e9cbc2ae2f",
+      "pieces": []
+    },
+    {
+      "captured": 230.8,
+      "pixels": 12723,
+      "sha256": "4e71b0f44fb9aea2ced438cb5b190855cf70566156772dd5fc8e6d823a8679b7",
+      "pieces": [
+        {
+          "source": "ring",
+          "captured": 230.8,
+          "pixels": 12723,
+          "sha256": "4e71b0f44fb9aea2ced438cb5b190855cf70566156772dd5fc8e6d823a8679b7"
+        }
+      ]
+    }
+  ],
+  "baseline_parity": "Every mask and source-piece identity/hash reproduced from a cold full FlashEvidence.",
+  "fixture_sha256": "b86cf391d7194cc2136dbe7d0b96be5c8fdd455926bbd9de9591204d81d5f648",
+  "codec": "uint8 frame delta, horizontal delta, green-channel delta; binary walkable packed losslessly",
+  "frames": [
+    {
+      "captured": 230.66666666666666,
+      "input_sha256": {
+        "image": "4726748db68b223001d50e623304c64c2a856bd44b15d679818d8761622fca24",
+        "background": "5e6c8d485f27e9394d4c5eaf019595b83855c78488d9b903d3bd1b8223bba448",
+        "walkable": "63868085d935829b5aecc2d0d314ca319564cc6147fd40eda8037fea73a3fdb5",
+        "matrix": "1f904ac5325e1dd862e641323b4815e297886b09b65b9e44a87e777a20c9c21e"
+      }
+    },
+    {
+      "captured": 230.73333333333332,
+      "input_sha256": {
+        "image": "9c10c4dd3406f4101088211b980f3ca365f46391e316848c3df5cc1cd46d0767",
+        "background": "c32da4382265c2b70e780101da362405130d263d37a77b5c9de69e25b5927c32",
+        "walkable": "fe7ba49b74b3b8373936958219d228316e080fd62b9c787a72522cd28cf2dfd7",
+        "matrix": "ad60696626a99cb0a15ac671e3ffb29dd1d7b5d308c67d8fb6d528acf6e80bdd"
+      }
+    },
+    {
+      "captured": 230.8,
+      "input_sha256": {
+        "image": "d892558d575c85f01e918dbea7ce8d401b78b5d3a4c67c1372cddacd85ea09d5",
+        "background": "631c6a2ecd706f5b0cb6714b0de9a38456e61a239060883664f0fba5e4e230a1",
+        "walkable": "8e377cc57f1f7f4913ba1102f1012b25e77d5cfca5b4295779c95ecb9d9ffdb5",
+        "matrix": "eca7772aff524213425bdf52b90c79808be80951e7cee41e26f453b6ea6c1b80"
+      }
+    }
+  ],
+  "source_observations": [
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-kesytar-solo\\first-context-00230.6667.npz",
+      "sha256": "9c5281ee334283f057eb38a5c548009408c5560ce7653605d94c3b07a9c2d2b0",
+      "metadata": {
+        "file": "first-context-00230.6667.npz",
+        "source_time": 230.66666666666666,
+        "evidence": []
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-kesytar-solo\\first-context-00230.7333.npz",
+      "sha256": "24f83b04be86cd301455758a537ba90af65b795a5eddf63bf48d94f5a6ed2b2f",
+      "metadata": {
+        "file": "first-context-00230.7333.npz",
+        "source_time": 230.73333333333332,
+        "evidence": []
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-kesytar-solo\\first-context-00230.8000.npz",
+      "sha256": "dd74dbb508d6b0bb160227a3c274b684f415a81df9da0e2534670d3822800ffb",
+      "metadata": {
+        "file": "first-context-00230.8000.npz",
+        "source_time": 230.8,
+        "evidence": [
+          {
+            "source": "ring",
+            "captured": 230.8
+          }
+        ]
+      },
+      "registered": true
+    }
+  ],
+  "original_report_sha256": "95e6ba3dba0e7ad2f070e0d9d58d4c78a67ae89663dd2d4339897e2ef6206277",
+  "draft_fixture_sha256": "9d6539064a5f36e859e13d0a1ed41492edb766c1ed42c59c345778c5fdcf42e9",
+  "draft_provenance_sha256": "e457d45f0fe6b58b3dcc6e7586b725b74ea2957e476df33e8ae15953fe37d309",
+  "detector_source_sha256": {
+    "legion/avoidance.py": "2d4593fb9ccf0c9079cc834601b3023418044aa9ef634fd5cb767c963c021466",
+    "legion/floor_scan.py": "f09f2a7763f6718b15bde77bc867e3aafbf1b8c4d20f6f66a09032b259f1d702",
+    "legion/warning_scan.py": "3816bb41a54b70418da6c696a818ba65133675ce7afbcc1a77e217c15fef0a1b"
+  },
+  "scope": "Full-resolution lossless source inputs and original verified poses; immediate worker completion. Perception opportunity only, not scheduling or movement. Outputs are hashes for comparison, never detector inputs.",
+  "positive_roi": {
+    "captured": 230.8,
+    "box": [
+      555,
+      744,
+      573,
+      754
+    ],
+    "coordinates": "half-open full normalized pixel rectangle",
+    "annotation": "Independently reviewed source RGB only by two reviewers: exposed lower-left floor inside the warning circle, clear of Blast Trap, pet, actor and outline.",
+    "selection": "Chosen before inspecting detector output masks; runtime allows earlier valid detection and larger footprints."
+  }
+}

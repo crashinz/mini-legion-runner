@@ -13133,21 +13133,42 @@
       "scope": "Verified static map fits and recorded loot recognition. No reviewed approach stops or escape points added; no live avoidance or dungeon flow claim."
     },
     "unit_tests": {
-      "run": 680,
-      "passed": 677,
-      "failed": 3,
+      "run": 685,
+      "passed": 679,
+      "failed": 6,
       "errors": 0,
       "successful": false,
       "failures": [
+        "test_caluso_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_clint_quiet_target_does_not_confirm_as_a_sector",
         "test_clint_target_marker_does_not_confirm_before_actual_cone",
         "test_flint_target_and_blast_trap_do_not_confirm_before_actual_circle",
-        "test_clint_quiet_target_does_not_confirm_as_a_sector"
+        "test_gama_target_and_blast_trap_before_real_warning_remain_quiet",
+        "test_rudy_target_and_blast_trap_remain_quiet_through_next_real_frame"
       ],
       "failures_are_active_release_blockers": true,
-      "no_existing_test_failed": true,
+      "failures_confined_to_recorded_counterexamples_added_in_this_work": true,
+      "work_started_from_commit": "0cfe440c130b62e8d526aeaa5e0cf33bb3f109b7",
+      "source_unchanged": true,
       "log": {
-        "path": "test-output/reliability-moon-lab/current-full-unit-tests.txt",
-        "sha256": "f5128c9db811faaf8290e7afaad915743241e8ccafc12dead01e0dcecc629d4a"
+        "path": "test-output/reliability-moon-lab/holdout-full-unit-tests.txt",
+        "sha256": "cae4887e2efc9c0b67fc0df047a63bc50c7b554e5d237f7dabe5c2b3b5c38978"
+      },
+      "binding_report": {
+        "path": "test-output/reliability-moon-lab/holdout-full-unit-tests.json",
+        "sha256": "700459c7cd052153d001e090ab948c20289e1a159b5426ed41a77a5bca3218bd"
+      },
+      "provenance_only_followup": {
+        "changed_files": [
+          "tests/fixtures/moonclaw-labregan-holdouts/kesytar.json",
+          "tests/fixtures/moonclaw-labregan-holdouts/rudy.json"
+        ],
+        "scope": "After the complete suite, corrected Kesytar visual cue timing separately from detector timing and clarified Rudy projection comparison resolution. No runtime, test assertion, fixture pixel, matrix or timestamp changed. All five holdout tests reran: two positives pass, three quiet failures persist.",
+        "log": {
+          "path": "test-output/reliability-moon-lab/holdout-provenance-review-tests.txt",
+          "sha256": "994d7b8741e0d54d20f6bae13b13af813ac743c940fca8e428b110f778d7a616"
+        },
+        "final_tests_sha256": "1cee538513da40b1b2588eecb01c09456f93ce6d7f78b9032fe24cf084a0634b"
       }
     },
     "navigation_recovery": {
@@ -13234,11 +13255,34 @@
         "path": "tests/fixtures/labregan-clint-quiet-sectors-provenance.json",
         "sha256": "ea79b35a25c38600dbb17de23165fb73e39e94ed925876666390b02bc65f4bbc"
       },
-      "cause": "Fitted radius changes can reuse static target pixels. Flint also has genuinely moving non-warning target/spell pixels; edge motion alone does not establish a warning."
+      "cause": "Fitted radius changes can reuse static target pixels. Flint also has genuinely moving non-warning target/spell pixels; edge motion alone does not establish a warning.",
+      "additional_holdouts": {
+        "gama": {
+          "path": "tests/fixtures/moonclaw-labregan-holdouts/gama.json",
+          "sha256": "3d461d12f3bb27a473ad12ff152150571d17587b1077f774707061e38192878b"
+        },
+        "caluso": {
+          "path": "tests/fixtures/moonclaw-labregan-holdouts/caluso.json",
+          "sha256": "1dedfe613db6a16c876c67e65f459e07fb062da9d0dbad8b0022957c2d4bed00"
+        },
+        "rudy": {
+          "path": "tests/fixtures/moonclaw-labregan-holdouts/rudy.json",
+          "sha256": "f9b49a0738d7d49775bcfad6500b063dbadf3892ded380c94ebd4d08fe16b43e"
+        },
+        "kesytar": {
+          "path": "tests/fixtures/moonclaw-labregan-holdouts/kesytar.json",
+          "sha256": "68f35190c4048f3b171cd60273d6fd8b85a27181608202caa32d4b6188d2e750"
+        },
+        "mekgineer": {
+          "path": "tests/fixtures/moonclaw-labregan-holdouts/mekgineer.json",
+          "sha256": "869f6dba54e2546f890fafa430f7746fcefdf18e9b638d84d68688d33a139500"
+        }
+      },
+      "additional_holdout_scope": "Cold full FlashEvidence with complete losslessly reconstructed recorded pixels, original registered map views and source timestamps. Exact baseline mask and source-piece parity verified during fixture construction. Three quiet target/Blast Trap cases remain active failures; two positive cases preserve early genuine cues, including spell overlap. Immediate worker completion measures opportunity, not asynchronous delivery or game movement."
     },
     "isolated_detector_experiments": {
       "marker_geometry": "Rejected: removed the genuine recorded Harrfka early rim.",
-      "sampling_ambiguity": "Still isolated. Removes the first general-path Clint/Flint false confirmations, but later Clint sector false confirmations remain; this is not a complete warning-identity fix.",
+      "sampling_ambiguity": "Rejected for runtime integration. General and sector sampling-tube bounds remove some false target confirmations but delay Mekgineer by one recorded frame, remove coverage during the visible Clint cone, and still confirm Rudy Blast Trap one frame later.",
       "ambiguity_report": {
         "path": "test-output/reliability-moon-lab/ring-growth-uncertainty-assessment.json",
         "sha256": "ef08790df71dda3afad372cad432049de3b1656ccff84d775185441321d08a02"
@@ -13259,7 +13303,135 @@
         "path": "test-output/reliability-moon-lab/planning-loss-distance-summary.json",
         "sha256": "b739ece8a8b02169f4bf36086e45024739e4556a8d374d847830f424001966e8"
       },
-      "retention_finding": "At Grom40.4 the 247-pixel visible cone ROI is absent from the candidate fresh mask but retained in genuine source-aged memory. Reviewed later Grom/Flint lost confirmed-mask pixels lie within the existing90px danger expansion. This does not establish identical expanded hazards, routes, full warning footprints or party safety."
+      "retention_finding": "At Grom40.4 the 247-pixel visible cone ROI is absent from the candidate fresh mask but retained in genuine source-aged memory. Reviewed later Grom/Flint lost confirmed-mask pixels lie within the existing90px danger expansion. This does not establish identical expanded hazards, routes, full warning footprints or party safety.",
+      "combined_window_comparison": {
+        "path": "test-output/reliability-moon-lab/arc-guard-window-assessment.json",
+        "sha256": "19816793a2e4435801ddec308edbb61000fbff83e5ce6458679a4ac98e7da25e"
+      },
+      "combined_comparison_frames": 969,
+      "combined_comparison_cases": 9,
+      "first_confirmation_by_source_seconds": {
+        "caluso-solo": {
+          "baseline": {
+            "fresh": 198.06666666666666,
+            "planning": 198.06666666666666
+          },
+          "combined": {
+            "fresh": 199.0,
+            "planning": 199.0
+          }
+        },
+        "clint": {
+          "baseline": {
+            "fresh": 58.06666666666667,
+            "planning": 58.06666666666667
+          },
+          "combined": {
+            "fresh": 61.266666666666666,
+            "planning": 61.266666666666666
+          }
+        },
+        "flint": {
+          "baseline": {
+            "fresh": 99.4,
+            "planning": 99.4
+          },
+          "combined": {
+            "fresh": 101.66666666666667,
+            "planning": 101.66666666666667
+          }
+        },
+        "gama": {
+          "baseline": {
+            "fresh": 16.533333333333335,
+            "planning": 16.533333333333335
+          },
+          "combined": {
+            "fresh": 17.933333333333334,
+            "planning": 17.933333333333334
+          }
+        },
+        "grom": {
+          "baseline": {
+            "fresh": 39.8,
+            "planning": 39.8
+          },
+          "general": {
+            "fresh": 39.8,
+            "planning": 39.8
+          },
+          "combined": {
+            "fresh": 39.8,
+            "planning": 39.8
+          }
+        },
+        "kesytar-solo": {
+          "baseline": {
+            "fresh": 230.8,
+            "planning": 230.8
+          },
+          "combined": {
+            "fresh": 230.8,
+            "planning": 230.8
+          }
+        },
+        "mekgineer": {
+          "baseline": {
+            "fresh": 148.33333333333334,
+            "planning": 148.33333333333334
+          },
+          "combined": {
+            "fresh": 148.4,
+            "planning": 148.4
+          }
+        },
+        "rudy": {
+          "baseline": {
+            "fresh": 414.26666666666665,
+            "planning": 414.26666666666665
+          },
+          "combined": {
+            "fresh": 414.26666666666665,
+            "planning": 414.26666666666665
+          }
+        },
+        "rudy-solo": {
+          "baseline": {
+            "fresh": 259.46666666666664,
+            "planning": 259.46666666666664
+          },
+          "combined": {
+            "fresh": 259.53333333333336,
+            "planning": 259.53333333333336
+          }
+        }
+      },
+      "existing_fixture_memory_comparison": {
+        "path": "test-output/reliability-moon-lab/arc-fixture-memory-comparison.json",
+        "sha256": "80806642eb5ac6ff202e188f4be8e4ea9940774daab1d0af99aa7b5e7c25c04f"
+      },
+      "existing_fixture_memory_result": "45 recorded Ragmar/Thalion observations preserve exact masks, original source clocks, source-aged memory and 90px expansion. One preexisting synthetic 5px sector-positive test fails under the isolated guard; its expectation was not changed.",
+      "clint_real_cue_edges": {
+        "path": "test-output/reliability-moon-lab/clint-real-cue-edge-assessment/report.json",
+        "sha256": "a4cd76f5c314a1667d3713ff482d515786b240b4ec4d3eb3a98e5f3fa7cb35a2"
+      },
+      "clint_real_cue_finding": "At 60.4667 the accepted baseline circle overlaps a visible real cone but nearly all measurable edge support lies on the persistent target oval. At 60.8 four outward rays lie on the genuine cone tip while other support lies on the oval or HP bar. Baseline coverage is partly accidental; neither preserving all fits nor rejecting all small radius changes resolves object identity.",
+      "rudy_physical_edges": {
+        "path": "test-output/reliability-moon-lab/physical-rudy-solo-edge-assessment/report.json",
+        "sha256": "241989739986786319bae6dbea083101e99db3a2753d94b52089947c35043535"
+      },
+      "rudy_physical_edge_finding": "The false Rudy pair at259.4->259.5333 has actual outward tint-edge motion (median 6.40px across 38 bounded rays). Motion alone cannot establish hazard identity.",
+      "target_asset_fit": {
+        "path": "inspection/target-marker-candidate/findings.json",
+        "sha256": "9ad4f1c40ecc9b424271675ff4734b13a56443aeaa2b2162730cd66c27e2b87f"
+      },
+      "persistent_target_pixels": {
+        "path": "test-output/reliability-moon-lab/clint-persistent-support-assessment/report.json",
+        "sha256": "514bb41459bab8bf5e4e67f969a0a6815b45889663fd7748046b2e374bcd096d"
+      },
+      "persistent_target_finding": "Rejected. Exact independently identified old target pixels with existing colour agreement explain only 31/165 support pixels and 2/94 angles on the main quiet Clint false fit. Broader subtraction has no validated object boundary and risks overlapping or stationary real warnings.",
+      "runtime_changed_by_experiments": false,
+      "timed_or_live_acceptance": false
     },
     "first_cast_diagnostics": {
       "exact_input_analysis": {
@@ -13277,6 +13449,33 @@
       "current_instrumented_run": "First cast confirmed at source20.8 through five warm-floor rim-onset proposals; exact saved inputs reproduce the29,319px mask. Directional contact21.391. Instrumentation affects timing and this is not acceptance evidence.",
       "phase_result": "Both alternating15fps source phases have detector opportunity with independently verified cold poses. Opposite-phase20.8333 confirms, while20.7667 and20.9 do not. This does not reproduce or explain every missed asynchronous first cast.",
       "limitation": "Cold-pose/floor-worker opportunity assumes immediate availability; regular production scheduling remains an unresolved part of the missing-cast problem."
+    },
+    "warning_asset_research": {
+      "status": "Investigation only; no asset-based detector or final-footprint forecast installed.",
+      "finding": "Client circle and cone animations grow early flashes independently of the later outline/fill. A small early fitted rim plus the existing margin is not proof of the complete eventual warning footprint. Local labelled boss skills provide candidate shapes/ranges, but actual server skill assignment, release position and direction are not established by boss name alone.",
+      "next_technical_check": "Separately match actual early warning appearance and final rendered envelope, including occlusion, spell overlap and map scale. Retain source timestamps and explicit supporting pixels. Missing cone texture and recording-specific asset identity prevent promoting a template forecast now.",
+      "cast_bar_source_check": {
+        "result": "No supported independent boss-warning cast-bar recognizer in these normal/Hero maps. TargetHeadView named boss casts require special6 or27 and monster type10005; the reviewed dungeon maps have special3(normal) or1(Hero). SkillChargEffect small icon/timer bars are self/player/clone only. MonsterSkillBar belongs to COUNT_DOWN buffs, separate from YUJING; inspected countdown config does not map to the candidate dungeon warning skills.",
+        "sources": [
+          {
+            "path": "inspection/TargetHeadView.ts.txt",
+            "sha256": "80943d9ad6fa49271584b4ff85a9411967d7daad0e1736a4cf8e553b03693b93"
+          },
+          {
+            "path": "inspection/SkillChargEffect.ts.txt",
+            "sha256": "9f860e57b8b8c46201052de96c0f431a4778d38132a9f84f8e72e728a627552c"
+          },
+          {
+            "path": "inspection/SkillChargBar.ts.txt",
+            "sha256": "c6dfdae5d9718e48b99392c541b3585efdac47ad424dfc99db03ed1f88d8f65e"
+          },
+          {
+            "path": "inspection/MapConfig.txt",
+            "sha256": "998d4200829cc974962a49c319efca2930a298e54cad7727e9212b1d240a0ffa"
+          }
+        ],
+        "limit": "Local extracted client/config identity with the recorded runtime remains unverified."
+      }
     }
   }
 }

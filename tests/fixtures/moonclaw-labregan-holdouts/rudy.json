@@ -1,0 +1,251 @@
+{
+  "case": "rudy",
+  "classification": "false_warning_Blast_Trap_target",
+  "recording": "Screen Recording 2026-10-10 193305.mp4",
+  "recording_sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+  "calibration": {
+    "reference": "test-output\\reliability-moon-lab\\moonclaw-normalized-0.png",
+    "reference_sha256": "43616e1654e6820fb5153a85ae48ae4a54d1790f89c12bbddfb113d6f0588579",
+    "method": "ORB fixed Leave, gear, abilities and Auto HUD; pooled RANSAC similarity across three distant frames",
+    "crop": [
+      0,
+      0,
+      582,
+      1030
+    ],
+    "matrix": [
+      [
+        1.3370992751438222,
+        -0.0005187539286672491,
+        1.8887487672993475
+      ],
+      [
+        0.0005187539286672491,
+        1.3370992751438222,
+        4.10284094269591
+      ]
+    ],
+    "per_frame": [
+      {
+        "source_time": 5,
+        "matches": 196,
+        "inliers": 122,
+        "matrix": [
+          [
+            1.3378680982103321,
+            0.000909968115164779,
+            0.4219913429867484
+          ],
+          [
+            -0.000909968115164779,
+            1.3378680982103321,
+            3.554941982412828
+          ]
+        ],
+        "median_error": 0.9305082549098238,
+        "source_bounds": [
+          [
+            59.040000915527344,
+            323.0
+          ],
+          [
+            547.0,
+            910.0
+          ]
+        ]
+      },
+      {
+        "source_time": 115,
+        "matches": 212,
+        "inliers": 145,
+        "matrix": [
+          [
+            1.3379382242186395,
+            0.0006614134213237103,
+            0.4048199079522204
+          ],
+          [
+            -0.0006614134213237103,
+            1.3379382242186395,
+            3.483763748915328
+          ]
+        ],
+        "median_error": 1.0144378641989062,
+        "source_bounds": [
+          [
+            50.400001525878906,
+            50.400001525878906
+          ],
+          [
+            538.0,
+            907.0
+          ]
+        ]
+      },
+      {
+        "source_time": 275,
+        "matches": 127,
+        "inliers": 77,
+        "matrix": [
+          [
+            1.3359546981730628,
+            -0.0023560801585082486,
+            3.680437969469652
+          ],
+          [
+            0.0023560801585082486,
+            1.3359546981730628,
+            4.8795466431869485
+          ]
+        ],
+        "median_error": 0.9375715194295682,
+        "source_bounds": [
+          [
+            108.864013671875,
+            818.4000244140625
+          ],
+          [
+            473.4720458984375,
+            913.0
+          ]
+        ]
+      }
+    ],
+    "inliers": 324,
+    "median_error": 0.9160178987994032
+  },
+  "original_first_positive": 259.46666666666664,
+  "genuine_cue_range": [
+    260.7,
+    261.1
+  ],
+  "baseline_outputs": [
+    {
+      "captured": 259.4,
+      "pixels": 0,
+      "sha256": "edcaa5d1db2ece75166b020b861ee4886a0be7f54bb8f276910344e9cbc2ae2f",
+      "pieces": []
+    },
+    {
+      "captured": 259.46666666666664,
+      "pixels": 53020,
+      "sha256": "0754f85167ff62c7204963315542b0b59eda63b77a5cd60ff8d13c73d191d124",
+      "pieces": [
+        {
+          "source": "ring",
+          "captured": 259.46666666666664,
+          "pixels": 53020,
+          "sha256": "0754f85167ff62c7204963315542b0b59eda63b77a5cd60ff8d13c73d191d124"
+        }
+      ]
+    },
+    {
+      "captured": 259.53333333333336,
+      "pixels": 37630,
+      "sha256": "e9bad70fa55a0fc4c5977990b34338d92b88a6256df7c559b85d0c8d478c88bb",
+      "pieces": [
+        {
+          "source": "ring",
+          "captured": 259.53333333333336,
+          "pixels": 37630,
+          "sha256": "e9bad70fa55a0fc4c5977990b34338d92b88a6256df7c559b85d0c8d478c88bb"
+        }
+      ]
+    }
+  ],
+  "baseline_parity": "Every mask and source-piece identity/hash reproduced from a cold full FlashEvidence.",
+  "fixture_sha256": "22637c204f83d321265c4572a4ead7c8efb92eee3480946f563e95452a92b4cc",
+  "codec": "uint8 frame delta, horizontal delta, green-channel delta; binary walkable packed losslessly",
+  "frames": [
+    {
+      "captured": 259.4,
+      "input_sha256": {
+        "image": "c9916200cd840ea8fcab12f2c30fd9feb7b012a8eacd402d2e651b6268bca995",
+        "background": "7b4978121930071b84d86c4843d48c2cf0443e013ce924e2cbbd340044f351df",
+        "walkable": "40175a2b5fdd78d7e0ae0fc8718ea81acf1d14eff44508cddd4870239bc89247",
+        "matrix": "4d46914dc9b5197609668a1113bc4f14bcd8c09b69ee8d6719f4204ec72202f2"
+      }
+    },
+    {
+      "captured": 259.46666666666664,
+      "input_sha256": {
+        "image": "c9949317eff446149cc28caa449e1ff7113c1973e1c296b4031d5f42ee62f462",
+        "background": "c63265f8e3badb8288bd4fa404c423e2518812e7c7996b322d2203169c89fdd5",
+        "walkable": "40175a2b5fdd78d7e0ae0fc8718ea81acf1d14eff44508cddd4870239bc89247",
+        "matrix": "352cb5a470f9046a89af1d55a4966066fd21a3a68ebe1b7c387b459ecccf2794"
+      }
+    },
+    {
+      "captured": 259.53333333333336,
+      "input_sha256": {
+        "image": "2e98d30607c026413d78e2164dfa27fa1f4928b9ba8bd5ac1165cf8bddef6706",
+        "background": "4b5df981ce654641d0f1b6aa7df4e217fde5ac2561a3879f852c2c8d42005f41",
+        "walkable": "b5623b024474dfeb8d9b812b1c4f7215e3aee4cac8854074c6ea8a69ddfb7ebe",
+        "matrix": "7bde0ab8e986f3ca84fb8869642de0a8da2e6a0eb44a8ee2035b8882bfe52b23"
+      }
+    }
+  ],
+  "source_observations": [
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-rudy-solo\\first-context-00259.4000.npz",
+      "sha256": "b176ba776466e02f29cd5734549813cf80d6a144e8b2455e86f3ddf21e08e051",
+      "metadata": {
+        "file": "first-context-00259.4000.npz",
+        "source_time": 259.4,
+        "evidence": []
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-rudy-solo\\first-context-00259.4667.npz",
+      "sha256": "c9f260873d9c8f361891b6c25b62163c7204060f8951b9370288b075e4dc84f8",
+      "metadata": {
+        "file": "first-context-00259.4667.npz",
+        "source_time": 259.46666666666664,
+        "evidence": [
+          {
+            "source": "ring",
+            "captured": 259.46666666666664
+          }
+        ]
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\arc-guard-full-rudy-solo\\00259.5333-image.png",
+      "sha256": "b631ce2336e45d8564e629ac1cce0614aec2efd869cfd43c0b97ebfd71c9f03c",
+      "original_pose": {
+        "method": "scenery",
+        "inliers": 39,
+        "error": 0.06837227195501328,
+        "matrix": [
+          [
+            0.9624186623642065,
+            0.00029229568879356334,
+            5834.05944662092
+          ],
+          [
+            -0.00029229568879356334,
+            0.9624186623642065,
+            -2.3349866897895746
+          ]
+        ]
+      },
+      "original_pose_report_sha256": "83d4806127990ba3e22231842d35c34326144a389541bb93bf76d7de9ff385d7",
+      "half_resolution_leaf": "test-output\\reliability-moon-lab\\holdout-leaves-rudy-solo-later\\leaf-004-quick-regions.npz",
+      "leaf_sha256": "86c3a7a519e3047a9c4003350927ad2941ebd9fbc0394f5aa54808d850b913f9",
+      "exact_masked_half_rgb_background_walkable_and_original_matrix": true,
+      "full_resolution_projection_note": "Background and walkable arrays for this additional frame are freshly reprojected at full resolution from its original saved pose, then stored losslessly. Exact leaf comparisons cover half-resolution masked RGB/background/walkable and the original-precision matrix, not an independently saved full-resolution background/walkable pair.",
+      "baseline_report_sha256": "cdbca65fb155320217d12986f49011f96089cb3ef58389e6f2ae65335b096aa6"
+    }
+  ],
+  "original_report_sha256": "83d4806127990ba3e22231842d35c34326144a389541bb93bf76d7de9ff385d7",
+  "draft_fixture_sha256": "c31ead70689a78ec7337fcdc6716e4274bfa6ced14c79f21d4e374489d29fc17",
+  "draft_provenance_sha256": "bd1a4274052b33507496a0c217226b745e9c546fa3961ddf75df6404b01f1651",
+  "detector_source_sha256": {
+    "legion/avoidance.py": "2d4593fb9ccf0c9079cc834601b3023418044aa9ef634fd5cb767c963c021466",
+    "legion/floor_scan.py": "f09f2a7763f6718b15bde77bc867e3aafbf1b8c4d20f6f66a09032b259f1d702",
+    "legion/warning_scan.py": "3816bb41a54b70418da6c696a818ba65133675ce7afbcc1a77e217c15fef0a1b"
+  },
+  "scope": "Full-resolution lossless source inputs and original verified poses; immediate worker completion. Perception opportunity only, not scheduling or movement. Outputs are hashes for comparison, never detector inputs."
+}

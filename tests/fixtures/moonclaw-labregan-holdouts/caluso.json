@@ -1,0 +1,252 @@
+{
+  "case": "caluso",
+  "classification": "false_warning_Blast_Trap_target",
+  "recording": "Screen Recording 2026-10-10 193305.mp4",
+  "recording_sha256": "ca70abfef4438698c809429156a3388600d779c5e7339b989a40d9c4eb50e2ad",
+  "calibration": {
+    "reference": "test-output\\reliability-moon-lab\\moonclaw-normalized-0.png",
+    "reference_sha256": "43616e1654e6820fb5153a85ae48ae4a54d1790f89c12bbddfb113d6f0588579",
+    "method": "ORB fixed Leave, gear, abilities and Auto HUD; pooled RANSAC similarity across three distant frames",
+    "crop": [
+      0,
+      0,
+      582,
+      1030
+    ],
+    "matrix": [
+      [
+        1.3370992751438222,
+        -0.0005187539286672491,
+        1.8887487672993475
+      ],
+      [
+        0.0005187539286672491,
+        1.3370992751438222,
+        4.10284094269591
+      ]
+    ],
+    "per_frame": [
+      {
+        "source_time": 5,
+        "matches": 196,
+        "inliers": 122,
+        "matrix": [
+          [
+            1.3378680982103321,
+            0.000909968115164779,
+            0.4219913429867484
+          ],
+          [
+            -0.000909968115164779,
+            1.3378680982103321,
+            3.554941982412828
+          ]
+        ],
+        "median_error": 0.9305082549098238,
+        "source_bounds": [
+          [
+            59.040000915527344,
+            323.0
+          ],
+          [
+            547.0,
+            910.0
+          ]
+        ]
+      },
+      {
+        "source_time": 115,
+        "matches": 212,
+        "inliers": 145,
+        "matrix": [
+          [
+            1.3379382242186395,
+            0.0006614134213237103,
+            0.4048199079522204
+          ],
+          [
+            -0.0006614134213237103,
+            1.3379382242186395,
+            3.483763748915328
+          ]
+        ],
+        "median_error": 1.0144378641989062,
+        "source_bounds": [
+          [
+            50.400001525878906,
+            50.400001525878906
+          ],
+          [
+            538.0,
+            907.0
+          ]
+        ]
+      },
+      {
+        "source_time": 275,
+        "matches": 127,
+        "inliers": 77,
+        "matrix": [
+          [
+            1.3359546981730628,
+            -0.0023560801585082486,
+            3.680437969469652
+          ],
+          [
+            0.0023560801585082486,
+            1.3359546981730628,
+            4.8795466431869485
+          ]
+        ],
+        "median_error": 0.9375715194295682,
+        "source_bounds": [
+          [
+            108.864013671875,
+            818.4000244140625
+          ],
+          [
+            473.4720458984375,
+            913.0
+          ]
+        ]
+      }
+    ],
+    "inliers": 324,
+    "median_error": 0.9160178987994032
+  },
+  "original_first_positive": 198.06666666666666,
+  "genuine_cue_range": [
+    198.7,
+    199.1
+  ],
+  "baseline_outputs": [
+    {
+      "captured": 197.86666666666667,
+      "pixels": 0,
+      "sha256": "edcaa5d1db2ece75166b020b861ee4886a0be7f54bb8f276910344e9cbc2ae2f",
+      "pieces": []
+    },
+    {
+      "captured": 197.93333333333334,
+      "pixels": 0,
+      "sha256": "edcaa5d1db2ece75166b020b861ee4886a0be7f54bb8f276910344e9cbc2ae2f",
+      "pieces": []
+    },
+    {
+      "captured": 198.0,
+      "pixels": 0,
+      "sha256": "edcaa5d1db2ece75166b020b861ee4886a0be7f54bb8f276910344e9cbc2ae2f",
+      "pieces": []
+    },
+    {
+      "captured": 198.06666666666666,
+      "pixels": 30757,
+      "sha256": "88c66467802d35833b9bb1de416785b7c204b9e1cc2a4b3c347bd4b755096c42",
+      "pieces": [
+        {
+          "source": "ring",
+          "captured": 198.06666666666666,
+          "pixels": 30757,
+          "sha256": "88c66467802d35833b9bb1de416785b7c204b9e1cc2a4b3c347bd4b755096c42"
+        }
+      ]
+    }
+  ],
+  "baseline_parity": "Every mask and source-piece identity/hash reproduced from a cold full FlashEvidence.",
+  "fixture_sha256": "854acd37eb378d6ff1800cc31f52af738477612928d5b76207ba9cf69d98b579",
+  "codec": "uint8 frame delta, horizontal delta, green-channel delta; binary walkable packed losslessly",
+  "frames": [
+    {
+      "captured": 197.86666666666667,
+      "input_sha256": {
+        "image": "46e73411a020d2d91f901f66b308386b4daff99b6af9ce4c7680b97f1e5f6cd4",
+        "background": "1fdb8d9638f860664f8b2b77e6ecf04617896ea7386b6746d7d9b63aaeda13d0",
+        "walkable": "54f1f2460146ad92accfff0ff629962adba37c5ad7c746ce74465659eee20007",
+        "matrix": "f9a3ff5a21ef2cef6d6a418ea1e4a6409a2418e5314271deada35b7c6232379a"
+      }
+    },
+    {
+      "captured": 197.93333333333334,
+      "input_sha256": {
+        "image": "bce80d4c2dfd8f57f2ebe221a7f04d546dec7b721eca70d50ce4f03d63b08d74",
+        "background": "1d09c6d3b89acac67ee0c8b493082bf1a42416e0b9af40108e648e92734b1c8d",
+        "walkable": "8d53423f1efaeaec608083b6bc852e4e782d7023275076c9f6376289fa738959",
+        "matrix": "49d510e811812ae188df2f0b5f27983b8e9823435e8bf3ffb56fcd99734254a2"
+      }
+    },
+    {
+      "captured": 198.0,
+      "input_sha256": {
+        "image": "0c68845d2c76474ac595b2a2ca060c6858253bc5ff2c961e7617754deb26ebbb",
+        "background": "c1d8ea9a42a5bf7cfd0acb0e3920b0ab153d437f066bb8c036dab5ae3a058335",
+        "walkable": "eb03606d28047a7344488a73f48bdce161c85b109121547b4bd0aa478f38675f",
+        "matrix": "c3da4993e472091b31145f9dfaeeac1a30b10cd3c698e598650456004a5fee8e"
+      }
+    },
+    {
+      "captured": 198.06666666666666,
+      "input_sha256": {
+        "image": "a0961b86f5dc8879f50be99dafe109690e50ec8c42f581443bbfcb047114f6a1",
+        "background": "e97bebd63cfaf0856f1bebfa6e6dc1e5572ac10a281eb1290be96c73a9fe512d",
+        "walkable": "d80aa87bdd5414ce27e5c0aa9493c2ccacfb9108e6170c81906f5d9f4e0be343",
+        "matrix": "9f3e135e868ebfbdda474c13d7c727564b8ef5297093a85a0851f0d0145b910c"
+      }
+    }
+  ],
+  "source_observations": [
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-caluso-solo\\first-context-00197.8667.npz",
+      "sha256": "cef10381f60df1fceb96540ee7e01be55b7e7b1bd880f2bc6656ca69ba55f275",
+      "metadata": {
+        "file": "first-context-00197.8667.npz",
+        "source_time": 197.86666666666667,
+        "evidence": []
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-caluso-solo\\first-context-00197.9333.npz",
+      "sha256": "f449e9cc88e76fe2d258aa628202d6bdc785476d094033155f7902cdf32ac174",
+      "metadata": {
+        "file": "first-context-00197.9333.npz",
+        "source_time": 197.93333333333334,
+        "evidence": []
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-caluso-solo\\first-context-00198.0000.npz",
+      "sha256": "cdc2731e31d71826490ec003c50b34f9fea5b496a15cc8560e34409497d5e5e5",
+      "metadata": {
+        "file": "first-context-00198.0000.npz",
+        "source_time": 198.0,
+        "evidence": []
+      },
+      "registered": true
+    },
+    {
+      "file": "test-output\\reliability-moon-lab\\detector-caluso-solo\\first-context-00198.0667.npz",
+      "sha256": "ef60d4951a76f88987456c54b802c0e483145c4937abac15bd1bc732ee7f1b26",
+      "metadata": {
+        "file": "first-context-00198.0667.npz",
+        "source_time": 198.06666666666666,
+        "evidence": [
+          {
+            "source": "ring",
+            "captured": 198.06666666666666
+          }
+        ]
+      },
+      "registered": true
+    }
+  ],
+  "original_report_sha256": "f9cf5c073bd7603b3fc1985b9e96de5414e2407e15dfbdb1855ebfc5b4377b72",
+  "draft_fixture_sha256": "8de454b8a5fdf1876dadc4525d0576ab261020a5a7de3f31117883f273fd1a1c",
+  "draft_provenance_sha256": "eca2ebb3e398a70a9ad27b014b4d529212919cef1732eed5806b75b05cb14336",
+  "detector_source_sha256": {
+    "legion/avoidance.py": "2d4593fb9ccf0c9079cc834601b3023418044aa9ef634fd5cb767c963c021466",
+    "legion/floor_scan.py": "f09f2a7763f6718b15bde77bc867e3aafbf1b8c4d20f6f66a09032b259f1d702",
+    "legion/warning_scan.py": "3816bb41a54b70418da6c696a818ba65133675ce7afbcc1a77e217c15fef0a1b"
+  },
+  "scope": "Full-resolution lossless source inputs and original verified poses; immediate worker completion. Perception opportunity only, not scheduling or movement. Outputs are hashes for comparison, never detector inputs."
+}
