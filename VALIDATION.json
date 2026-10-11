@@ -17652,6 +17652,997 @@
         "No broad detector sweeps, video decoding, changed thresholds or modified expected outputs."
       ],
       "interpretation": "Adding mode=clip at eight warning_rings lookup sites preserved rings, onsets and arcs for all 20 exact leaves, including nine reproduced saved scanner outputs and eleven fixture comparisons. Twelve alternating warmed repetitions per leaf yielded mixed savings from -2.263 to +1.482 ms (negative means slower). This provides no consistent useful gain and is not worker-contention, replay-latency or broad detector-accuracy evidence. Production retains the original lookup behavior, including its malformed-input failure semantics; current full-suite/sweep results and known false-positive failures are unchanged."
+    },
+    "rejected_consumed_clear_history_extension": {
+      "decision": "Rejected historical clear-age extension; no production change.",
+      "report": {
+        "path": "test-output/reliability-oct10-final/consumed-first-cue-history-probe/report.json",
+        "sha256": "fa0f3d01080782e2f502622757c9df3cf2847a0ae27e3e8b82b1a320d98c55a8"
+      },
+      "helper": {
+        "path": "test-output/reliability-oct10-final/probe_consumed_first_cue.py",
+        "sha256": "cad127455676537a1a2e2fda551365608f850a22f8ce54b3698a35e7009fb1e3"
+      },
+      "source_request": {
+        "path": "test-output/reliability-oct10-final/timing-boss-sweep/ed-van-oct7/1/request.json",
+        "sha256": "471e209c8d074bc4d425c314eae08053e9151b6b93376bebb97c350e89c53572"
+      },
+      "source_result": {
+        "path": "test-output/reliability-oct10-final/timing-boss-sweep/ed-van-oct7/1/result.json",
+        "sha256": "c9bdebb41d22b07c3ba9f486e5bbd149b4084bd2722be718204e3f20d4376631"
+      },
+      "kind": "conditional-consumed-cadence-historical-clear-probe",
+      "release_eligible": false,
+      "runtime_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "harness_sha256": "8efba8d93779e4e624112a12b4e15d3263a4983f2ef62fe669378be0b2c15c00",
+      "request_sha256": "471e209c8d074bc4d425c314eae08053e9151b6b93376bebb97c350e89c53572",
+      "result_sha256": "c9bdebb41d22b07c3ba9f486e5bbd149b4084bd2722be718204e3f20d4376631",
+      "request_hash_matches": true,
+      "result_hash_matches": true,
+      "recording": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-07 003106.mp4",
+      "recording_sha256_declared": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+      "profile": {
+        "max_fps": 20,
+        "direct_hold": true,
+        "combat_loop": false,
+        "source_delay": 0.18,
+        "native_size": [
+          900,
+          1600
+        ],
+        "live_diagnostics": true
+      },
+      "pixel_preparation": "original crop + float32 affine + native LANCZOS + normalization",
+      "source_window": [
+        18.2,
+        21.933333333333334
+      ],
+      "consumed_frames": 17,
+      "probe_registered_frames": 6,
+      "known_mapped_but_unavailable_sources": [
+        18.4,
+        18.6,
+        18.866666666666667,
+        19.133333333333333,
+        19.333333333333332,
+        19.533333333333335,
+        19.6
+      ],
+      "saved_pixel_checks": [
+        {
+          "source": 19.866666666666667,
+          "file": "bundle-006.npz",
+          "exact": true
+        },
+        {
+          "source": 20.466666666666665,
+          "file": "bundle-045.npz",
+          "exact": true
+        },
+        {
+          "source": 20.933333333333334,
+          "file": "bundle-077.npz",
+          "exact": true
+        },
+        {
+          "source": 21.133333333333333,
+          "file": "bundle-085.npz",
+          "exact": true
+        },
+        {
+          "source": 21.6,
+          "file": "bundle-113.npz",
+          "exact": true
+        },
+        {
+          "source": 21.933333333333334,
+          "file": "bundle-150.npz",
+          "exact": true
+        }
+      ],
+      "first_confirmation": {
+        "baseline-0.25": null,
+        "all-onsets-0.8": null,
+        "strong-only-0.8": null
+      },
+      "policy_results": {
+        "baseline-0.25": {
+          "frames": 17,
+          "positive_masks": 0,
+          "onset_proposals": 0,
+          "retained_clear_sources": [
+            {
+              "source": 21.333333333333332,
+              "clear_pixels": 52648,
+              "recent_clear_pixels": 52648
+            }
+          ]
+        },
+        "all-onsets-0.8": {
+          "frames": 17,
+          "positive_masks": 0,
+          "onset_proposals": 0,
+          "retained_clear_sources": [
+            {
+              "source": 20.466666666666665,
+              "clear_pixels": 53674,
+              "recent_clear_pixels": 0
+            },
+            {
+              "source": 21.133333333333333,
+              "clear_pixels": 54790,
+              "recent_clear_pixels": 0
+            },
+            {
+              "source": 21.333333333333332,
+              "clear_pixels": 52648,
+              "recent_clear_pixels": 52648
+            },
+            {
+              "source": 21.6,
+              "clear_pixels": 64734,
+              "recent_clear_pixels": 0
+            }
+          ]
+        },
+        "strong-only-0.8": {
+          "frames": 17,
+          "positive_masks": 0,
+          "onset_proposals": 0,
+          "retained_clear_sources": [
+            {
+              "source": 20.466666666666665,
+              "clear_pixels": 53674,
+              "recent_clear_pixels": 0
+            },
+            {
+              "source": 21.133333333333333,
+              "clear_pixels": 54790,
+              "recent_clear_pixels": 0
+            },
+            {
+              "source": 21.333333333333332,
+              "clear_pixels": 52648,
+              "recent_clear_pixels": 52648
+            },
+            {
+              "source": 21.6,
+              "clear_pixels": 64734,
+              "recent_clear_pixels": 0
+            }
+          ]
+        }
+      },
+      "limits": [
+        "Consumed observations are not the full scanner selection history; omitted scanner frames are unknown.",
+        "Known unavailable current maps stay unavailable even when an offline view could be found.",
+        "Saved poses come from another accepted same-source observation; missing poses are independently cold-registered. Neither claims live availability.",
+        "A known-mapped observation lacking a verified saved/cold pose is explicitly unavailable, never assigned a guessed matrix.",
+        "Quick ring/onset/sector detection only; no asynchronous floor completion, memory projection, planner, joystick or damage outcome.",
+        "The .8 experiment changes only map-anchored historical clear age; it does not change the400ms input freshness guard.",
+        "Strong-only comparison makes an extra offline leaf call to isolate policy, not an implementation/performance proposal.",
+        "No latency measurement or gate score follows from this counterfactual. Source hash inherited from verified gate request.",
+        "The helper asserts unchanged runtime/harness fingerprints before writing the report; the report stores the initial bindings, not a separate before/after pair.",
+        "The recording digest is the declared case digest, not a newly measured video hash in this probe. Helper reference records the retained helper file, not an execution-time helper digest."
+      ],
+      "interpretation": "All three conditional policies (.25 s baseline, .8 s all-onsets, .8 s strong-only) produced zero onset proposals and no confirmation on 17 consumed source observations from 18.2 to 21.933333 s. Only six have usable registered views; seven earlier observations known to be mapped in the original run lack recoverable poses here. Extending clear history makes older clear pixels available at later registered frames, but their current geometry still does not qualify. This rejects the proposed extension on the available evidence; it is not a reconstruction of all scanner selections or proof of the cause of the live-loop miss. Existing source freshness, runtime, gate outcomes and known detector failures are unchanged."
+    },
+    "independent_cold_map_probe": {
+      "report": {
+        "path": "test-output/reliability-oct10-final/missing-first-cue-map-probe/report.json",
+        "sha256": "231c0da9038cc0dd0c0f0d9a6d6b24b76bef2918990fab190465fc61b2748100"
+      },
+      "helper": {
+        "path": "test-output/reliability-oct10-final/probe_missing_first_cue_maps.py",
+        "sha256": "91546286175ebcab7a16ff5e271c04e6317a804a49bb6fd29810b86c9e0cea26"
+      },
+      "parent_report": {
+        "path": "test-output/reliability-oct10-final/consumed-first-cue-history-probe/report.json",
+        "sha256": "fa0f3d01080782e2f502622757c9df3cf2847a0ae27e3e8b82b1a320d98c55a8"
+      },
+      "kind": "untimed-exact-pixel-independent-cold-map-probe",
+      "release_eligible": false,
+      "runtime_sha256": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+      "harness_sha256": "8efba8d93779e4e624112a12b4e15d3263a4983f2ef62fe669378be0b2c15c00",
+      "recording": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-07 003106.mp4",
+      "recording_sha256_declared": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+      "profile": {
+        "max_fps": 20,
+        "direct_hold": true,
+        "combat_loop": false,
+        "source_delay": 0.18,
+        "native_size": [
+          900,
+          1600
+        ],
+        "live_diagnostics": true
+      },
+      "parent_source_report_sha256": "fa0f3d01080782e2f502622757c9df3cf2847a0ae27e3e8b82b1a320d98c55a8",
+      "parent_source_hash_matches": true,
+      "registrations": [
+        {
+          "source_time": 20.666666666666668,
+          "source_binding": {
+            "kind": "original-video-decoded-with-gate-transform",
+            "path": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-oct10-final\\consumed-first-cue-history-probe\\source-020.666667.png",
+            "sha256": "f1de8c1b849d0cad5d07e409f23c701025fbdc77f48e9b9a978004d9dd2fab8e",
+            "parent_report": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-oct10-final\\consumed-first-cue-history-probe\\report.json",
+            "parent_report_sha256": "fa0f3d01080782e2f502622757c9df3cf2847a0ae27e3e8b82b1a320d98c55a8"
+          },
+          "normalized_size": [
+            780,
+            1387
+          ],
+          "pixels_sha256": "d1eb4037de4bddb34d7f698eaf2259459ac4088589a75fa207729953984e9c90",
+          "accepted": true,
+          "method": "global",
+          "inliers": 22,
+          "median_fit_error_normalized_pixels": 0.4704201752187029,
+          "diagnostic_seconds": 0.12959349993616343,
+          "sweep_consumed_map_available": false,
+          "matrix": [
+            [
+              0.95915642949888,
+              0.00040731542537887514,
+              10207.984744862984
+            ],
+            [
+              -0.00040731542537887514,
+              0.95915642949888,
+              1955.4473712991937
+            ]
+          ],
+          "maximum_neighbor_world_displacement": 1.0583617307299997
+        },
+        {
+          "source_time": 20.8,
+          "source_binding": {
+            "kind": "exact-preserved-normalized-source",
+            "path": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-moon-lab\\edvan-current-firstcast\\evidence\\bundle-069.npz",
+            "sha256": "669f89542cf933e05a85e526e895460477c1860dfbee321254f58e71ca20cfa3"
+          },
+          "normalized_size": [
+            780,
+            1387
+          ],
+          "pixels_sha256": "03d1c22fd6345c78ef589166b45f1e6c564521764ad4784f93562f120b49e3c2",
+          "accepted": true,
+          "method": "global",
+          "inliers": 22,
+          "median_fit_error_normalized_pixels": 0.4704314220259625,
+          "diagnostic_seconds": 0.10640230006538332,
+          "sweep_consumed_map_available": "not a saved consumed sample",
+          "matrix": [
+            [
+              0.959156409153362,
+              0.00040731566567753805,
+              10207.984763086602
+            ],
+            [
+              -0.00040731566567753805,
+              0.959156409153362,
+              1955.4473857319845
+            ]
+          ],
+          "maximum_neighbor_world_displacement": 1.0583682208057215
+        },
+        {
+          "source_time": 20.933333333333334,
+          "source_binding": {
+            "kind": "original-video-decoded-with-gate-transform",
+            "path": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-oct10-final\\consumed-first-cue-history-probe\\source-020.933333.png",
+            "sha256": "a41be789003197aa356528e9ed4f24bdd942060231739f767b2d28fdafe74392",
+            "parent_report": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-oct10-final\\consumed-first-cue-history-probe\\report.json",
+            "parent_report_sha256": "fa0f3d01080782e2f502622757c9df3cf2847a0ae27e3e8b82b1a320d98c55a8"
+          },
+          "normalized_size": [
+            780,
+            1387
+          ],
+          "pixels_sha256": "7308695352958c43835156fc636f4b9b76074c8282a1bf4ce43517b5dafd25ce",
+          "accepted": true,
+          "method": "global",
+          "inliers": 22,
+          "median_fit_error_normalized_pixels": 0.47040999111266174,
+          "diagnostic_seconds": 0.10968349990434945,
+          "sweep_consumed_map_available": false,
+          "matrix": [
+            [
+              0.9591564203950014,
+              0.00040733313206934446,
+              10207.98470968612
+            ],
+            [
+              -0.00040733313206934446,
+              0.9591564203950014,
+              1955.447377042157
+            ]
+          ],
+          "maximum_neighbor_world_displacement": 1.0583671741920229
+        }
+      ],
+      "history_extension_conclusion": {
+        "report": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-oct10-final\\consumed-first-cue-history-probe\\report.json",
+        "first_confirmations": {
+          "baseline-0.25": null,
+          "all-onsets-0.8": null,
+          "strong-only-0.8": null
+        },
+        "next_mapped_source": 21.133333333333333,
+        "old_clear_source": 20.466666666666665,
+        "original_source_gap_seconds": 0.6666666666666666,
+        "projected_clear_pixels_with_point8_history": 54790,
+        "strongest_current_floor_support_bins": 65,
+        "strongest_current_radius_normalized_pixels": 55.70000076293945,
+        "raw_transition_bins": 59,
+        "conclusion": "Extending historical clear age alone did not recover any confirmation in the conditional consumed sequence."
+      },
+      "limits": [
+        "Each pose is a fresh absolute search of its own exact pixels, without any neighboring pose as an input.",
+        "Neighbor geometry agreement is corroboration, not a new registration acceptance rule.",
+        "Offline acceptance does not establish live publication time or quantify live contention or scheduling benefit.",
+        "Observed missing maps are from Runner-consumed scanner samples; the complete scanner selection list is not recorded.",
+        "The800ms historical-clear comparison changes neither live input freshness nor current-pixel registration. It was an isolated rejected hypothesis.",
+        "No production or test file changes. Video hash inherited from the verified replay request; exact pixel/file hashes bind inputs here.",
+        "diagnostic_seconds is the elapsed wall time of a single independent cold call, not live recovery speed, thread CPU time, or a dispatch-latency prediction.",
+        "The helper verifies unchanged runtime/harness before saving but records no separate after-binding object. The recording digest is inherited, not newly measured here."
+      ],
+      "interpretation": "All three exact source images (20.666667, 20.8 and 20.933333 s) independently passed the existing global registration checks with 22 inliers and about 0.4704 normalized-pixel median error. Their poses agree with neighboring verified views to within about 1.059 world pixels. The consumed sweep lacked maps at 20.666667 and 20.933333; 20.8 was not a saved consumed sample. Cold call durations around 0.106-0.130 s establish neither live map publication nor feasible scanner recovery. This supports investigating same-source map availability while retaining the rejected clear-age-extension result; no runtime, thresholds, gate scores or tests change."
+    },
+    "rejected_failed_alignment_rendezvous": {
+      "decision": "Rejected; not promoted. Production runtime and gate criteria unchanged.",
+      "references": {
+        "baseline_report": {
+          "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/summary.json",
+          "sha256": "8e78da2e012214e8ce58ad56a19b5d45c94ea2741b8d681a11cad405320c370e"
+        },
+        "candidate_report": {
+          "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/summary.json",
+          "sha256": "07bc73ad84d9e6b06e16bfa2ff31c5979b14b01a68cbd11f56d898c35768d2cd"
+        },
+        "baseline_snapshot": {
+          "path": "test-output/reliability-oct11-map-rendezvous/baseline/snapshot.json",
+          "sha256": "da81c933044bb1cb84effb8974ceaeb51e4d3063251966ecf1d6ba3946547e3d"
+        },
+        "initial_candidate_snapshot": {
+          "path": "test-output/reliability-oct11-map-rendezvous/candidate/snapshot.json",
+          "sha256": "da81c933044bb1cb84effb8974ceaeb51e4d3063251966ecf1d6ba3946547e3d"
+        },
+        "baseline_source": {
+          "path": "test-output/reliability-oct11-map-rendezvous/baseline/legion/warning_scan.py",
+          "sha256": "ba95eb98fd178431721fd4dc91df8f8e761340abaf6d6d41a5e1f4aaeedab748"
+        },
+        "candidate_source": {
+          "path": "test-output/reliability-oct11-map-rendezvous/candidate/legion/warning_scan.py",
+          "sha256": "d6a090aad7d574ccdda8d2a85b6caa6294794257fac17a0dda84c8aa28fe80c2"
+        },
+        "snapshot_helper": {
+          "path": "test-output/reliability-oct11-map-rendezvous/snapshot_runtime.py",
+          "sha256": "35162dfb6a3a519e9ceaff7812e93cf8db066569195944a2061e4edbeecb404b"
+        },
+        "focused_report": {
+          "path": "test-output/reliability-oct11-map-rendezvous/focused-tests.json",
+          "sha256": "0b7c6e169bd227c05c3fa2a985fd3dcb758344d839f0b2bd6752a995b9c9d0c7"
+        },
+        "focused_log": {
+          "path": "test-output/reliability-oct11-map-rendezvous/focused-tests.log",
+          "sha256": "4c7611df7922d38fa518ae875ae901b2f0992a3c586f2fdc442c263432619bc7"
+        },
+        "focused_helper": {
+          "path": "test-output/reliability-oct11-map-rendezvous/run_candidate_tests.py",
+          "sha256": "f9e1fed225c600784fbf812040040f420b55be092f8892752ec5762894680b11"
+        },
+        "focused_tests": {
+          "path": "test-output/reliability-oct11-map-rendezvous/test_rendezvous_candidate.py",
+          "sha256": "ffb5138ae92473821f688063dedc2790fc793540400be54b7e2f7566790ef8a9"
+        },
+        "trials": {
+          "baseline": {
+            "ed-van-oct7": {
+              "request.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/ed-van-oct7/1/request.json",
+                "sha256": "471e209c8d074bc4d425c314eae08053e9151b6b93376bebb97c350e89c53572"
+              },
+              "result.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/ed-van-oct7/1/result.json",
+                "sha256": "55d239b4b22d4449896db70ec394d05c5d7e3e7440a94f77aab841d61ddde51b"
+              },
+              "process.log": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/ed-van-oct7/1/process.log",
+                "sha256": "c7a2fa8226748f70d3bb2df061b416951fe0b267916d016c5e63a7e5e1015dce"
+              }
+            },
+            "zarcal-quiet-oct10": {
+              "request.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/zarcal-quiet-oct10/1/request.json",
+                "sha256": "48e1e16fbb45abdb77354381c4b26d6c329a95699683df90ec9c67a7c50f28b7"
+              },
+              "result.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/zarcal-quiet-oct10/1/result.json",
+                "sha256": "7f626fd8414c84f27fc12ff3cac1b1a6b90adca83cde778a4df968508e074e7e"
+              },
+              "process.log": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-baseline/zarcal-quiet-oct10/1/process.log",
+                "sha256": "33f9a901c40f5a7a5c1e8b56b5f28f340463d90cc75877f2eaf202601a0699f9"
+              }
+            }
+          },
+          "candidate": {
+            "ed-van-oct7": {
+              "request.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/ed-van-oct7/1/request.json",
+                "sha256": "471e209c8d074bc4d425c314eae08053e9151b6b93376bebb97c350e89c53572"
+              },
+              "result.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/ed-van-oct7/1/result.json",
+                "sha256": "a7a0d3d8303851c7e15967c37d21154570d57e08f8d186f426dda50b1fa9f01b"
+              },
+              "process.log": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/ed-van-oct7/1/process.log",
+                "sha256": "e57b33351c8a86b1c672fd51e30c3273b410a061c053da54cafdd98470072201"
+              }
+            },
+            "zarcal-quiet-oct10": {
+              "request.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/zarcal-quiet-oct10/1/request.json",
+                "sha256": "48e1e16fbb45abdb77354381c4b26d6c329a95699683df90ec9c67a7c50f28b7"
+              },
+              "result.json": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/zarcal-quiet-oct10/1/result.json",
+                "sha256": "beeaaedcd4fa24d085728bcdd2a7c170b8173572596e816d166d846f96496526"
+              },
+              "process.log": {
+                "path": "test-output/reliability-oct11-map-rendezvous/timing-candidate/zarcal-quiet-oct10/1/process.log",
+                "sha256": "79c018a7c82508ab20342f863ad7b42e1f87024acafb0fda9f3af0372cb86ffb"
+              }
+            }
+          }
+        }
+      },
+      "runtime_sha256": {
+        "baseline": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+        "candidate": "829f57cfd7d863705b945a9eb5adee37ff085e193b7e43fcd59b35484fb7926b"
+      },
+      "initial_snapshot_runtime_sha256": {
+        "baseline": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+        "candidate": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4"
+      },
+      "snapshot_limit": "Both snapshot manifests describe the initial c97 clone. Final candidate 829f57 is bound by the focused before/after report and candidate timed report, not its initial snapshot manifest.",
+      "harness_sha256": "8efba8d93779e4e624112a12b4e15d3263a4983f2ef62fe669378be0b2c15c00",
+      "manifest_sha256": "0204e2e633ec5df435d2ea222658fde8f525cbd79799481b60a7f64a58b7d581",
+      "profile": {
+        "max_fps": 20,
+        "direct_hold": true,
+        "combat_loop": false,
+        "source_delay": 0.18,
+        "native_size": [
+          900,
+          1600
+        ],
+        "live_diagnostics": true
+      },
+      "recordings": {
+        "Screen Recording 2026-10-07 003106.mp4": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+        "Screen Recording 2026-10-10 132134.mp4": "51bdf0cd44223038433f1475111587f916f0717cbea395d09cc7f3a5e6c6869e"
+      },
+      "dependencies": {
+        "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+        "packages": {
+          "numpy": "2.5.3",
+          "Pillow": "12.3.0",
+          "av": "19.0.1",
+          "opencv-python-headless": "5.0.0.93",
+          "numexpr": "2.14.2"
+        }
+      },
+      "binding_checks": {
+        "source_unchanged": {
+          "baseline": true,
+          "candidate": true
+        },
+        "context_equal": {
+          "harness": true,
+          "manifest_sha256": true,
+          "recordings": true,
+          "profile": true,
+          "dependencies": true,
+          "repeats": true
+        },
+        "baseline_comparison_hash_matches": true,
+        "baseline_comparison_runtime_matches": true,
+        "focused_before_after_equal": true,
+        "focused_runtime_matches": {
+          "baseline": true,
+          "candidate": true
+        },
+        "saved_source_matches": {
+          "baseline": true,
+          "candidate": true
+        },
+        "focused_helper_hash_matches": {
+          "run_candidate_tests.py": true,
+          "test_rendezvous_candidate.py": true
+        },
+        "differing_runtime_files": [
+          "legion/warning_scan.py"
+        ]
+      },
+      "focused_correctness": {
+        "purpose": "Untimed isolated candidate correctness; no latency or input success claim",
+        "modules": [
+          "test_rendezvous_candidate",
+          "test_exact_map_handoff",
+          "test_registered_clear_history"
+        ],
+        "tests": 47,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "seconds": 2.2917789998464286,
+        "stable": true,
+        "successful": true
+      },
+      "timed_outcomes": {
+        "baseline": {
+          "scope": "2 recorded trial(s): ed-van-oct7 (1 trial(s)), zarcal-quiet-oct10 (1 trial(s)). Recorded pixels to simulated directional dispatch; no Android movement, follower clearance, or full dungeon proof.",
+          "requested_repeats": 1,
+          "case_trial_counts": {
+            "ed-van-oct7": 1,
+            "zarcal-quiet-oct10": 1
+          },
+          "strict_passed": false,
+          "release_eligible": false,
+          "trial_counts": {
+            "total": 2,
+            "strict_passed": 1,
+            "strict_failed": 1,
+            "strict_status_unknown": 0,
+            "annotated_warning": 1,
+            "no_annotated_warning": 1,
+            "unscored": 0,
+            "with_unnecessary_movement": 0,
+            "with_invalid_evidence": 0,
+            "with_guard_failures": 0
+          },
+          "episode_counts": {
+            "timely": 0,
+            "deadline_late": 2,
+            "missing": 0,
+            "unscored": 0
+          },
+          "trials": [
+            {
+              "case": "ed-van-oct7",
+              "trial": 1,
+              "category": "annotated_warning",
+              "strict_passed": false,
+              "episodes": [
+                {
+                  "episode": 1,
+                  "status": "deadline_late",
+                  "criterion": "first_visible_onset",
+                  "onset_interval": [
+                    20.7,
+                    20.8
+                  ],
+                  "first_input": 21.328,
+                  "delay_interval": [
+                    0.528,
+                    0.628
+                  ],
+                  "passed": false
+                },
+                {
+                  "episode": 2,
+                  "status": "deadline_late",
+                  "criterion": "first_visible_onset",
+                  "onset_interval": [
+                    46.367,
+                    46.433
+                  ],
+                  "first_input": 47.031,
+                  "delay_interval": [
+                    0.598,
+                    0.664
+                  ],
+                  "passed": false
+                }
+              ],
+              "unexpected_movement_starts": 0,
+              "unexpected_input_times": [],
+              "unexpected_directional_seconds": 0.0,
+              "reviewed_quiet_window_findings": [],
+              "coverage_failures": [],
+              "errors": {},
+              "guard_failures": 0,
+              "unscorable_after_video": []
+            },
+            {
+              "case": "zarcal-quiet-oct10",
+              "trial": 1,
+              "category": "no_annotated_warning",
+              "strict_passed": true,
+              "episodes": [],
+              "unexpected_movement_starts": 0,
+              "unexpected_input_times": [],
+              "unexpected_directional_seconds": 0.0,
+              "reviewed_quiet_window_findings": [],
+              "coverage_failures": [],
+              "errors": {},
+              "guard_failures": 0,
+              "unscorable_after_video": []
+            }
+          ],
+          "movement_totals": {
+            "unexpected_starts": 0,
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": 0
+          },
+          "limits": [
+            "Presentation only: original gate, episode and unit pass/fail results are unchanged.",
+            "Trial issue counts overlap. Invalid evidence and guard failures remain visible even when an episode has a dispatch.",
+            "Timely/late follows each recorded criterion, including conservative onset intervals and separate before-solid deadlines; no universal 500 ms label is applied.",
+            "A dispatch within an annotated warning interval is not proof of causal detector attribution, Android movement or follower clearance.",
+            "Unexpected directional seconds cover the reported outside-window spans only; additional reviewed quiet-window findings may overlap or lack reconstructable durations.",
+            "Return-to-fight, authorized follow-through and post-clip limitations retain their existing scorer treatment."
+          ]
+        },
+        "candidate": {
+          "scope": "2 recorded trial(s): ed-van-oct7 (1 trial(s)), zarcal-quiet-oct10 (1 trial(s)). Recorded pixels to simulated directional dispatch; no Android movement, follower clearance, or full dungeon proof.",
+          "requested_repeats": 1,
+          "case_trial_counts": {
+            "ed-van-oct7": 1,
+            "zarcal-quiet-oct10": 1
+          },
+          "strict_passed": false,
+          "release_eligible": false,
+          "trial_counts": {
+            "total": 2,
+            "strict_passed": 1,
+            "strict_failed": 1,
+            "strict_status_unknown": 0,
+            "annotated_warning": 1,
+            "no_annotated_warning": 1,
+            "unscored": 0,
+            "with_unnecessary_movement": 0,
+            "with_invalid_evidence": 0,
+            "with_guard_failures": 0
+          },
+          "episode_counts": {
+            "timely": 0,
+            "deadline_late": 2,
+            "missing": 0,
+            "unscored": 0
+          },
+          "trials": [
+            {
+              "case": "ed-van-oct7",
+              "trial": 1,
+              "category": "annotated_warning",
+              "strict_passed": false,
+              "episodes": [
+                {
+                  "episode": 1,
+                  "status": "deadline_late",
+                  "criterion": "first_visible_onset",
+                  "onset_interval": [
+                    20.7,
+                    20.8
+                  ],
+                  "first_input": 21.328,
+                  "delay_interval": [
+                    0.528,
+                    0.628
+                  ],
+                  "passed": false
+                },
+                {
+                  "episode": 2,
+                  "status": "deadline_late",
+                  "criterion": "first_visible_onset",
+                  "onset_interval": [
+                    46.367,
+                    46.433
+                  ],
+                  "first_input": 47.141,
+                  "delay_interval": [
+                    0.708,
+                    0.774
+                  ],
+                  "passed": false
+                }
+              ],
+              "unexpected_movement_starts": 0,
+              "unexpected_input_times": [],
+              "unexpected_directional_seconds": 0.0,
+              "reviewed_quiet_window_findings": [],
+              "coverage_failures": [],
+              "errors": {},
+              "guard_failures": 0,
+              "unscorable_after_video": []
+            },
+            {
+              "case": "zarcal-quiet-oct10",
+              "trial": 1,
+              "category": "no_annotated_warning",
+              "strict_passed": true,
+              "episodes": [],
+              "unexpected_movement_starts": 0,
+              "unexpected_input_times": [],
+              "unexpected_directional_seconds": 0.0,
+              "reviewed_quiet_window_findings": [],
+              "coverage_failures": [],
+              "errors": {},
+              "guard_failures": 0,
+              "unscorable_after_video": []
+            }
+          ],
+          "movement_totals": {
+            "unexpected_starts": 0,
+            "unexpected_directional_seconds": 0.0,
+            "reviewed_quiet_window_findings": 0
+          },
+          "limits": [
+            "Presentation only: original gate, episode and unit pass/fail results are unchanged.",
+            "Trial issue counts overlap. Invalid evidence and guard failures remain visible even when an episode has a dispatch.",
+            "Timely/late follows each recorded criterion, including conservative onset intervals and separate before-solid deadlines; no universal 500 ms label is applied.",
+            "A dispatch within an annotated warning interval is not proof of causal detector attribution, Android movement or follower clearance.",
+            "Unexpected directional seconds cover the reported outside-window spans only; additional reviewed quiet-window findings may overlap or lack reconstructable durations.",
+            "Return-to-fight, authorized follow-through and post-clip limitations retain their existing scorer treatment."
+          ]
+        }
+      },
+      "comparison": {
+        "regressions": [],
+        "baseline_runtime": "c97d510646ec961cb688fc62629d13a18a14bf029a92c6263b5cb1674e32c1d4",
+        "baseline_report_sha256": "8e78da2e012214e8ce58ad56a19b5d45c94ea2741b8d681a11cad405320c370e"
+      },
+      "per_case_diagnostics": {
+        "baseline": {
+          "ed-van-oct7": {
+            "recording_feed": {
+              "skipped_late": 0,
+              "published": 1036,
+              "completed": true,
+              "error": null,
+              "precursor_history": false,
+              "first_source_time": 0.0,
+              "last_source_time": 69.0,
+              "source_coverage_complete": true,
+              "max_delivery_age": 0.19699999992735684,
+              "prefetch_underruns": 0,
+              "p95_prefetch_seconds": 0.015752125065773726,
+              "p95_delivery_age": 0.19166666665114462
+            },
+            "scanner": {
+              "frames": 758,
+              "confirmed_frames": 11,
+              "confirmation_sources": {
+                "ring": 9,
+                "fragment": 3,
+                "floor": 1
+              },
+              "map_frames": 700,
+              "exact_map_hits": {
+                "before": 0,
+                "after_failure": 1
+              },
+              "map_rejections": {
+                "no-reference": 3,
+                "scenery-track-lost": 55
+              },
+              "health_readable_frames": 204,
+              "checks_per_second": 11.0,
+              "error": null
+            },
+            "map_tracker": {
+              "attempts": 273,
+              "matches": 273,
+              "error": null
+            },
+            "retained_request_events": 0
+          },
+          "zarcal-quiet-oct10": {
+            "recording_feed": {
+              "skipped_late": 0,
+              "published": 241,
+              "completed": true,
+              "error": null,
+              "precursor_history": false,
+              "first_source_time": 132.0,
+              "last_source_time": 148.0,
+              "source_coverage_complete": true,
+              "max_delivery_age": 0.19699999992735684,
+              "prefetch_underruns": 0,
+              "p95_prefetch_seconds": 0.011363500030711293,
+              "p95_delivery_age": 0.19166666665114462
+            },
+            "scanner": {
+              "frames": 186,
+              "confirmed_frames": 0,
+              "confirmation_sources": {},
+              "map_frames": 181,
+              "exact_map_hits": {
+                "before": 0,
+                "after_failure": 0
+              },
+              "map_rejections": {
+                "no-reference": 5
+              },
+              "health_readable_frames": 37,
+              "checks_per_second": 11.6,
+              "error": null
+            },
+            "map_tracker": {
+              "attempts": 65,
+              "matches": 65,
+              "error": null
+            },
+            "retained_request_events": 0
+          }
+        },
+        "candidate": {
+          "ed-van-oct7": {
+            "recording_feed": {
+              "skipped_late": 0,
+              "published": 1036,
+              "completed": true,
+              "error": null,
+              "precursor_history": false,
+              "first_source_time": 0.0,
+              "last_source_time": 69.0,
+              "source_coverage_complete": true,
+              "max_delivery_age": 0.1969999996945262,
+              "prefetch_underruns": 0,
+              "p95_prefetch_seconds": 0.015960574964992702,
+              "p95_delivery_age": 0.19166666665114462
+            },
+            "scanner": {
+              "frames": 679,
+              "confirmed_frames": 7,
+              "confirmation_sources": {
+                "ring": 7
+              },
+              "map_frames": 662,
+              "exact_map_hits": {
+                "before": 2,
+                "after_failure": 0,
+                "rendezvous": 21
+              },
+              "map_rejections": {
+                "no-reference": 1,
+                "scenery-track-lost": 16
+              },
+              "health_readable_frames": 206,
+              "checks_per_second": 9.8,
+              "error": null
+            },
+            "map_tracker": {
+              "attempts": 277,
+              "matches": 275,
+              "error": null,
+              "rendezvous": {
+                "requested": 37,
+                "claimed": 29,
+                "rejected": 5,
+                "expired": 11,
+                "succeeded": 21
+              },
+              "rendezvous_reasons": {
+                "join": 6,
+                "selected-source-order": 1,
+                "deadline": 11,
+                "slot-busy": 4
+              },
+              "rendezvous_lock_timeouts": 0,
+              "rendezvous_calls": 37,
+              "rendezvous_event_drops": 0,
+              "rendezvous_wait": {
+                "completed": 37,
+                "total": 3.6589999995194376,
+                "max": 0.1880000000819564
+              }
+            },
+            "retained_request_events": 103
+          },
+          "zarcal-quiet-oct10": {
+            "recording_feed": {
+              "skipped_late": 0,
+              "published": 241,
+              "completed": true,
+              "error": null,
+              "precursor_history": false,
+              "first_source_time": 132.0,
+              "last_source_time": 148.0,
+              "source_coverage_complete": true,
+              "max_delivery_age": 0.1969999996945262,
+              "prefetch_underruns": 0,
+              "p95_prefetch_seconds": 0.011906499974429607,
+              "p95_delivery_age": 0.19099999987520278
+            },
+            "scanner": {
+              "frames": 190,
+              "confirmed_frames": 0,
+              "confirmation_sources": {},
+              "map_frames": 189,
+              "exact_map_hits": {
+                "before": 0,
+                "after_failure": 0,
+                "rendezvous": 1
+              },
+              "map_rejections": {
+                "no-reference": 1
+              },
+              "health_readable_frames": 41,
+              "checks_per_second": 11.8,
+              "error": null
+            },
+            "map_tracker": {
+              "attempts": 66,
+              "matches": 66,
+              "error": null,
+              "rendezvous": {
+                "requested": 1,
+                "claimed": 1,
+                "rejected": 0,
+                "expired": 0,
+                "succeeded": 1
+              },
+              "rendezvous_reasons": {},
+              "rendezvous_lock_timeouts": 0,
+              "rendezvous_calls": 1,
+              "rendezvous_event_drops": 0,
+              "rendezvous_wait": {
+                "completed": 1,
+                "total": 0.09399999980814755,
+                "max": 0.09399999980814755
+              }
+            },
+            "retained_request_events": 3
+          }
+        }
+      },
+      "ed_van_first_dispatch_delta_ms_candidate_minus_baseline": [
+        0.0,
+        110.0
+      ],
+      "ed_van_scanner_fps": {
+        "baseline": 11.0,
+        "candidate": 9.8
+      },
+      "early_source_request_check": {
+        "epoch_derived_from": "Every saved check with warning_observed_at minus warning_seconds; add clip_start to event.captured minus epoch.",
+        "consistent_epoch": true,
+        "epoch": 1664497.343,
+        "epoch_sample_count": 14,
+        "epoch_spread": 0.0,
+        "requested_source_count": 37,
+        "windows": [
+          {
+            "source_interval": [
+              19.8,
+              21.5
+            ],
+            "requested": 0
+          },
+          {
+            "source_interval": [
+              46.0,
+              47.5
+            ],
+            "requested": 0
+          }
+        ],
+        "first_requested_source_at_or_after_20": 21.533333333441988
+      },
+      "interpretation": "One matched trial per arm for Ed Van and quiet Zarcal. Ed first dispatch stayed 21.328 s; second changed 47.031 to 47.141 s (+110 ms). Both warning responses remained late in both arms; both quiet trials passed. No outside-window movement, guard, worker or feed-coverage failures were reported. Ed scanner rate changed 11.0 to 9.8 fps. Candidate Ed made 37 requests with 21 successes, 3.659 s total resolver wait and .188 s maximum; no requested source lay in 19.8-21.5 or 46.0-47.5 s. Therefore no direct registration service of those early-warning captures or demonstrated early-warning benefit supports promotion. One pair does not establish systematic slowdown, and earlier requests may indirectly affect references or scheduling. Existing comparison reports no regression, which is not proof of benefit. Production c97 full-suite/sweep evidence, including six active detector false-positive failures, remains unchanged.",
+      "limits": [
+        "Observation-only recording replay, not interactive game movement, a release pass, or a repeated statistical comparison.",
+        "Request counters describe lifecycle events and may overlap; their categories are not a partition of requests. Total resolver wait is accumulated caller wall time, not extra end-to-end delay or thread CPU time.",
+        "Full request events remain in hashed raw results; relative source windows are derived only when all saved warning-clock offsets agree.",
+        "Focused correctness tests use the isolated candidate and retain before/after runtime/helper/dependency bindings; they are not a full candidate suite or timing evidence.",
+        "Reported recording hashes are retained from gate metadata; this reporting step does not decode or independently rehash the videos."
+      ]
     }
   }
 }
