@@ -59,7 +59,8 @@ class App(tk.Tk):
             self._hotkeys()
         self.after(100, self.poll)
         self.protocol('WM_DELETE_WINDOW', self.close)
-        self.after(400, self.find_devices)
+        if '--smoke-test' not in sys.argv:
+            self.after(400, self.find_devices)
 
     def _style(self):
         s = ttk.Style(self)
@@ -424,12 +425,12 @@ class App(tk.Tk):
         movement=tk.StringVar(value=self.cfg.get('avoidance_input','Joystick drag'))
         ttk.Label(body,text='Movement during avoidance').pack(anchor='w',pady=(10,0))
         ttk.Combobox(body,textvariable=movement,state='readonly',values=['Joystick drag','Ground taps'],width=27).pack(anchor='w')
-        ttk.Label(body,text='Short joystick drags avoid selecting enemies by mistake.\nUses mapped routes in Snakebog, Dim Mine and RageAbyss.',wraplength=425).pack(anchor='w')
+        ttk.Label(body,text='Short joystick drags avoid selecting enemies by mistake.\nMapped routes follow verified walkable ground.',wraplength=425).pack(anchor='w')
         clearance=tk.IntVar(value=self.cfg.get('avoidance_party_radius',140))
         row=ttk.Frame(body); row.pack(fill='x',pady=(10,0))
         ttk.Label(row,text='Extra room for followers').pack(side='left')
         ttk.Spinbox(row,textvariable=clearance,from_=100,to=240,width=6).pack(side='left',padx=8)
-        ttk.Label(body,text='Snakebog, Dim Mine and RageAbyss use walkable maps\naligned to visible scenery (Normal / Hero). Visible minimap\ncoordinates can locate your character at map edges.\nOther maps use visual ground estimates. The picked character\nposition is the fallback. Full-party avoidance is experimental.',wraplength=425).pack(anchor='w',pady=10)
+        ttk.Label(body,text='Snakebog, Dim Mine, RageAbyss, Moonclaw and Labregan\nuse scenery-aligned walkable maps (Normal / Hero).\nMinimap coordinates help locate your character at map edges.\nOther maps use visual ground estimates; the picked character\nposition is the fallback. Full-party avoidance is experimental.',wraplength=425).pack(anchor='w',pady=10)
         def pick():
             if self.picture is None:
                 return messagebox.showinfo('Avoidance','Capture the game first.',parent=window)
@@ -460,7 +461,7 @@ class App(tk.Tk):
         if dungeon is not None:editing.update(catalog_id=dungeon['id'],boss_names=[b['name'] for b in dungeon['bosses']],bosses=len(dungeon['bosses']))
         from legion.navigation import MAP_REFERENCES
         if map_key(editing) not in MAP_REFERENCES:
-            return self.error('Saved map positions support RageAbyss, Snakebog and Dim Mine (Normal / Hero).')
+            return self.error('Saved map positions support RageAbyss, Snakebog, Dim Mine, Moonclaw and Labregan (Normal / Hero).')
         window=tk.Toplevel(self);window.title('Boss fight / escape positions');window.transient(self)
         body=ttk.Frame(window,padding=16);body.pack(fill='both',expand=True)
         ttk.Label(body,text='Choose two floor positions for each boss.',font=('Segoe UI',12,'bold')).pack(anchor='w')
@@ -800,7 +801,7 @@ class App(tk.Tk):
             if skills:
                 details.insert('end','Configuration candidates:\n'+'\n'.join(f'• {s["shape"]}, {s["cast_ms"]/1000:g}s cast — {s["id"]}' for s in skills)+'\n\nMatched by internal boss number; assignment and on-screen detection are not live-verified.\n')
             else:details.insert('end','No warning-to-boss mapping resolved from the available configuration. This does not mean the boss has no warning.\n')
-            details.insert('end','\nDefault escape: recorded Go route, about three seconds or farther back. Optional positions require a supported, verified map (RageAbyss, Snakebog and Dim Mine Normal / Hero).')
+            details.insert('end','\nDefault escape: recorded Go route, about three seconds or farther back. Optional positions require a supported, verified map (RageAbyss, Snakebog, Dim Mine, Moonclaw and Labregan Normal / Hero).')
         def filter_rows(*args):
             shown[:]=[d for d in data['dungeons'] if search.get().lower() in (d['name']+' '+d['id']).lower()]
             listing.delete(0,'end')

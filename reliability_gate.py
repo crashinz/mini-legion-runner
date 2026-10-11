@@ -38,7 +38,7 @@ def runtime_fingerprint(root):
 
 def harness_fingerprint():
     return fingerprint(ROOT, ['reliability_gate.py', 'reliability_cases.json', 'reaction_benchmark.py',
-                              'replay_reactions.py', 'build.ps1'])
+                              'replay_reactions.py', 'build.ps1', 'experimental_validation.py'])
 
 
 def dependencies():

@@ -515,6 +515,11 @@ class FlashEvidence:
         self.last_wide_ring_search=None
         self.rim_floor=deque(maxlen=5)
         self.rim_floor_size=None
+        # Separate original-source clear evidence for one outage recovery.
+        # This is not warning memory, and it never advances an old source time.
+        self.recovery_floor=deque(maxlen=5)
+        self.recovery_outage_at=None
+        self.recovery_panel=None
 
     def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True,validated_view=None):
         # A projected result keeps its detector/source-frame identity. Matching
@@ -525,6 +530,14 @@ class FlashEvidence:
         # A changed viewport (even one odd pixel) needs new mapped evidence.
         if self.rim_floor_size!=image.size:
             self.rim_floor.clear();self.rim_floor_size=image.size
+            self.recovery_floor.clear();self.recovery_outage_at=None
+        panel_key=tuple(self.panel) if self.panel is not None else None
+        if panel_key!=self.recovery_panel:
+            self.recovery_floor.clear();self.recovery_outage_at=None
+            self.recovery_panel=panel_key
+        self.recovery_floor=deque((row for row in self.recovery_floor
+            if 0<=captured-row[0]<=.8),maxlen=5)
+        self.recovery_used=False
         # The independent worker searches arbitrary circle centres; the video
         # scanner checks the character's immediate surroundings on every frame.
         if self.executor is not None:ring_search=False
@@ -584,6 +597,20 @@ class FlashEvidence:
                         transform=np.diag([1/sx,1/sy])@transform@np.diag([sx,sy,1])
                         prior=cv2.warpAffine(old_clear,transform,size,flags=cv2.INTER_NEAREST)
                     clear_before=prior if clear_before is None else cv2.bitwise_or(clear_before,prior)
+            recovery_before=None
+            if self.recovery_outage_at is not None and 0<captured-self.recovery_outage_at<=.8:
+                for old_at,old_matrix,old_clear in self.recovery_floor:
+                    if not .25<captured-old_at<=.8:continue
+                    if np.array_equal(old_matrix,aligned.screen_to_map):prior=old_clear
+                    else:
+                        transform=cv2.invertAffineTransform(aligned.screen_to_map)@np.vstack((old_matrix,[0,0,1]))
+                        transform=np.diag([1/sx,1/sy])@transform@np.diag([sx,sy,1])
+                        prior=cv2.warpAffine(old_clear,transform,size,flags=cv2.INTER_NEAREST)
+                    recovery_before=prior if recovery_before is None else cv2.bitwise_or(recovery_before,prior)
+            # Only this first independently registered source may consume the
+            # recovery channel. Another registered frame cannot keep it alive.
+            self.recovery_outage_at=None
+            self.recovery_used=recovery_before is not None
             wide=(self.last_wide_ring_search is None or captured-self.last_wide_ring_search>=.5)
             floor_submitted=False
             if self.executor is not None and floor_scan and self.floor_future is None and not wide:
@@ -596,12 +623,13 @@ class FlashEvidence:
             warning_regions(small_image,ring_allowed,small_background,small_walkable,
                 early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
                 ring_clear_before=clear_before,ring_onsets=onsets,
-                ring_anchor=(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),ring_search=ring_search,ring_arcs=arcs)
+                ring_anchor=(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),ring_search=ring_search,ring_arcs=arcs,ring_recovery_before=recovery_before)
             clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(warning_surface(small_walkable,.5)>0)).astype(np.uint8)*255
             # A faint first flash must not erase the clear-floor evidence needed
             # to recognize the stronger next frame. Every pixel still needs an
             # actual registered clear observation within the last quarter-second.
             self.rim_floor.append((captured,aligned.screen_to_map.copy(),clear))
+            self.recovery_floor.append((captured,aligned.screen_to_map.copy(),clear))
             rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
             anchor=np.array(image.size)*self.anchor
             ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor,
@@ -678,6 +706,7 @@ class FlashEvidence:
             # mapped clear observation. Keep its original pose, pixels and
             # source clock; the next accepted view still reprojects it and
             # applies the same quarter-second freshness and current HUD mask.
+            self.recovery_outage_at=captured if self.recovery_floor else None
             self.rim_floor=deque((row for row in self.rim_floor
                 if 0<=captured-row[0]<=.25),maxlen=5)
             if not floor_scan:
@@ -811,6 +840,13 @@ class AcceptedMapFrame:
         # MapView itself is mutable; callers receive their own wrapper.
         return MapView(self.matrix,self.walkable,self.inliers,self.error,
                        self.background,self.method,self.points)
+
+
+def recovery_capture_context(capture):
+    """Identity only: never impose frame/normalization admission on fallback."""
+    return (id(capture),id(getattr(capture,'clock',None)),
+        id(getattr(capture,'connection',None)),id(getattr(capture,'fallback',None)),
+        getattr(capture,'reconnections',None))
 
 
 class FastWarningScanner:
@@ -980,9 +1016,11 @@ class FastWarningScanner:
         last_telemetry = 0.
         had_warning = False
         generation=-1
+        recovery_context=None
         try:
             while not self.stopped.is_set():
                 started = time.monotonic()
+                selected_context=recovery_capture_context(self.capture)
                 frame=self.capture.latest(after=last)
                 frames=[frame] if frame is not None else []
                 for index,frame in enumerate(frames):
@@ -996,6 +1034,11 @@ class FastWarningScanner:
                     with self.lock:
                         detector,reference,memory=self.detector,self.reference,self.memory
                         current,panel=self.panel_generation,self.panel
+                    frame_context=selected_context
+                    if (generation!=current or frame_context!=recovery_context or
+                            recovery_capture_context(self.capture)!=frame_context):
+                        detector.recovery_floor.clear();detector.recovery_outage_at=None
+                        recovery_context=frame_context
                     if generation!=current:
                         detector.panel=panel
                         detector.previous=None;detector.previous_at=None
@@ -1003,6 +1046,10 @@ class FastWarningScanner:
                     mask = detector.observe(image, captured, reference,floor_scan=floor_scan,ring_search=full_scan,
                         validated_view=lambda image,at,panel:self.exact_view(image,at,panel,current))
                     last = captured
+                    if recovery_capture_context(self.capture)!=frame_context:
+                        detector.recovery_floor.clear();detector.recovery_outage_at=None
+                        recovery_context=None
+                        if detector.recovery_used:continue
                     with self.lock:
                         if current!=self.panel_generation:continue
                         observations=(getattr(detector,'source_observations',

@@ -1,0 +1,49 @@
+{
+  "kind": "exact-original-source-counterfactual-registration-outage",
+  "source_report": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\reliability-oct10-final\\consumed-first-cue-history-probe\\report.json",
+  "limits": [
+    "Consumed cadence is not complete scanner history.",
+    "Mapped views are independently accepted source-bound poses; availability at the historical live time is not asserted."
+  ],
+  "positive_roi": {
+    "source": 21.133333333333333,
+    "box": [
+      412,
+      858,
+      420,
+      866
+    ],
+    "basis": "Exposed lower-left warning floor, outside target oval and gold rune."
+  },
+  "frames": [
+    {
+      "source": 20.466666666666665,
+      "png_sha256": "18912c92d3bdb0a20ff38be833fef509088c3e073de62d88d80335c575dc80f5",
+      "pixels_sha256": "9b717685f0d7a1ce8f0a57502716618d47cce2f2a2c1d8f6fb9bc41c52ef3b61",
+      "mapped": true,
+      "view_file_sha256": "936ba1e58a5675554a497763079e532015d209adec3531869ae5fbb69a1e8510"
+    },
+    {
+      "source": 20.666666666666668,
+      "png_sha256": "f1de8c1b849d0cad5d07e409f23c701025fbdc77f48e9b9a978004d9dd2fab8e",
+      "pixels_sha256": "d1eb4037de4bddb34d7f698eaf2259459ac4088589a75fa207729953984e9c90",
+      "mapped": false
+    },
+    {
+      "source": 20.933333333333334,
+      "png_sha256": "a41be789003197aa356528e9ed4f24bdd942060231739f767b2d28fdafe74392",
+      "pixels_sha256": "7308695352958c43835156fc636f4b9b76074c8282a1bf4ce43517b5dafd25ce",
+      "mapped": false
+    },
+    {
+      "source": 21.133333333333333,
+      "png_sha256": "42398f5e171122577c0a8dfa46c51cdc4ce1b03972bdf940495fbc8e2043f8ce",
+      "pixels_sha256": "e44bf65f81641524c4bfd79b16afb6d513f5d4929168f83a027961df78255603",
+      "mapped": true,
+      "view_file_sha256": "321e5659af550fd0eaad9448ade5b41046e0a21285084e39c7375021b5d14fd9"
+    }
+  ],
+  "recording": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-07 003106.mp4",
+  "recording_sha256": "5965096ac4dad8e09b1cb4e6154619deae95e953336713b01881441a10eefd4d",
+  "fixture_sha256": "8d34ccf7e99fef1a06026762f31f9219e8b324e9136d9029a865ac0250d95ff5"
+}

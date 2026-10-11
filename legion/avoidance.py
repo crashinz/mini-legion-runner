@@ -80,7 +80,7 @@ def warm_floor_warning(current,normal,*,faint=False):
                        '(b/where(bb>20,bb,20)-g/where(bg>1,bg,1)>chroma)')
 
 
-def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None,ring_anchor=None,ring_search=True,ring_arcs=None):
+def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None,ring_anchor=None,ring_search=True,ring_arcs=None,ring_recovery_before=None):
     box=analysis_box(allowed)
     if box is not None:
         x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
@@ -94,7 +94,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
             walkable[sl] if walkable is not None else None,early,local_rings,scale,
             [(cx-x,cy-y,r) for cx,cy,r in ring_seeds],local_partials,ring_only,
             ring_clear_before[sl] if ring_clear_before is not None else None,local_onsets,
-            (ring_anchor[0]-x,ring_anchor[1]-y) if ring_anchor is not None else None,ring_search,local_arcs)
+            (ring_anchor[0]-x,ring_anchor[1]-y) if ring_anchor is not None else None,ring_search,local_arcs,ring_recovery_before[sl] if ring_recovery_before is not None else None)
         if rings is not None:rings.extend((cx+x,cy+y,r,support,run) for cx,cy,r,support,run in local_rings)
         if local_onsets is not None:ring_onsets.extend((cx+x,cy+y,r) for cx,cy,r in local_onsets)
         if local_arcs is not None:ring_arcs.extend((cx+x,cy+y,r,arc) for cx,cy,r,arc in local_arcs)
@@ -112,7 +112,7 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
         glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(25*scale)|1,)*2,np.uint8))>0
         if ring_only:
             if rings is not None and walkable is not None:
-                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets,ring_anchor,ring_search,ring_arcs))
+                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets,ring_anchor,ring_search,ring_arcs,ring_recovery_before))
             return np.zeros_like(allowed)
         # The boss's permanent oval can cover more than the filled-warning
         # minimum area when it moves into exposed floor. Exclude the same
@@ -300,7 +300,7 @@ def warning_surface(walkable,scale=1.):
     return (distance<=120*scale).astype(np.uint8)*255
 
 
-def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None):
+def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None,recovery_before=None):
     """Propose partial circles; independent temporal evidence must confirm them.
 
     Require map-relative red tint on the arc and unchanged visible floor just
@@ -384,11 +384,11 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
         longest=np.zeros(len(candidate),np.int32)
         np.maximum.at(longest,starts//wrapped.shape[1],ends-starts)
         counts=support.sum(axis=1)
-        if clear_before is not None and onsets is not None:
+        if (clear_before is not None or recovery_before is not None) and onsets is not None:
             # A newly appearing red rim also has temporal evidence: the same
             # registered arc was visible ordinary floor on a recent frame.
             # Require broad new arc support, not one new red patch or target ring.
-            before=np.take(clear_before,index[:,:,:3])>0
+            before=(np.take(clear_before,index[:,:,:3])>0 if clear_before is not None else np.zeros(index[:,:,:3].shape,bool))
             # The same clear-to-red transition applies to stone and sand as
             # well as the ship deck. The proposal mask already requires a
             # map-relative tint and excludes target ovals and spell glow.
@@ -439,6 +439,24 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
             # permanent target ovals are excluded before this geometry stage.
             compact=(candidate[:,2]>=55*scale)&(counts>=75)&(longest>=65)&(new_counts>=60)&(new_run>=55)
             qualified=large|early|compact|strong_floor
+            if recovery_before is not None:
+                # Recovery-only evidence: a recent failed registration may
+                # hide the first broad rim. Keep the ordinary .25s paths above
+                # unchanged. This input is separately source-aged by the
+                # scanner and available for just the first recovered frame.
+                # Read raw warm-deck pixels before angular closing; no bridged
+                # bins may supply the bulk of clear-to-tint corroboration.
+                recovery_hits=floor_hits&np.take(deck,index[:,:,:3])&(np.take(recovery_before,index[:,:,:3])>0)
+                recovery_raw=recovery_hits.any(axis=2)&outside
+                recovery_closed=cv2.morphologyEx(recovery_raw.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((1,7),np.uint8))>0
+                recovery_wrapped=np.pad(np.tile(recovery_closed,(1,2)),((0,0),(1,1)))
+                recovery_edges=np.flatnonzero(np.diff(recovery_wrapped.ravel()))
+                recovery_run=np.zeros(len(candidate),np.int32)
+                np.maximum.at(recovery_run,recovery_edges[::2]//recovery_wrapped.shape[1],recovery_edges[1::2]-recovery_edges[::2])
+                recovery_compact=((candidate[:,2]>=55*scale)&(candidate[:,2]<80*scale)&
+                    ((hit&outside).sum(axis=1)>=60)&(counts>=65)&(longest>=65)&
+                    (recovery_raw.sum(axis=1)>=55)&(recovery_closed.sum(axis=1)>=60)&(recovery_run>=55))
+                qualified|=recovery_compact
             if anchor is not None:
                 # A small warning aimed exactly at the character may overlap
                 # its existing target marker. Require a broad continuous rim,
