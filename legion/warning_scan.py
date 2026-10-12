@@ -611,8 +611,11 @@ class FlashEvidence:
             floor_submitted=False
             # The quick producer completes this before submitting the one wide
             # job. No backlog, wait or evidence from another source is shared.
+            # A pending floor job can finish during the quick scan. Prepare
+            # this frame for that opening; if it stays busy, the local holder
+            # is discarded without queuing work or retaining another frame.
             ring_preparation=(RingPreparation(small_image,ring_allowed,small_background,small_walkable,.5)
-                if wide and self.executor is not None and floor_scan and self.floor_future is None else None)
+                if wide and self.executor is not None and floor_scan else None)
             if self.executor is not None and floor_scan and self.floor_future is None and not wide:
                 # Plain floor analysis does not depend on this frame's rim
                 # proposals. Let its one worker run during the quick scan so a
