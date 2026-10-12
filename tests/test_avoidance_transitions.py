@@ -405,11 +405,11 @@ class AvoidanceTransitionTests(unittest.TestCase):
                     plan = world.step()
                 self.assertIsNone(plan.destination, 'A failed attempt kept chasing its remembered destination')
                 self.assertEqual(plan.state, 'holding')
-                self.assertTrue(world.hold.active, 'Uncertain old ground still needs the bounded centre hold')
+                self.assertFalse(world.hold.active, 'Unverified retreat must not suppress Auto with centred input')
                 np.testing.assert_allclose(world.direction, 0.)
 
                 # Restored localization/input responsiveness must not rearm
-                # the failed goal. Release uses the pre-existing hold bound.
+                # the failed goal. Observation continues without parked input.
                 world.mapped = True
                 world.motion_scale = 1.
                 stopped_at = world.leader.copy()
@@ -472,7 +472,8 @@ class AvoidanceTransitionTests(unittest.TestCase):
         self.assertTrue(world.formation_clear())
         self.assertGreater(np.linalg.norm(world.leader - world.old_goal), 150.)
         self.assertLess(world.camera[1], 900., 'Steering did not change the camera/map relationship')
-        self.assertTrue(world.hold.active, 'Settling should briefly retain a centred contact')
+        self.assertGreaterEqual(world.now-world.runner.positioning.warning_at, 2.5)
+        self.assertFalse(world.hold.active, 'Old warning memory must not keep suppressing attacks after clearance')
         stopped_at = world.leader.copy()
         for _ in range(3):
             world.advance()

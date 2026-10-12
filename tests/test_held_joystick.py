@@ -14,7 +14,14 @@ from test_runner import config,Device,FastControl
 
 
 class HeldJoystickTests(unittest.TestCase):
-    def test_retreat_wait_centres_same_contact_and_still_requires_fresh_pixels(self):
+    def parked_plan(self):
+        ground=np.full((1387,780),255,np.uint8);danger=np.zeros_like(ground)
+        danger[400:480,330:450]=255
+        return DodgePlan('holding',danger,(390,735),party=((380,710),),
+            mapped_ground=ground,screen_to_map=np.float64([[1,0,0],[0,1,0]]),
+            purpose='wait',leader_verified=True,current_formation_clear=True)
+
+    def parking_runner(self):
         runner=Runner(Device([]),config(),FastControl())
         runner.avoidance_mode='Dodge';runner.held_joystick=self.hold
         from legion.positions import PositionController
@@ -22,19 +29,97 @@ class HeldJoystickTests(unittest.TestCase):
         runner.positioning.phase='escape';runner.positioning.phase_at=9.8
         runner.positioning.last_escape_input=9.8;runner.positioning.warning_at=9.8
         runner.native_size=(780,1387);runner.capture_started=9.9
+        return runner
+
+    def test_retreat_wait_centres_same_contact_and_still_requires_fresh_pixels(self):
+        runner=self.parking_runner();plan=self.parked_plan()
         image=Image.new('RGB',(780,1387))
         self.hold.steer((390,965),(450,965),9.9,'escape')
         with patch('legion.engine.time.monotonic',return_value=10.),patch('legion.joystick.joystick_center',return_value=(390,965)):
-            self.assertTrue(runner.hold_retreat_position(image))
+            self.assertTrue(runner.hold_retreat_position(image,plan))
             self.assertEqual([c.args[0] for c in self.capture.joystick_touch.call_args_list],[0,2,2])
             self.assertEqual(self.capture.joystick_touch.call_args.args,(2,390.,965.))
             runner.capture_started=9.
-            self.assertFalse(runner.hold_retreat_position(image))
+            self.assertFalse(runner.hold_retreat_position(image,plan))
             runner.capture_started=9.9;runner.positioning.phase_at=0;runner.positioning.warning_at=5
-            self.assertFalse(runner.hold_retreat_position(image))
+            self.assertFalse(runner.hold_retreat_position(image,plan))
             runner.capture_started=9.9;runner.positioning.phase='fight'
-            self.assertFalse(runner.hold_retreat_position(image))
+            self.assertFalse(runner.hold_retreat_position(image,plan))
         self.control.stop.set();self.hold.tick();self.assertFalse(self.hold.active)
+
+    def test_blocked_unverified_or_exposed_party_cannot_authorize_center(self):
+        runner=self.parking_runner();image=Image.new('RGB',(780,1387))
+        for problem in ('blocked','candidate','checking','unverified','exposed','offscreen','old-warning','missing-map','no-success'):
+            with self.subTest(problem=problem):
+                plan=self.parked_plan();runner.positioning.warning_at=9.8
+                runner.positioning.last_escape_input=9.8
+                if problem in ('blocked','candidate','checking'):plan.state=problem
+                elif problem=='unverified':plan.leader_verified=False
+                elif problem=='exposed':plan.party=((390,440),)
+                elif problem=='offscreen':plan.party=((800,700),)
+                elif problem=='old-warning':runner.positioning.warning_at=7.4
+                elif problem=='missing-map':plan.mapped_ground=None
+                elif problem=='no-success':runner.positioning.last_escape_input=None
+                with patch('legion.engine.time.monotonic',return_value=10.),patch('legion.joystick.joystick_center',return_value=(390,965)):
+                    self.assertFalse(runner.hold_retreat_position(image,plan))
+        self.capture.joystick_touch.assert_not_called()
+
+    def test_runner_releases_instead_of_centering_when_escape_plan_is_blocked(self):
+        runner=self.parking_runner();image=Image.new('RGB',(780,1387))
+        plan=self.parked_plan();plan.state='blocked';plan.current_formation_clear=False
+        runner.avoidance.update=Mock(return_value=plan)
+        runner.avoidance.leader_verified=True
+        runner.combat_checked_image=image;runner.record_warning=Mock();runner.show_plan=Mock()
+        self.hold.steer((390,965),(450,965),9.9,'escape')
+        with patch('legion.engine.time.monotonic',return_value=10.):
+            runner.observe_warning(image)
+        self.assertFalse(self.hold.active)
+        self.assertEqual([call.args[0] for call in self.capture.joystick_touch.call_args_list],[0,2,1])
+
+    def test_gather_dispatch_clips_to_original_deadline_for_both_inputs(self):
+        for held in (True,False):
+            with self.subTest(held=held):
+                runner=Runner(Device([]),config(),FastControl())
+                runner.cfg['avoidance_input']='Joystick drag'
+                runner.avoidance_mode='Dodge';runner.native_size=(780,1387);runner.capture_started=9.9
+                runner.held_joystick=self.hold if held else None
+                image=Image.new('RGB',(780,1387))
+                plan=self.parked_plan();plan.state='candidate';plan.purpose='gather'
+                plan.destination=(500,500);plan.gather_until=10.2
+                runner.avoidance.update=Mock(return_value=plan);runner.combat_checked_image=image
+                runner.record_warning=Mock();runner.show_plan=Mock();runner.adb.swipe=Mock()
+                runner.refresh_escape_plan=Mock(side_effect=lambda image,plan:(image,plan))
+                runner.dodging.points=Mock(return_value=[plan.destination])
+                with patch('legion.engine.time.monotonic',return_value=10.),patch('legion.engine.escape_gesture',return_value=(390,965,450,965,650)):
+                    runner.observe_warning(image)
+                self.assertEqual(runner.warning_drags,1)
+                if held:
+                    self.assertLessEqual(self.hold.deadline,10.2)
+                    self.assertGreater(self.hold.deadline,10.15)
+                    self.hold.release()
+                else:
+                    self.assertLessEqual(runner.adb.swipe.call_args.args[-1],200)
+                    self.assertGreater(runner.adb.swipe.call_args.args[-1],150)
+
+    def test_expired_or_missing_gather_deadline_cannot_dispatch(self):
+        for deadline in (None,9.99,float('nan'),float('inf')):
+            with self.subTest(deadline=deadline):
+                runner=Runner(Device([]),config(),FastControl())
+                runner.cfg['avoidance_input']='Joystick drag'
+                runner.avoidance_mode='Dodge';runner.native_size=(780,1387);runner.capture_started=9.9
+                runner.held_joystick=self.hold
+                image=Image.new('RGB',(780,1387))
+                plan=self.parked_plan();plan.state='candidate';plan.purpose='gather'
+                plan.destination=(500,500);plan.gather_until=deadline
+                runner.avoidance.update=Mock(return_value=plan);runner.combat_checked_image=image
+                runner.record_warning=Mock();runner.show_plan=Mock()
+                runner.refresh_escape_plan=Mock(side_effect=lambda image,plan:(image,plan))
+                runner.dodging.points=Mock(return_value=[plan.destination])
+                with patch('legion.engine.time.monotonic',return_value=10.),patch('legion.engine.escape_gesture',return_value=(390,965,450,965,650)):
+                    runner.observe_warning(image)
+                self.assertEqual(runner.warning_drags,0)
+                self.assertIsNone(runner.first_warning_input_at)
+        self.capture.joystick_touch.assert_not_called()
 
     def setUp(self):
         self.now=10.

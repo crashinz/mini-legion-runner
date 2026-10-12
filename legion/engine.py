@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 import time
 import random
+import math
 from dataclasses import dataclass
 from PIL import Image
 
@@ -412,8 +413,30 @@ class Runner:
                 for marker in statuses:
                     if marker.x>left+.75*(right-left) and all(abs(marker.y-y)>30 for y in rows):
                         rows.append(marker.y)
+                # The title's transparent background follows the map. A dark
+                # floor can lower whole-crop brightness despite unchanged white
+                # lettering. This is panel evidence only: independently bright
+                # status rows and bright title ink are still required.
+                if not title and len(rows)>=2:
+                    title=self.readable_panel_title(image,template)
                 if not title or len(rows)<2:
                     raise RunError('DG Goal could not be verified. Close menus and expand the list, then retry.')
+
+    def readable_panel_title(self,image,template):
+        import cv2
+        import numpy as np
+        source=np.asarray(image.crop(pixel_box(self.cfg['panel_header_box'],image)).convert('RGB'))
+        for scale in (.9,1,1.1):
+            width,height=round(template.width*scale),round(template.height*scale)
+            if width>source.shape[1] or height>source.shape[0]:continue
+            target=np.asarray(template.resize((width,height)).convert('RGB'))
+            ink=target.min(axis=2)>180
+            if ink.sum()<10:continue
+            _,score,_,(x,y)=cv2.minMaxLoc(cv2.matchTemplate(source,target,cv2.TM_CCOEFF_NORMED))
+            if score<self.cfg['threshold']:continue
+            brightness=source[y:y+height,x:x+width][ink].mean()/target[ink].mean()
+            if .70<=brightness<=1.8:return True
+        return False
 
     def guard_locator(self,template_key,box_key):
         key=(self.cfg[template_key],tuple(self.cfg[box_key]),self.cfg['threshold'])
@@ -539,6 +562,14 @@ class Runner:
             else:
                 # A drag may jump over the boundary: recover the previous row first.
                 self.log('Rechecking the previous skull after scrolling.')
+                rows=self.status_rows(image)
+                if len(rows)>=2 and all(kind=='go' for kind,_,_ in rows):
+                    # Earlier rows were completed in order. An entirely living
+                    # page is below that boundary; a blind downward sweep would
+                    # move farther away. This is only a scroll direction hint,
+                    # never identity or defeat proof.
+                    self.scroll(False)
+                    continue
                 self.seek(index-1)
         raise RunError('Could not find the row directly below the previous skull after four search passes.')
 
@@ -594,6 +625,16 @@ class Runner:
     def wait_for_boss(self, index, hit):
         if getattr(self,'defeat_pending',False):
             self.resume_after_defeat(index)
+        if (self.avoidance_mode=='Dodge' and self.go_at is not None and
+                (self.positioning is None or self.positioning_index!=index)):
+            # Finish this Go's panel transition before starting warning workers.
+            # A later warning must not leave the expanded list covering the
+            # battlefield indefinitely. Retrying this stage never repeats Go.
+            image=self.screen()
+            self.check_defeat(image,index)
+            self.ensure_combat_screen(image)
+            if not self.panel_policy.hidden and not self.toggle_boss_panel(image,'collapse'):
+                raise RunError('Waiting for a fresh DG Goal collapse control before combat monitoring.')
         if self.avoidance_mode in ('Preview','Dodge'):
             from .diagnostics import FightDiagnostics
             self.diagnostics=FightDiagnostics(data_dir()/'avoidance-debug',index+1)
@@ -712,7 +753,7 @@ class Runner:
             elapsed += max(1.2,self.control.active_time()-started)
         raise RunError(f"Boss {index+1}: no confirmed skull yet. Rechecking the same boss.")
 
-    def refresh_map_provider(self,stage):
+    def refresh_map_provider(self,stage,*,record=True):
         """Reuse only an accepted pose for the refresh's chosen raw capture."""
         scanner=self.warning_scanner
         generation=getattr(scanner,'panel_generation',None)
@@ -723,7 +764,7 @@ class Runner:
             # must not renew that source clock or the 400ms dispatch deadline.
             if not 0<=time.monotonic()-captured<=.4:return None
             view=exact(image,captured,panel,generation)
-            if view is not None:
+            if view is not None and record:
                 self.exact_map_refresh_hits[stage]+=1
                 if stage=='preplanning':self.warning_refresh_exact_map=True
                 else:self.avoidance.diagnostic['steering_refresh_exact_map']=True
@@ -751,6 +792,33 @@ class Runner:
             self.held_joystick.release()
             raise SetupError('LDPlayer resolution changed during retreat.')
         fresh=normalized(native)
+        if not 0<captured-self.capture_started<=.5:
+            self.avoidance.diagnostic['steering_refresh_blocked']='not a recent registered escape'
+            self.held_joystick.release()
+            return None
+        from .steering import prepare_escape_reference, refresh_escape
+        panel=None if self.panel_policy.hidden else self.cfg['panel']
+        view=self.avoidance.current_view
+        accepted=self.refresh_map_provider('dispatch')
+        probe=self.refresh_map_provider('dispatch',record=False)
+        prepared=None
+        if probe is None or probe(fresh,captured,panel) is None:
+            # Corner selection belongs to the OLD immutable frame. Do it
+            # before the final raw selection so its cost does not unnecessarily
+            # age the pixels used to verify the leader, followers and route.
+            prepared=prepare_escape_reference(image,view,self.capture_started,panel)
+            newer=self.live_capture.latest(after=captured,max_age=.25)
+            if newer is not None:
+                native,captured=newer
+                if native.size!=self.native_size:
+                    self.held_joystick.release()
+                    raise SetupError('LDPlayer resolution changed during retreat.')
+                fresh=normalized(native)
+        # Preparation never extends the existing adjacent-frame tracking limit.
+        if not 0<captured-self.capture_started<=.5:
+            self.avoidance.diagnostic['steering_refresh_blocked']='not a recent registered escape'
+            self.held_joystick.release()
+            return None
         previous_hidden=self.panel_policy.hidden
         from .defeat import defeat_screen
         if defeat_screen(fresh):
@@ -760,12 +828,12 @@ class Runner:
             self.held_joystick.release();raise
         if previous_hidden!=self.panel_policy.hidden:
             self.held_joystick.release();return None
-        from .steering import refresh_escape
-        refreshed=refresh_escape(image,plan,self.avoidance.current_view,self.capture_started,
-            fresh,captured,None if self.panel_policy.hidden else self.cfg['panel'],
+        refreshed=refresh_escape(image,plan,view,self.capture_started,
+            fresh,captured,panel,
             self.avoidance.leader,self.avoidance.anchor_fraction,self.avoidance.diagnostic,
             self.warning_scanner.evidence if self.warning_scanner else None,
-            party_radius=self.avoidance.party_radius,validated_view=self.refresh_map_provider('dispatch'))
+            party_radius=self.avoidance.party_radius,validated_view=accepted,
+            prepared_reference=prepared)
         if refreshed is None:
             self.held_joystick.release();return None
         plan,self.avoidance.current_view=refreshed
@@ -948,7 +1016,8 @@ class Runner:
             # only after engagement; an actual warning always takes precedence.
             if self.positioning_engaged or not self.positioning.profile or plan.state in ('candidate','blocked'):
                 plan=self.positioning.update(image,plan,self.avoidance.current_view,now,warning_seen=seen,
-                                             observed_warning=getattr(self.avoidance,'raw_warning',None))
+                                             observed_warning=getattr(self.avoidance,'raw_warning',None),
+                                             captured=self.capture_started)
             if self.positioning.route_note:
                 self.log(self.positioning.route_note)
                 self.positioning.route_note=None
@@ -998,7 +1067,7 @@ class Runner:
         points=self.dodging.points(image,plan,time.monotonic(),self.capture_started,
             continuation=continuing,episode=episode) if not use_joystick or not eligible or gesture else []
         if self.held_joystick and (not gesture or not points):
-            if gesture or not self.hold_retreat_position(image):self.held_joystick.release()
+            if gesture or not self.hold_retreat_position(image,plan):self.held_joystick.release()
         if plan.purpose=='gather' and gesture is None:points=[]
         if eligible and use_joystick and gesture is None:
             if now-self.last_stale_warning_log>2:
@@ -1025,6 +1094,16 @@ class Runner:
             self.control.check()
             if time.monotonic()-self.capture_started<=.9:
                 x1,y1,x2,y2,duration=gesture
+                if plan.purpose=='gather':
+                    deadline=getattr(plan,'gather_until',None)
+                    remaining=(deadline-time.monotonic() if isinstance(deadline,(int,float)) and math.isfinite(deadline) else 0.)
+                    duration=min(duration,max(0,int(remaining*1000)))
+                    if duration<=0:
+                        if self.held_joystick:self.held_joystick.release('gather-expired')
+                        self.dodging.last_move=previous_move if continuing else -float('inf')
+                        if not continuing:self.dodging.attempts=max(0,self.dodging.attempts-1)
+                        self.record_warning(image,plan,processing,0)
+                        return plan
                 factor=self.native_size[0]/780
                 self.first_warning_input_at=time.monotonic()
                 self.last_input_started=self.first_warning_input_at
@@ -1033,7 +1112,8 @@ class Runner:
                     from .capture import InputNotReady
                     try:
                         held=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,plan.purpose,
-                            expected_origin=tuple(v*factor for v in held_origin) if held_origin is not None else None,max_hold_seconds=duration/1000)
+                            expected_origin=tuple(v*factor for v in held_origin) if held_origin is not None else None,max_hold_seconds=duration/1000,
+                            not_after=plan.gather_until if plan.purpose=='gather' else None)
                     except InputNotReady:
                         self.held_joystick.release()
                     if not held:
@@ -1114,9 +1194,12 @@ class Runner:
 
     def record_warning(self,image,plan,processing,sent):
         if self.diagnostics:
+            contact_snapshot=getattr(self.held_joystick,'snapshot',None)
             self.diagnostics.offer(image,dict(state=plan.state,reason=plan.reason,
                 destination=plan.destination,party=plan.party,anchor=plan.anchor,
                 movement_purpose=plan.purpose,
+                current_formation_clear=getattr(plan,'current_formation_clear',False),
+                joystick_contact=contact_snapshot() if callable(contact_snapshot) else None,
                 boss_panel=self.panel_policy.diagnostic(time.monotonic()),
                 whole_party_clear=plan.whole_party_clear,taps_sent=sent if self.last_input_kind=='tap' else 0,
                 drags_sent=sent if self.last_input_kind=='joystick' else 0,
@@ -1147,14 +1230,31 @@ class Runner:
         factor=self.native_size[0]/780
         return tuple(v/factor for v in origin)
 
-    def hold_retreat_position(self,image):
-        """Keep the joystick centred so combat cannot immediately pull back."""
+    def hold_retreat_position(self,image,plan=None):
+        """Briefly park a verified clear formation through a recent warning.
+
+        A failed route or missing camera is not a safe arrival. Centred input
+        suppresses attacks as well as Auto travel, so it must not substitute
+        for completing an escape or remain after the recent warning window.
+        """
         position=self.positioning
+        now=time.monotonic()
         if (self.avoidance_mode!='Dodge' or not self.held_joystick or not position or
                 position.phase!='escape' or position.last_escape_input is None or
-                position.warning_at is None or time.monotonic()-position.warning_at>8):return False
-        if position.retreat_expired(time.monotonic(),hold=True):return False
-        if time.monotonic()-self.capture_started>.4:return False
+                position.warning_at is None or not 0<=now-position.warning_at<2.5):return False
+        if position.retreat_expired(now,hold=True):return False
+        if not 0<=now-self.capture_started<=.4:return False
+        if (plan is None or plan.state!='holding' or plan.purpose!='wait' or
+                not getattr(plan,'current_formation_clear',False) or not plan.leader_verified or
+                plan.mapped_ground is None or plan.screen_to_map is None or
+                plan.danger.shape!=image.size[::-1] or
+                plan.mapped_ground.shape!=plan.danger.shape or not plan.danger.any()):return False
+        import cv2
+        clearance=cv2.distanceTransform((plan.danger==0).astype('uint8'),cv2.DIST_L2,5)
+        for index,(x,y) in enumerate((plan.anchor,*plan.party)):
+            margin=(position.party_radius if index==0 else max(90,position.party_radius))+45
+            if (not 0<=x<image.width or not 0<=y<image.height or
+                    not plan.mapped_ground[y,x] or clearance[y,x]<margin):return False
         from .joystick import joystick_center
         from .capture import InputNotReady
         origin=self.active_joystick_origin()
@@ -1167,7 +1267,7 @@ class Runner:
         except InputNotReady:return False
         if sent:
             self.panel_policy.dodge_input(time.monotonic())
-            if not was_holding:self.log('Holding joystick centred while the warning clears; not returning to the boss yet.')
+            if not was_holding:self.log('Visible party is clear; briefly holding position through the recent warning.')
         return sent
 
     def revive_character(self):
@@ -1257,12 +1357,14 @@ class Runner:
             recent_warning=self.avoidance.confirmed_at is not None and time.monotonic()-self.avoidance.confirmed_at<2
             current_warning=getattr(plan,'state',None) in ('checking','candidate','blocked','holding')
             retreat_holding=getattr(self.positioning,'phase',None)=='escape'
+            if retreat_holding:
+                expired=getattr(self.positioning,'retreat_expired',None)
+                if callable(expired):retreat_holding=not expired(time.monotonic(),hold=True)
             warning_pending=current_warning or retreat_holding
-            if getattr(self,'approach_combat_index',None)==index and retreat_holding:
-                # An offscreen former hazard may leave the phase at escape
-                # after its bounded hold expires. It cannot veto this target's
-                # quiet recheck forever; current warning evidence still does.
-                retreat_holding=not self.positioning.retreat_expired(time.monotonic(),hold=True)
+            # An expired escape label is not current warning evidence, for
+            # either normal Go or a boss pulled during clearing. In particular,
+            # a pet's ambiguous red bar must not veto a fresh skull inspection
+            # forever after all movement and warning holds have ended.
             self.retry_approach_combat(index,image,visible,
                 quiet=not defeated and not recent_warning and not current_warning and not retreat_holding and self.fast_warning_mask is None)
             inspect_retreat=self.panel_policy.stale_retreat_inspection(
@@ -1742,6 +1844,43 @@ class Runner:
         planned=False;go_started=False;go_travel=False;last_go_position=None
         go_approach=GoApproach()
         position_lost_at=None;lossless_position=False;movement_wait_since=None
+        acquire_position=False;acquisition_stopped=False;preclear_boss_since=None;preclear_boss_deadline=None
+
+        def combat_handoff(frame):
+            nonlocal preclear_boss_since,preclear_boss_deadline,go_started
+            if not boss_bar(frame):return False
+            # Only finish an already verified short approach. Preclear has no
+            # warning worker; distant or uncertain travel must yield to combat.
+            if checkpoint is None or state.stopped_at is not None:return True
+            go_started=True
+            if preclear_boss_since is None:
+                preclear_boss_since=self.control.active_time()
+                preclear_boss_deadline=time.monotonic()+3
+                self.log(f'Boss {index+1}: boss combat appeared before the saved stop; only a verified nearby approach may finish within 3 seconds.')
+            if go_travel or not planned or time.monotonic()>=preclear_boss_deadline:return True
+            from .avoidance import warning_regions,warning_observation_mask
+            panel=None if self.panel_policy.hidden else self.cfg['panel']
+            # This is a conservative handoff veto, not warning confirmation or
+            # permission to steer. Full temporal observation starts in combat.
+            return bool(warning_regions(frame,warning_observation_mask(frame.size,panel)).any())
+
+        def end_for_combat(frame,captured):
+            # Cancel native/manual Go once where the current joystick is fresh;
+            # never wait here to acquire pixels while boss combat is underway.
+            if go_travel or not planned:
+                center=joystick_center(frame)
+                self.control.check()
+                if center is not None and 0<=time.monotonic()-captured<=.4:
+                    factor=self.native_size[0]/780
+                    if self.held_joystick:
+                        from .capture import InputNotReady
+                        contact=tuple(float(v)*factor for v in center)
+                        try:self.held_joystick.steer(contact,contact,captured,'preclear')
+                        except InputNotReady:self.held_joystick.release()
+                    else:self.adb.swipe(*(float(v)*factor for v in (*center,*center)),100)
+            self.log(f'Boss {index+1}: boss combat takes priority over the optional mob stop; checking the fight without another Go or claiming clearance.')
+            return ApproachCombat(index)
+
         travel_progress=TravelProgress()
         from .steering import TravelScenery
         travel_scenery=TravelScenery()
@@ -1754,41 +1893,48 @@ class Runner:
                     from .held_joystick import HeldJoystick
                     self.held_joystick=HeldJoystick(self.live_capture,self.control)
             while True:
-                image=self.position_screen() if lossless_position else self.screen()
+                # Initial map recovery must not leave Go travel on slow ADB
+                # captures. Its coordinate-loss branch requests lossless pixels
+                # only when the current video digits actually become unreadable.
+                image=self.position_screen() if lossless_position and not go_travel else self.screen()
                 self.check_defeat(image,index)
                 self.ensure_combat_screen(image)
                 now=self.control.active_time()
-                if boss_bar(image):
-                    self.log(f'Boss {index+1}: boss combat visible; ending the mob-clearing stage without claiming clearance or boss identity.')
-                    return ApproachCombat(index)
+                if combat_handoff(image):
+                    return end_for_combat(image,self.capture_started)
                 if not self.panel_policy.hidden:
                     if self.toggle_boss_panel(image,'collapse'):
                         leader=LeaderPosition(max_gap=1.5);continue
                 panel=None if self.panel_policy.hidden else self.cfg['panel']
                 if go_travel:
+                    if acquire_position and now-position_lost_at>=15:
+                        self.log(f'Boss {index+1}: no fresh joystick stop was available to acquire position; mob clearance unverified.')
+                        return False
                     # Let the game's pathfinder handle long travel. The minimap
                     # remains readable without matching moving scenery, and a
                     # stationary joystick press can cancel Go without a route.
                     cell=read_coordinates(image)
                     world_cell=np.array(cell)*60+30 if cell is not None else None
-                    close=world_cell is not None and go_approach.near(world_cell,self.capture_started,state.hold,point)
-                    if cell is not None:last_go_position=now
+                    close=world_cell is not None and state.hold is not None and go_approach.near(world_cell,self.capture_started,state.hold,point)
+                    if cell is not None:
+                        last_go_position=now
+                        if not acquire_position:position_lost_at=None
                     lost=last_go_position is not None and now-last_go_position>1.2
-                    if lost and not close:
+                    if lost and not close and not acquire_position and preclear_boss_since is None:
                         # Compression can briefly hide small minimap digits.
                         # Check a lossless reading before interrupting Go far
                         # from the stop; invalid readings still cancel travel.
                         image=self.position_screen()
                         self.check_defeat(image,index)
                         self.ensure_combat_screen(image)
-                        if boss_bar(image):return ApproachCombat(index)
+                        if combat_handoff(image):return end_for_combat(image,self.capture_started)
                         cell=read_coordinates(image)
                         if cell is not None:
                             now=self.control.active_time()
                             world_cell=np.array(cell)*60+30
                             close=go_approach.near(world_cell,self.capture_started,state.hold,point)
-                            last_go_position=now;lost=False
-                    if not close and not lost:
+                            last_go_position=now;lost=False;position_lost_at=None
+                    if not close and not lost and not acquire_position and preclear_boss_since is None:
                         self.control.wait(.05);continue
                     # Stopping Go needs the current joystick, not another slow
                     # scenery match. Refresh a delayed screen from live video.
@@ -1814,8 +1960,11 @@ class Runner:
                         else:self.adb.swipe(*(float(v)*factor for v in (*center,*center)),625)
                         self.control.check();go_travel=False
                         leader=LeaderPosition(max_gap=1.5)
-                        self.log(f'Boss {index+1}: stopped Go near the mob stop; using joystick for the final approach.' if close else
+                        self.log(f'Boss {index+1}: stopped existing navigation to acquire a stable mob-stop position.' if acquire_position else
+                                 f'Boss {index+1}: stopped Go for the verified approach to the saved stop during combat.' if preclear_boss_since is not None else
+                                 f'Boss {index+1}: stopped Go near the mob stop; using joystick for the final approach.' if close else
                                  f'Boss {index+1}: stopped Go because minimap coordinates became unreadable; reacquiring position before steering.')
+                        if acquire_position:acquisition_stopped=True;acquire_position=False
                     elif now-last_status>=5:
                         self.log('Mob stop: waiting for a fresh visible joystick to interrupt Go; retrying automatically.')
                         last_status=now
@@ -1837,9 +1986,8 @@ class Runner:
                         self.ensure_combat_screen(fresh)
                         if old_hidden!=self.panel_policy.hidden:
                             self.held_joystick.release();continue
-                        if boss_bar(fresh):
-                            self.log(f'Boss {index+1}: boss engaged during map refresh; ending the optional mob stop.')
-                            return ApproachCombat(index)
+                        if combat_handoff(fresh):
+                            return end_for_combat(fresh,captured)
                         from .steering import refresh_travel_view
                         current=refresh_travel_view(image,view,self.capture_started,fresh,captured,panel)
                         if current is not None:
@@ -1853,6 +2001,9 @@ class Runner:
                             view=None
                 anchor=leader.locate(image,view,self.capture_started) if view is not None else None
                 world=view.screen_to_map@np.array([*anchor,1.]) if anchor is not None else None
+                if preclear_boss_since is not None and (world is None or state.hold is None or
+                        np.linalg.norm(world-state.hold)>300 or time.monotonic()>=preclear_boss_deadline):
+                    return end_for_combat(image,self.capture_started)
                 reason=('waiting for visible scenery to match the dungeon map' if view is None else
                         'waiting for readable, consistent minimap coordinates on matched walkable ground' if anchor is None else None)
                 if world is None:
@@ -1861,6 +2012,29 @@ class Runner:
                     if now-position_lost_at>=15:
                         self.log(f'Boss {index+1}: mob-stop position still unverified after fresh screenshots; skipping this optional stop and continuing with Go. Mob clearance unverified.')
                         return False
+                    if (lossless_position and not planned and not go_started and
+                            checkpoint is not None and preclear_boss_since is None):
+                        target=staging_point(nav,checkpoint)
+                        cell=read_coordinates(image)
+                        # Go is selected by its verified row, not by guessed map
+                        # coordinates. It can leave a starting tile whose digit
+                        # label is unreadable. A readable nearby stop must still
+                        # await position verification instead of Go overshoot.
+                        if target is not None and (cell is None or not near_staging(np.array(cell)*60+30,target,point)):
+                            self.restore_boss_panel()
+                            if self.start_encounter(index) is None:return False
+                            state.travel_to(target);planned=True;go_started=True
+                            go_travel=True;last_go_position=self.control.active_time()
+                            lossless_position=False
+                            self.log(f'Boss {index+1}: initial position remains unreadable; verified Go is approaching the saved stop under minimap checks.')
+                            continue
+                    if now-position_lost_at>=2 and not planned and not acquisition_stopped:
+                        # A manual Go can already be moving when this stage
+                        # begins. Initial leader agreement needs stationary
+                        # coordinates. One fresh centered contact can stop that
+                        # navigation without guessing any movement direction.
+                        acquire_position=True;go_travel=True
+                        continue
                     if now-position_lost_at>=2 and not lossless_position:
                         lossless_position=True;leader=LeaderPosition(max_gap=1.5)
                         self.log(f'Boss {index+1}: video position unreadable; checking fresh lossless screenshots for the mob stop.')
@@ -1895,6 +2069,10 @@ class Runner:
                             return False
                         target=candidates[-1]
                     state.travel_to(target);planned=True
+                if (preclear_boss_since is not None and world is not None and planned and
+                        np.linalg.norm(world-state.hold)<=75):
+                    self.log(f'Boss {index+1}: reached the mob stop during boss combat; handing off to the fight without another Go.')
+                    return ApproachCombat(index)
                 if world is not None and planned and not go_started:
                     go_started=True
                     if not near_staging(world,state.hold,point):
@@ -1909,6 +2087,11 @@ class Runner:
                 mob_target=mob_target_bar(image)
                 phase=state.update(world,now,enemies or mob_target)
                 gathering=phase=='settle' and state.gathering(now) and self.held_joystick is not None
+                if phase not in ('stop','return') and not gathering:
+                    # Fighting/settling intentionally requires no contact. A
+                    # rejected final gathering input cannot time out a later
+                    # independently verified correction after a long quiet lull.
+                    movement_wait_since=None
                 if self.held_joystick and phase not in ('stop','return') and not gathering:
                     self.held_joystick.release()
                 if phase in ('settle','fight') and world is not None and now-last_status>=5:
@@ -1950,18 +2133,25 @@ class Runner:
                     if gesture and now-state.last_input>=.08:
                         if self.control.paused.is_set():self.control.check();leader=LeaderPosition(max_gap=1.5);continue
                         self.control.check()
+                        if preclear_boss_deadline is not None and time.monotonic()>=preclear_boss_deadline:
+                            return end_for_combat(image,self.capture_started)
                         if time.monotonic()-self.capture_started<=.9:
                             x1,y1,x2,y2,ms=gesture;factor=self.native_size[0]/780
                             if self.held_joystick:
                                 from .capture import InputNotReady
                                 try:sent=self.held_joystick.steer((x1*factor,y1*factor),(x2*factor,y2*factor),self.capture_started,'preclear',
                                     expected_origin=tuple(v*factor for v in origin) if origin else None,
-                                    max_hold_seconds=ms/1000 if (x1,y1)!=(x2,y2) else None)
+                                    max_hold_seconds=ms/1000 if (x1,y1)!=(x2,y2) else None,
+                                    not_after=preclear_boss_deadline)
                                 except InputNotReady:
                                     self.held_joystick.release();sent=False
                                 if not sent:
                                     self.control.wait(.05);continue
-                            else:self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
+                            else:
+                                if preclear_boss_deadline is not None:
+                                    ms=min(ms,int((preclear_boss_deadline-time.monotonic())*1000))
+                                    if ms<100:return end_for_combat(image,self.capture_started)
+                                self.adb.swipe(x1*factor,y1*factor,x2*factor,y2*factor,ms)
                             movement_wait_since=None
                             self.control.check();state.last_input=self.control.active_time()
                             if phase=='return' and state.last_input-last_travel_log>=5:

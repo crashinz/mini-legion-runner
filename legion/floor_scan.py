@@ -123,18 +123,20 @@ class FloorEvidence:
         return result
 
     def search_rings(self,image,allowed,background,walkable,view,captured,size,context):
-        clear_before,anchor,proposals=context
+        clear_before,anchor,proposals=context[:3]
+        preparation=context[3] if len(context)>3 else None
         sx,sy=size[0]/image.width,size[1]/image.height
         seeds=[(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(view,captured)]
         seeds.extend(proposals)
         seeds.extend((*anchor,r/sx) for r in (55,90,125,160))
-        rings=[];onsets=[]
+        rings=[];onsets=[];strong_onsets=[]
         warning_regions(image,allowed,background,walkable,early=True,scale=.5,
             rings=rings,ring_seeds=seeds,ring_only=True,ring_clear_before=clear_before,
-            ring_onsets=onsets,ring_anchor=anchor)
+            ring_onsets=onsets,ring_anchor=anchor,ring_strong_onsets=strong_onsets,ring_preparation=preparation)
         full_allowed=cv2.resize(allowed,size,interpolation=cv2.INTER_NEAREST)
         full_rings=[(x*sx,y*sy,r*sx,n,run) for x,y,r,n,run in rings]
         mask=self.rings.observe(full_rings,view,captured,size,full_allowed,np.array(anchor)*[sx,sy])
-        mask=cv2.bitwise_or(mask,self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],view,captured,size,np.array(anchor)*[sx,sy]))
+        mask=cv2.bitwise_or(mask,self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],view,captured,size,np.array(anchor)*[sx,sy],
+            [(x*sx,y*sy,r*sx) for x,y,r in strong_onsets]))
         mask=cv2.bitwise_and(mask,full_allowed)
         return FloorResult(captured,view,mask,mask,('ring',) if mask.any() else ())

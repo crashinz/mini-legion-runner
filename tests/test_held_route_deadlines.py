@@ -17,6 +17,7 @@ class HeldRouteDeadlineTests(unittest.TestCase):
     def setUp(self):
         self.now = 10.
         self.position = np.array([390., 735.])
+        self.speed = 480.
         self.direction = np.zeros(2)
         self.origin = None
         self.events = []
@@ -43,7 +44,7 @@ class HeldRouteDeadlineTests(unittest.TestCase):
             until = min(end, self.hold.deadline)
             # Known simulated motion responds only to actual DOWN/MOVE/UP.
             # This is a route-budget test, not a calibrated game-speed claim.
-            self.position += self.direction * 480 * max(0., until - self.now)
+            self.position += self.direction * self.speed * max(0., until - self.now)
             self.now = until
             self.hold.tick()
         self.now = end
@@ -60,11 +61,58 @@ class HeldRouteDeadlineTests(unittest.TestCase):
         runner.show_plan = Mock()
         return runner
 
-    def dispatch(self, runner, image):
-        runner.capture_started = self.now
+    def dispatch(self, runner, image, age=0.):
+        runner.capture_started = self.now-age
         runner.combat_checked_image = image
         with patch('legion.engine.time.monotonic', return_value=self.now):
             runner.observe_warning(image)
+
+    def test_long_verified_escape_renews_at_recorded_controller_cadence(self):
+        image = scene()
+        route = plan((390, 400))
+        route.screen_to_map = np.float64([[1, 0, 0], [0, 1, 0]])
+        runner = self.runner(route)
+        # The .3-.5s intervals and .30s source age represent the live log's
+        # cadence. Motion speed is a stated simulation input, not calibration.
+        self.speed = 80.
+        self.dispatch(runner, image, age=.3)
+        for gap in (.3, .48, .5):
+            self.advance(gap)
+            self.assertTrue(self.hold.active, 'A long verified route became another short drag')
+            # Camera follows the actual moving leader. The observed open
+            # route supplies another visible waypoint toward a distant goal;
+            # no contact may outlive this individual waypoint's allowance.
+            route.screen_to_map[:, 2] = self.position-[390, 735]
+            self.dispatch(runner, image.copy(), age=.3)
+        self.assertEqual(sum(row[1] == 0 for row in self.events), 1)
+        self.assertEqual(sum(row[1] == 1 for row in self.events), 0)
+        self.assertGreater(np.linalg.norm(self.position-[390, 735]), 100)
+        self.assertGreater(np.linalg.norm(self.direction), 0)
+
+        # A .6s outage exceeds this route/source allowance. It MUST release;
+        # sustaining contact blindly is not an acceptable continuity result.
+        self.advance(.6)
+        self.assertFalse(self.hold.active)
+        self.assertEqual(self.events[-1][1], 1)
+        self.assertTrue(self.hold.snapshot()['last_release']['reason'].startswith('watchdog-'))
+
+    def test_contact_diagnostics_distinguish_renewals_parking_and_rejection(self):
+        self.assertTrue(self.hold.steer((390, 965), (390, 895), self.now, 'escape', max_hold_seconds=.6))
+        self.advance(.3)
+        self.assertTrue(self.hold.steer((390, 965), (390, 895), self.now, 'escape', max_hold_seconds=.6))
+        self.assertTrue(self.hold.steer((390, 965), (390, 965), self.now, 'wait'))
+        self.control.paused.set()
+        self.hold.tick()
+        snap = self.hold.snapshot()
+        self.assertEqual(snap['contacts'], dict(down=1, move=3, up=1, directional_move=2, centred_move=1))
+        self.assertEqual(snap['last_release']['reason'], 'pause')
+        self.assertTrue(snap['last_release']['up_sent'])
+        self.control.paused.clear()
+        self.assertFalse(self.hold.steer((390, 965), (390, 895), self.now-.401, 'escape'))
+        self.assertEqual(self.hold.snapshot()['last_rejection']['reason'], 'source-too-old')
+        self.assertEqual(self.hold.snapshot()['contacts']['down'], 1)
+        snap['contacts']['down'] = 99
+        self.assertEqual(self.hold.snapshot()['contacts']['down'], 1)
 
     def test_runner_short_escape_stops_before_endpoint_and_unverified_ground(self):
         image = scene()
@@ -125,6 +173,35 @@ class HeldRouteDeadlineTests(unittest.TestCase):
         self.assertFalse(self.hold.active)
         self.assertAlmostEqual(self.events[-1][0], 10.2)
         self.assertEqual(sum(event[1] == 0 for event in self.events), 1)
+
+    def test_absolute_gather_deadline_includes_lock_wait_and_cannot_renew(self):
+        original = self.hold.lock
+        world = self
+
+        class DelayedLock:
+            first = True
+            def __enter__(self):
+                original.acquire()
+                if self.first:
+                    self.first = False
+                    world.now += .2
+            def __exit__(self, *args):
+                original.release()
+
+        with patch.object(self.hold, 'lock', DelayedLock()):
+            self.assertTrue(self.hold.steer((390, 965), (460, 965), 10., 'gather',
+                                           max_hold_seconds=.4, not_after=10.4))
+            self.assertAlmostEqual(self.hold.deadline, 10.4)
+            self.advance(.1)
+            self.assertTrue(self.hold.steer((390, 965), (460, 965), self.now, 'gather',
+                                           max_hold_seconds=.65, not_after=10.4))
+            self.assertAlmostEqual(self.hold.deadline, 10.4)
+            self.advance(.11)
+            self.assertFalse(self.hold.active)
+            self.assertEqual(self.hold.snapshot()['last_release']['reason'], 'watchdog-absolute-deadline')
+            self.assertFalse(self.hold.steer((390, 965), (460, 965), self.now, 'gather',
+                                            max_hold_seconds=.65, not_after=10.4))
+            self.assertEqual(self.hold.snapshot()['contacts']['down'], 1)
 
     def test_route_limit_never_relaxes_existing_hold_or_pixel_deadlines(self):
         for age, duration, expected in ((0., 2., .65), (.39, 2., .46), (.39, .1, .1)):

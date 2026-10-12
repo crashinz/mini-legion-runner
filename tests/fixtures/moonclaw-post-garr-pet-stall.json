@@ -1,0 +1,10 @@
+{
+  "source": "Native runner diagnostic from fourth evening Moonclaw run",
+  "source_time": "2026-10-11T21:58:28.802",
+  "run_id": "2026-10-11T21:56:30.700316",
+  "captured_monotonic": 1733604.5623299999,
+  "source_json_sha256": "dbc959c523538eb87a8b41ea9259833c76bec94e4de37e9b6d681abdf12f88a8",
+  "image_sha256": "be626c574da6bf29f5b69d63e41f3cbe716da0bca0318aaafb2e3c16aeab6c4e",
+  "observation": "No top boss HUD; hidden DG Goal expand control visible. Red bar beneath Black Leopard pet is classified as one enemy. Old escape has expired and warning pixels are absent. Only fresh skull checks may establish defeat.",
+  "scope": "Tests panel inspection eligibility. Does not relabel red bars as friendly or assert a defeat from this image."
+}

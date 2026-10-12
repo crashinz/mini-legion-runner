@@ -18,10 +18,14 @@ class ReliabilityGateTests(unittest.TestCase):
         data=gate.load_manifest()
         self.assertEqual({c.get('catalog_id','S_f1002')[-5:] for c in data['cases']}, {'f1001','f1002','f1003','f1004'})
         moonclaw={c['id']:c for c in data['cases'] if c.get('catalog_id','')[-5:]=='f1004'}
-        self.assertEqual(set(moonclaw),{'moonclaw-grom-oct11','moonclaw-caluso-oct11','moonclaw-quiet-oct11'})
+        self.assertEqual(set(moonclaw),{'moonclaw-grom-oct11','moonclaw-caluso-oct11','moonclaw-quiet-oct11',
+                                       'rudy-second-213158','rudy-quiet-213158','duke-215129'})
         self.assertTrue(moonclaw['moonclaw-grom-oct11']['episodes'])
         self.assertTrue(moonclaw['moonclaw-caluso-oct11']['episodes'])
         self.assertEqual(moonclaw['moonclaw-quiet-oct11']['episodes'],[])
+        self.assertEqual(moonclaw['rudy-quiet-213158']['episodes'],[])
+        self.assertEqual(moonclaw['rudy-second-213158']['episodes'],[dict(onset=[542.6,542.9],end=545.4)])
+        self.assertEqual(moonclaw['duke-215129']['episodes'],[dict(onset=[115.8,116.8],end=118.4)])
         self.assertTrue(any(not c['episodes'] for c in data['cases']))
         self.assertTrue(data['profile']['direct_hold'])
         self.assertTrue(data['profile']['live_diagnostics'])

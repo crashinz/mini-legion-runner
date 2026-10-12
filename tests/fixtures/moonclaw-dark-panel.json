@@ -1,0 +1,15 @@
+{
+  "source": "rc56 last-issue.png saved 2026-10-11 21:27:22 during Moonclaw Hero run",
+  "source_sha256": "70afd4adeadbdb8e274afde0f91804c1024e8364f401d3703469116ff89a3251",
+  "source_size": [
+    780,
+    1387
+  ],
+  "crop": [
+    0,
+    720,
+    365,
+    1010
+  ],
+  "purpose": "DG Goal remains readable over dark map scenery; exact lossless screenshot crop, no chat/personal text"
+}

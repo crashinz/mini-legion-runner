@@ -131,7 +131,9 @@ def escape_gesture(image, plan, held_origin=None):
     # ALTS AUTO, skills, chest, and DG Goal; it never drags on the destination.
     if not (.38*w <= end[0] <= .62*w and .63*h <= end[1] <= .76*h):
         return None
-    duration = 250 if gathering else 300 if distance >= 100 else 150
+    # A verified edge permits a renewable directional gather while followers
+    # catch up. Dispatch also clips to the original absolute gather deadline.
+    duration = 650 if gathering else 300 if distance >= 100 else 150
     if plan.purpose=='escape' and plan.screen_to_map is not None:
         # Continue a long verified retreat through the usual retry interval.
         # Short routes receive a smaller contact budget. The 480 world-pixels/s
@@ -139,7 +141,7 @@ def escape_gesture(image, plan, held_origin=None):
         # movement step may also finish after release. Recheck actual progress.
         scale=float(np.linalg.norm(plan.screen_to_map[:,0]))
         if not math.isfinite(scale) or scale<=0:return None
-        duration=max(100,min(450,int(max(0,distance-45)*scale/480*1000)))
+        duration=max(100,min(650,int(max(0,distance-45)*scale/480*1000)))
     if plan.purpose=='preclear':
         if plan.screen_to_map is None:return None
         # Longer travel holds reduce stop/start combat between gestures. Use

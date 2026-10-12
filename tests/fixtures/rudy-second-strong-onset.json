@@ -1,0 +1,98 @@
+{
+  "source": "C:\\Users\\PCTime\\Videos\\Screen Recordings\\Screen Recording 2026-10-11 213158.mp4",
+  "sha256": "442c8831ce09f6249c6c7f9b2ae287aeb9c82c68fbe8092c0b0233a6f7027fc7",
+  "bytes": 197096950,
+  "width": 584,
+  "height": 1034,
+  "duration": 577.1,
+  "fps": 30.0,
+  "frames": 17313,
+  "time_base": "1/30000",
+  "schema": "recorded-rudy-compact-onset-v1",
+  "current_source": 543.5,
+  "clear_sources": [
+    543.3,
+    543.4
+  ],
+  "calibration": {
+    "method": "Fixed Leave and minimap bezel SIFT, excluding moving map interior and coordinate label",
+    "raw_size": [
+      584,
+      1034
+    ],
+    "normalized_size": [
+      780,
+      1387
+    ],
+    "reference": "C:\\Users\\PCTime\\Documents\\ChatGPT\\mini legion\\test-output\\moonclaw-201118\\calibration\\normalized-00005.000.png",
+    "reference_sha256": "ed02137b0f93af190a21dfd65d47c1274e6dc6761f7448d485d3e96291f436c1",
+    "matrix": [
+      [
+        1.3370479316035244,
+        -0.0010174252401816783,
+        4.571480766815436
+      ],
+      [
+        0.0010174252401816783,
+        1.3370479316035244,
+        2.548343956655907
+      ]
+    ],
+    "observations": [
+      {
+        "source_time": 30,
+        "source_sha256": "dd706f594a408ac9a1205e11e582fbc6274c53390ea955eb9bc0c963d200bb77",
+        "heldout": false,
+        "inliers": 46,
+        "leave": 17,
+        "bezel": 29,
+        "median_error": 0.33581420862123984,
+        "max_error": 1.1775301464886991,
+        "independent_matrix": [
+          [
+            1.3370479316035244,
+            -0.0010174252401816783,
+            4.571480766815436
+          ],
+          [
+            0.0010174252401816783,
+            1.3370479316035244,
+            2.548343956655907
+          ]
+        ]
+      },
+      {
+        "source_time": 390,
+        "source_sha256": "f47c3295a3769d0a75baff8db0c282273aae89f38a3daa806509c17742255d68",
+        "heldout": true,
+        "inliers": 51,
+        "leave": 14,
+        "bezel": 37,
+        "median_error": 0.29940482096146637,
+        "max_error": 1.3610029713225626,
+        "independent_matrix": [
+          [
+            1.3371547713165801,
+            -0.0004968605756033268,
+            4.410257281131617
+          ],
+          [
+            0.0004968605756033268,
+            1.3371547713165801,
+            2.6823627572619815
+          ]
+        ]
+      }
+    ],
+    "limits": "Only viewport calibration, not world-map registration or detector validation."
+  },
+  "fixture_sha256": "74479a98bfe1f138e3f4bf4c341738f3a6587a3c997a95d4d6a5423afa1d6af4",
+  "roi": [
+    513,
+    601,
+    519,
+    607
+  ],
+  "annotation": "Assistant RGB review: exposed lower-right part of the genuine expanding red floor circle; actor/target/glow exclusions remain active.",
+  "limits": "Original video pixels calibrated directly to780x1387, without the900x1600 replay intermediate. Poses independently accepted by the unchanged navigator in a dense conditional diagnostic; not the actual live worker poses. Clear masks are exact production colour/allowed/walkable predicates on original preceding pixels and preserve their source times. Current shape is observed once."
+}

@@ -88,12 +88,12 @@ class LootHandoffTests(unittest.TestCase):
         frames={name:fixture(file) for name,file in {
             'world':'solo-loot-102','ticket':'solo-loot-ticket',
             'reward':'solo-loot-181','empty':'solo-loot-185'}.items()}
-        state={'phase':'first-go','reward_due':None,'restores':0,'skull_reads':0}
+        state={'phase':'first-go','reward_due':None,'restores':0,'skull_reads':0,'panel_hidden':False}
         capture=SimpleNamespace(joystick=True,stopped=threading.Event())
         capture.joystick_touch=lambda action,*point:events.append(('contact',action))
         def close_capture():capture.stopped.set();events.append(('capture-closed',))
         capture.close=close_capture
-        scanner=SimpleNamespace(close=lambda:events.append(('scanner-closed',)),events=lambda:[],stats=lambda:{})
+        scanner=SimpleNamespace(close=lambda:events.append(('scanner-closed',)),events=lambda:[],stats=lambda:{},set_panel=Mock())
         diagnostics=SimpleNamespace(close=lambda:events.append(('diagnostics-closed',)),error=None)
         device=SimpleNamespace(start_capture=lambda size:capture)
         with ExitStack() as stack:
@@ -122,10 +122,11 @@ class LootHandoffTests(unittest.TestCase):
                 name={'first-go':'world','skull':'world','next-go':'world',
                       'ticket-pending':'ticket'}.get(state['phase'],state['phase'])
                 image=frames[name].copy();image.info['phase']=state['phase']
+                image.info['panel_hidden']=state['panel_hidden']
                 runner.last_image=image;runner.capture_started=clock.now
                 return image
             def panel(image,box,kind):
-                hidden=image.info['phase'] in ('world','empty')
+                hidden=image.info['panel_hidden']
                 return Hit(15,700,1.,20,20) if kind==('expand' if hidden else 'collapse') else None
             stack.enter_context(patch('legion.engine.panel_control',side_effect=panel))
             def status(image,index,portrait):
@@ -145,14 +146,27 @@ class LootHandoffTests(unittest.TestCase):
                         self.assertFalse(runner.solo_loot_progress[0]['awaiting_reward'])
                     events.append(('go',index));state['phase']='skull' if index==0 else 'next-combat'
                 elif phase=='skull':
+                    self.assertEqual((x,y),(15.,700.))
+                    if runner.live_capture is None and not capture.stopped.is_set():
+                        # A successful Go collapses the list before starting
+                        # the workers. This is distinct from post-skull loot.
+                        self.assertEqual(state['skull_reads'],0)
+                        self.assertFalse(state['panel_hidden'])
+                        state['panel_hidden']=True
+                        events.append(('startup-collapse',))
+                        return
+                    if state['panel_hidden']:
+                        self.assertFalse(capture.stopped.is_set())
+                        state['panel_hidden']=False
+                        events.append(('skull-inspection-expand',))
+                        return
                     self.assertGreaterEqual(state['skull_reads'],4)
                     self.assertTrue(capture.stopped.is_set())
                     self.assertIsNone(runner.held_joystick)
                     self.assertIn(('contact',1),events)
                     self.assertIn(('scanner-closed',),events)
                     self.assertIn(('diagnostics-closed',),events)
-                    self.assertEqual((x,y),(15.,700.))
-                    events.append(('hide-for-chest',));state['phase']='world'
+                    events.append(('hide-for-chest',));state['phase']='world';state['panel_hidden']=True
                 elif phase=='world':
                     hit=world_chest(frames['world'],None,0,0)
                     self.assertIsNotNone(hit);self.assertEqual((x,y),(hit.x,hit.y))
@@ -167,7 +181,8 @@ class LootHandoffTests(unittest.TestCase):
                 elif phase=='empty':
                     self.assertEqual((x,y),(15.,700.));state['restores']+=1
                     events.append(('restore',))
-                    if state['restores']>1:state['phase']='next-go'
+                    if state['restores']>1:
+                        state['phase']='next-go';state['panel_hidden']=False
                 else:self.fail(f'Unexpected input during {phase}')
             device.tap=click;runner.screen=screen
             runner.seek=Mock(return_value=('go',Hit(1,2,1.,30,20)))
@@ -186,6 +201,8 @@ class LootHandoffTests(unittest.TestCase):
         self.assertEqual([event for event in events if event[0] in ('go','world-chest','open-ticket','confirm')],
                          [('go',0),('world-chest',),('open-ticket',),('confirm',),('go',1)])
         self.assertEqual(state['restores'],2)
+        self.assertLess(events.index(('startup-collapse',)),events.index(('contact',0)))
+        self.assertIn(('skull-inspection-expand',),events)
         self.assertEqual([call.args[0] for call in runner.seek.call_args_list],[0,1])
 
 

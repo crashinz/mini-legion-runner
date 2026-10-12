@@ -74,6 +74,25 @@ class RetreatContinuationTests(unittest.TestCase):
         self.assertEqual(controller.phase_at, original_phase)
         self.assertTrue(np.all(world.direction == 0))
 
+    def test_partial_escape_continues_for_followers_at_slower_frame_cadence(self):
+        world = self.world()
+        controller = world.runner.positioning
+        warning, phase = controller.warning_at, controller.phase_at
+        # This deliberately outlasts the first short waypoint allowance.
+        # Subsequent routes/formation come from real PositionController and
+        # choose_destination, and bodies move only from delivered contacts.
+        for gap in (.3, .4, .5)*5:
+            world.advance(gap)
+            centres = world.hold.snapshot()['contacts']['centred_move']
+            world.step(age=.3)
+            if not world.formation_clear():
+                self.assertEqual(world.hold.snapshot()['contacts']['centred_move'], centres,
+                                 'An exposed follower was replaced by centered camping')
+            self.assertLessEqual(world.direction[1], 0., 'Continuation reversed toward the threat')
+            if world.formation_clear():break
+        self.assertTrue(world.formation_clear(), 'Cadence-aware continuation did not move the observed followers clear')
+        self.assertEqual((controller.warning_at, controller.phase_at), (warning, phase))
+
     def test_missing_current_map_or_leader_withholds_continuation(self):
         for missing in ('map', 'leader', 'walkable route'):
             with self.subTest(missing=missing):
@@ -107,6 +126,38 @@ class RetreatContinuationTests(unittest.TestCase):
         world.advance(.2)
         self.assertFalse(world.hold.active)
         self.assertTrue(np.all(world.direction == 0))
+
+    def test_safe_remembered_endpoint_releases_when_current_leader_is_unverified(self):
+        world = RetreatWorld(self)
+        world.floor_visible = False
+        world.use_source_confirmation(10.)
+        first = world.step()
+        self.assertEqual(first.state, 'candidate')
+        self.assertTrue(world.hold.active)
+        controller = world.runner.positioning
+        clocks = (controller.phase_at, controller.warning_at, controller.escape_source_at)
+        old_goal = controller.profile['escape'].copy()
+        world.warning = False
+        world.observer.leader_verified = False
+        world.advance(.1)
+        moves = world.hold.snapshot()['contacts']['directional_move']
+        lost = world.step()
+        self.assertIsNone(lost.destination, 'A safe old endpoint still needs a current verified leader')
+        self.assertNotEqual(lost.state, 'candidate')
+        self.assertFalse(world.hold.active)
+        self.assertEqual(world.hold.snapshot()['contacts']['directional_move'], moves)
+        self.assertEqual(world.hold.snapshot()['contacts']['centred_move'], 0)
+        self.assertEqual((controller.phase_at, controller.warning_at, controller.escape_source_at), clocks)
+        self.assertEqual(controller.profile['escape'], old_goal)
+        self.assertIsNone(controller.steering_stopped_at, 'A temporary missing leader must not retire the source episode')
+        # A genuinely verified current frame can resume the same episode,
+        # through the existing cooldown and route checks, without new clocks.
+        world.observer.leader_verified = True
+        world.advance(.6)
+        resumed = world.step()
+        self.assertEqual(resumed.state, 'candidate')
+        self.assertTrue(world.hold.active)
+        self.assertEqual((controller.phase_at, controller.warning_at, controller.escape_source_at), clocks)
 
     def test_already_clear_formation_settles_without_replanning_unsafe_old_goal(self):
         image, view, navigator = scene()

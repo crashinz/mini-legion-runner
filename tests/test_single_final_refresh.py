@@ -4,7 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 import threading
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, patch, call
 
 import numpy as np
 from PIL import Image
@@ -76,7 +76,8 @@ class SingleFinalRefreshTests(unittest.TestCase):
         self.run_observation()
         self.assertEqual(self.observations,[(self.image,10.,True)])
         self.assertEqual(self.registration_sources,[(self.image,10.,1)])
-        self.capture.latest.assert_called_once_with(after=10.,max_age=.25)
+        self.assertEqual(self.capture.latest.call_args_list,
+            [call(after=10.,max_age=.25),call(after=10.22,max_age=.25)])
         self.assertEqual(self.r.capture_started,10.22)
         self.assertEqual(self.r.warning_observed_at,9.95)
         self.assertEqual(self.capture.joystick_touch.call_count,2)
@@ -158,7 +159,9 @@ class SingleFinalRefreshTests(unittest.TestCase):
 
     def test_current_death_menu_layout_and_resolution_guards(self):
         self.death.return_value='death'
-        self.run_observation();self.assert_no_input();self.seed.assert_not_called()
+        # Old-frame preparation is now before the final capture selection.
+        # The actual selected death/menu pixels must still prevent all input.
+        self.run_observation();self.assert_no_input();self.seed.assert_called_once()
         self.death.return_value=None
         self.r.ensure_combat_screen.side_effect=lambda image: (_ for _ in ()).throw(RunError('menu')) if image is self.fresh else None
         with self.assertRaises(RunError):self.run_observation()

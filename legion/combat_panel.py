@@ -37,12 +37,19 @@ def boss_bar(image):
     and an almost defeated boss may have fewer than 24 red pixels remaining.
     Images from the capture path are normalized to 780 pixels wide.
     """
-    image=image.convert('RGB')
-    if image.width!=780:
-        image=image.resize((780,round(image.height*780/image.width)))
-    w,h=image.size
+    if image.width==780 and image.mode=='RGB':
+        w,h=image.size
+        # All reads end within 80 rows of a crest found above .115*h.
+        # Retain absolute coordinates while avoiding a full capture copy.
+        rgb=np.asarray(image.crop((0,0,w,min(h,round(h*.115)+80))))
+    else:
+        # Preserve conversion before resizing for non-normalized inputs.
+        image=image.convert('RGB')
+        if image.width!=780:
+            image=image.resize((780,round(image.height*780/image.width)))
+        w,h=image.size
+        rgb=np.asarray(image)
     top=round(h*.075)
-    rgb=np.asarray(image)
     def crest_mask(pixels):
         r,g,b=np.asarray(pixels,dtype=np.int16).transpose(2,0,1)
         return ((r>110)&(g>80)&(r-g<100)&(g-b>45)).astype(np.uint8)*255

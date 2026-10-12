@@ -777,6 +777,109 @@
       "end": 74.3,
       "episodes": [],
       "annotation": "Independent first visible cone interval and observed disappearance from October 11 video. Caluso first-flash bound is coarse at 300ms. This exercises generic retreat and real asynchronous warning scanning, not the full boss/loot flow or a live movement response."
+    },
+    {
+      "file": "Screen Recording 2026-10-11 213158.mp4",
+      "sha256": "442c8831ce09f6249c6c7f9b2ae287aeb9c82c68fbe8092c0b0233a6f7027fc7",
+      "crop": [
+        0,
+        0,
+        584,
+        1034
+      ],
+      "catalog_id": "S_f1004",
+      "transform": [
+        [
+          1.3370479316035244,
+          -0.0010174252401816783,
+          4.571480766815436
+        ],
+        [
+          0.0010174252401816783,
+          1.3370479316035244,
+          2.548343956655907
+        ]
+      ],
+      "id": "rudy-second-213158",
+      "label": "Rudy second warning Oct11 evening",
+      "start": 539,
+      "end": 549,
+      "episodes": [
+        {
+          "onset": [
+            542.6,
+            542.9
+          ],
+          "end": 545.4
+        }
+      ],
+      "annotation": "Independent visible-rim bound542.6-542.9s; broad red fill544.2-544.4; warning disappears and forward party bars drop545.3-545.4. Fixed HUD affine verified on held-out frames. Simulated input does not establish actual follower clearance."
+    },
+    {
+      "file": "Screen Recording 2026-10-11 213158.mp4",
+      "sha256": "442c8831ce09f6249c6c7f9b2ae287aeb9c82c68fbe8092c0b0233a6f7027fc7",
+      "crop": [
+        0,
+        0,
+        584,
+        1034
+      ],
+      "catalog_id": "S_f1004",
+      "transform": [
+        [
+          1.3370479316035244,
+          -0.0010174252401816783,
+          4.571480766815436
+        ],
+        [
+          0.0010174252401816783,
+          1.3370479316035244,
+          2.548343956655907
+        ]
+      ],
+      "id": "rudy-quiet-213158",
+      "label": "Rudy quiet approach to second warning Oct11 evening",
+      "start": 539,
+      "end": 542.5,
+      "episodes": [],
+      "annotation": "Reviewed quiet interval before the separately annotated second warning. Includes party spell and target effects; no directional escape expected."
+    },
+    {
+      "id": "duke-215129",
+      "label": "Duke Seal Kane obscured follower warning Oct11 evening",
+      "file": "Screen Recording 2026-10-11 215129.mp4",
+      "sha256": "97164d353c66d942b6ab5bec61aa976536f360c82ab615e2b8d0beb6065d577b",
+      "crop": [
+        0,
+        0,
+        574,
+        1036
+      ],
+      "catalog_id": "S_f1004",
+      "transform": [
+        [
+          1.3367065419257977,
+          -0.0006158879084584215,
+          4.564296299511669
+        ],
+        [
+          0.0006158879084584215,
+          1.3367065419257977,
+          -1.329842438600007
+        ]
+      ],
+      "start": 113,
+      "end": 121,
+      "episodes": [
+        {
+          "onset": [
+            115.8,
+            116.8
+          ],
+          "end": 118.4
+        }
+      ],
+      "annotation": "Independent RGB review: first onset obscured by actors/tornado between115.8-116.8; formed117.1-117.5; visible118.2, gone118.4. No visible retreat. Broad onset uncertainty is preserved; detector timestamps were not used to narrow it."
     }
   ]
 }

@@ -346,7 +346,8 @@ class GatherTests(unittest.TestCase):
     def test_edge_hold_works_before_viewport_boundary_and_is_short(self):
         im,p,v,c=self.setup_gather();g=c.gather(p,v,p.danger,1.1)
         self.assertEqual(g.purpose,'gather');gesture=escape_gesture(im,g)
-        self.assertIsNotNone(gesture);self.assertEqual(gesture[-1],250)
+        self.assertIsNotNone(gesture);self.assertEqual(gesture[-1],650)
+        self.assertAlmostEqual(g.gather_until,2.3)
         self.assertGreater(gesture[2],gesture[0])
         self.assertIsNone(c.gather(p,v,p.danger,2.4))
 
@@ -392,7 +393,7 @@ class MobClearTests(unittest.TestCase):
         runner.start_encounter.assert_called_once_with(0)
         self.assertFalse(runner.adb.swipes or runner.adb.taps)
 
-    def test_slow_map_analysis_uses_registered_new_video_or_sends_no_input(self):
+    def test_slow_map_analysis_uses_registered_new_video_or_sends_no_directional_input(self):
         import threading,time
         from legion.engine import Runner
         from test_runner import config,Device,FastControl
@@ -408,6 +409,7 @@ class MobClearTests(unittest.TestCase):
             cfg=config();cfg.update(catalog_id='f1003',mob_stops={'f1003':{'0':[6,12]}})
             runner=Runner(VideoDevice([image]),cfg,Clock());runner.panel_policy.hidden=True
             runner.ensure_combat_screen=Mock()
+            runner.start_encounter=Mock(side_effect=AssertionError('Readable nearby stop must not send Go'))
             runner.position_screen=Mock(wraps=runner.position_screen)
             view=MapView(np.float64([[1,0,0],[0,1,0]]),np.full((1387,780),255,np.uint8),30,0,np.asarray(image))
             nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]))
@@ -417,13 +419,22 @@ class MobClearTests(unittest.TestCase):
             nav.locate.side_effect=slow
             with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
                  patch('legion.leader.LeaderPosition.locate',side_effect=lambda *a:(390,750) if runner.position_screen.called else None),\
+                 patch('legion.leader.read_coordinates',return_value=(6,12)),\
                  patch('legion.preclear.enemy_bars',return_value=0),\
                  patch('legion.steering.TravelScenery.locate',side_effect=lambda image,nav,*a:nav.locate(image,None)),\
                  patch('legion.steering.refresh_travel_view',return_value=view if registered else None) as refresh:
                 self.assertEqual(runner.clear_approach(0),registered)
             self.assertTrue(refresh.called)
             self.assertGreater(refresh.call_args.args[4]-refresh.call_args.args[2],1)
-            self.assertEqual(capture.joystick_touch.called,registered)
+            # One fresh centered contact may cancel prior/manual navigation
+            # before position acquisition. Registration failure still cannot
+            # authorize any direction, arrival, or a new arena Go.
+            actions=capture.joystick_touch.call_args_list
+            self.assertTrue(actions)
+            origin=actions[0].args[1:]
+            self.assertTrue(all(call.args[1:]==origin for call in actions))
+            self.assertEqual(actions[-1].args[0],1)
+            runner.start_encounter.assert_not_called()
             if registered:runner.position_screen.assert_called_once()
             self.assertFalse(runner.adb.swipes or runner.adb.taps)
 
@@ -668,12 +679,17 @@ class MobClearTests(unittest.TestCase):
         nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=view
         with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
              patch('legion.leader.LeaderPosition.locate',side_effect=lambda *args:(390,750) if len(recovery)>=2 else None),\
+             patch('legion.leader.read_coordinates',side_effect=lambda image:(6,12) if recovery else None),\
              patch('legion.preclear.enemy_bars',return_value=0):
             self.assertTrue(runner.clear_approach(0))
         self.assertGreaterEqual(len(recovery),2)
         self.assertTrue(any('lossless' in text for text in logs))
         runner.start_encounter.assert_not_called()
-        self.assertEqual(len(device.swipes),1);self.assertFalse(runner.in_combat)
+        # The fresh acquisition cancel precedes the confirmed-arrival stop;
+        # neither is a guessed direction or an arena Go.
+        self.assertEqual(len(device.swipes),2)
+        self.assertTrue(all(swipe[:2]==swipe[2:4] for swipe in device.swipes))
+        self.assertFalse(runner.in_combat)
 
     def test_optional_stop_does_not_wait_forever_for_unverifiable_position(self):
         from legion.engine import Runner
@@ -685,10 +701,15 @@ class MobClearTests(unittest.TestCase):
         device=Device([scene()]);logs=[];ctrl=Clock()
         runner=Runner(device,cfg,ctrl,lambda k,v:logs.append(v) if k=='log' else None)
         runner.panel_policy.hidden=True;runner.ensure_combat_screen=lambda im:None
-        nav=Mock();nav.locate.return_value=None
-        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False):
+        nav=Mock(grid=np.ones((70,40),bool),cell_size=np.array([60,60]));nav.locate.return_value=None
+        runner.start_encounter=Mock(side_effect=AssertionError('Readable nearby stop must not send Go'))
+        with patch('legion.engine.navigator_for_config',return_value=nav),patch('legion.engine.boss_bar',return_value=False),\
+             patch('legion.leader.read_coordinates',return_value=(6,12)):
             self.assertFalse(runner.clear_approach(0))
-        self.assertLess(ctrl.elapsed,20);self.assertFalse(device.swipes or device.taps)
+        self.assertLess(ctrl.elapsed,20);self.assertFalse(device.taps)
+        self.assertEqual(len(device.swipes),1)
+        self.assertEqual(device.swipes[0][:2],device.swipes[0][2:4])
+        runner.start_encounter.assert_not_called()
         self.assertTrue(any('Mob clearance unverified' in text for text in logs))
         self.assertFalse(any('saw no framed enemy' in text for text in logs))
 

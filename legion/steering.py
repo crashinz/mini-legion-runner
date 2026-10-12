@@ -1,5 +1,5 @@
 """Refresh an already confirmed escape against newer, registered camera pixels."""
-from dataclasses import replace
+from dataclasses import dataclass, replace
 import cv2
 import numpy as np
 from .avoidance import world_mask, warning_observation_mask, party_positions, mapped_destination
@@ -82,7 +82,30 @@ class TravelScenery(RetreatScenery):
             self.frame=(image,view,captured)
 
 
-def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None,*,party_radius=140,validated_view=None):
+@dataclass(frozen=True)
+class EscapeReference:
+    """One refresh's old-frame preparation, never a renewed map observation."""
+    image: object
+    view: object
+    captured: float
+    panel: tuple | None
+    size: tuple
+    reference: SceneryReference
+
+    def matches(self,image,view,captured,panel):
+        key=tuple(panel) if panel is not None else None
+        return (self.image is image and self.view is view and self.captured==captured
+                and self.panel==key and self.size==image.size)
+
+
+def prepare_escape_reference(image,view,captured,panel):
+    if view is None or view.background is None:return None
+    key=tuple(panel) if panel is not None else None
+    return EscapeReference(image,view,captured,key,image.size,
+                           SceneryReference(image,view,captured,panel,reuse_points=True))
+
+
+def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_fraction,diagnostic=None,evidence=None,*,party_radius=140,validated_view=None,prepared_reference=None):
     def blocked(reason):
         if diagnostic is not None:diagnostic['steering_refresh_blocked']=reason
         return None
@@ -94,7 +117,9 @@ def refresh_escape(image,plan,view,captured,fresh,fresh_at,panel,leader,anchor_f
             not 0<fresh_at-captured<=.5):return blocked('not a recent registered escape')
     current=validated_view(fresh,fresh_at,panel) if validated_view is not None else None
     if current is None:
-        reference=SceneryReference(image,view,captured,panel,reuse_points=True)
+        reference=(prepared_reference.reference if isinstance(prepared_reference,EscapeReference)
+            and prepared_reference.matches(image,view,captured,panel) else
+            SceneryReference(image,view,captured,panel,reuse_points=True))
         current=validated_view(fresh,fresh_at,panel) if validated_view is not None else None
         if current is None:
             if not reference.usable(12):return blocked('insufficient scenery points')

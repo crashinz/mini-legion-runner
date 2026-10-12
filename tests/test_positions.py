@@ -35,7 +35,7 @@ class PositionTests(unittest.TestCase):
         controller=PositionController(None,nav,{'fight':[390,735],'escape':[500,450]})
         base=DodgePlan('candidate',danger,(390,735),(550,600))
         with patch('legion.positions.waypoint',return_value=None):controller.update(image,base,view,0)
-        clear=DodgePlan('clear',np.zeros_like(danger),(420,700))
+        clear=DodgePlan('clear',np.zeros_like(danger),(420,700),leader_verified=True)
         with patch('legion.positions.waypoint',return_value=((550,600),view.walkable)) as route:
             result=controller.update(image,clear,view,.6)
         np.testing.assert_array_equal(route.call_args.args[4],[550,600])
@@ -49,7 +49,10 @@ class PositionTests(unittest.TestCase):
             clear=DodgePlan('clear',np.zeros_like(danger),(200,600),party=(follower,),leader_verified=verified)
             controller.update(image,clear,view,1)
             result=controller.update(image,clear,view,2.3)
-            self.assertEqual(result.state=='holding',settles)
+            if verified:self.assertEqual(result.state=='holding',settles)
+            else:
+                self.assertIsNone(result.destination)
+                self.assertFalse(result.current_formation_clear)
             if settles:self.assertIsNone(result.destination)
 
     def test_old_offscreen_hazard_stops_steering_without_authorizing_return(self):
@@ -144,7 +147,7 @@ class PositionTests(unittest.TestCase):
             self.assertIs(controller.update(image,warning,view,0),warning)
         self.assertEqual(controller.phase,'escape')
         # An off-frame still requires fresh waypoint validation before followers move.
-        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735),leader_verified=True)
         with patch('legion.positions.waypoint',return_value=None) as waypoint_mock:
             controller.update(image,clear,view,.2)
             self.assertTrue(waypoint_mock.called)
@@ -186,7 +189,7 @@ class PositionTests(unittest.TestCase):
         controller=PositionController(PANEL,nav,{'fight':[390,735],'escape':[500,450]})
         base=DodgePlan('candidate',danger,(390,735),(550,600))
         with patch('legion.positions.waypoint',return_value=None):controller.update(image,base,view,0)
-        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735),leader_verified=True)
         with patch('legion.positions.waypoint',side_effect=[None,((550,600),view.walkable)]):
             result=controller.update(image,clear,view,.6)
         self.assertEqual(result.destination,(550,600));self.assertIn('through the warning flash',result.reason)
@@ -256,7 +259,7 @@ class PositionTests(unittest.TestCase):
         warning=DodgePlan('candidate',danger,(390,735),(500,450))
         p=controller.update(image,warning,view,0)
         self.assertEqual(p.destination,(500,450))
-        clear=DodgePlan('clear',np.zeros_like(danger),(390,735))
+        clear=DodgePlan('clear',np.zeros_like(danger),(390,735),leader_verified=True)
         p=controller.update(image,clear,view,1.5)
         self.assertEqual(controller.phase,'escape');self.assertEqual(p.destination,(500,450))
         p=controller.update(image,clear,view,3.5)

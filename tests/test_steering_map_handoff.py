@@ -120,7 +120,10 @@ class SteeringMapHandoffTests(unittest.TestCase):
                     self.assertEqual(r.capture_started, 10.25)
                     self.assertEqual(r.warning_observed_at, 9.9)
                     self.assertEqual(r.exact_map_refresh_hits[stage], int(not flow_succeeds))
-                    self.assertEqual(exact.call_count, 2 if flow_succeeds else 3)
+                    # Dispatch first probes availability without consuming or
+                    # counting the pose; preplanning has no preparation probe.
+                    probe_count = int(stage == 'dispatch')
+                    self.assertEqual(exact.call_count, (2 if flow_succeeds else 3) + probe_count)
                     reference.align.assert_called_once_with(fresh, 10.25, None)
                     seed.assert_called_once()
                     r.ensure_combat_screen.assert_called_once_with(fresh)
@@ -161,7 +164,8 @@ class SteeringMapHandoffTests(unittest.TestCase):
                     self.assertEqual(r.capture_started, 10.)
                     self.assertEqual(r.warning_observed_at, 9.9)
                     self.assertEqual(r.exact_map_refresh_hits[stage], 0)
-                    self.assertEqual(exact.call_count, 2 if invalid == 'expired' else 3)
+                    probe_count = int(stage == 'dispatch')
+                    self.assertEqual(exact.call_count, (2 if invalid == 'expired' else 3) + probe_count)
                     reference.align.assert_called_once()
                     seed.assert_called_once()
                     r.held_joystick.steer.assert_not_called()

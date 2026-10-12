@@ -35,7 +35,7 @@ class JoystickTests(unittest.TestCase):
 
     def test_escape_and_travel_holds_are_distance_bounded(self):
         far=plan((390,340));far.screen_to_map=np.float64([[1,0,0],[0,1,0]])
-        self.assertEqual(escape_gesture(scene(),far)[-1],450)
+        self.assertEqual(escape_gesture(scene(),far)[-1],650)
         near=plan((390,635));near.screen_to_map=far.screen_to_map
         self.assertLess(escape_gesture(scene(),near)[-1],150)
         near.screen_to_map=np.float64([[float('nan'),0,0],[0,1,0]])

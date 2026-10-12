@@ -36,6 +36,12 @@ class DodgePlan:
     # Automatic targets require formation clearance/progress. Route waypoints
     # and edge-gathering have separate admission rules, even during escape.
     automatic_target: bool = False
+    # Stationary retreat parking requires observed current formation clearance;
+    # whole_party_clear above describes the projected destination instead.
+    current_formation_clear: bool = False
+    # Absolute source/episode bound for an edge-gather contact, unchanged by
+    # camera refresh. Dispatch must not renew beyond this original deadline.
+    gather_until: float | None = None
 
 
 def world_mask(size, panel):
@@ -99,23 +105,70 @@ def warm_floor_warning(current,normal,*,faint=False):
                        '(b/where(bb>20,bb,20)-g/where(bg>1,bg,1)>chroma)')
 
 
-def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None,ring_anchor=None,ring_search=True,ring_arcs=None,ring_recovery_before=None):
+class RingPreparation:
+    """One quick scan's pixel work, shared only with its same-frame wide job.
+
+    Inputs are immutable worker-owned frame arrays. Identity, scale and the
+    exact analysis crop bind this holder; it never contains temporal evidence,
+    seeds, accepted shapes or a source clock. The quick producer completes it
+    before the single floor worker receives it, so consumers never wait.
+    """
+    def __init__(self,image,allowed,background,walkable,scale):
+        self.inputs=(image,allowed,background,walkable)
+        self.size=image.size
+        self.scale=scale
+        self.box=analysis_box(allowed)
+        self.pixels=None
+
+    def matches(self,image,allowed,background,walkable,scale,box):
+        return (all(old is new for old,new in zip(self.inputs,(image,allowed,background,walkable)))
+                and self.size==image.size and self.scale==scale and self.box==box)
+
+
+@dataclass(frozen=True)
+class RingPixels:
+    rgb: np.ndarray
+    glow: np.ndarray
+    mask: np.ndarray
+    agreement: np.ndarray
+    gr: np.ndarray
+    bl: np.ndarray
+    brown: np.ndarray
+    deck: np.ndarray
+    circles: tuple
+    extra: tuple
+
+    def immutable(self):
+        # Bytes-backed arrays cannot be made writable by either consumer.
+        def owned(array):
+            return np.frombuffer(array.tobytes(),dtype=array.dtype).reshape(array.shape)
+        return RingPixels(*(owned(getattr(self,name)) for name in
+            ('rgb','glow','mask','agreement','gr','bl','brown','deck')),self.circles,self.extra)
+
+
+def warning_regions(image, allowed, background=None, walkable=None,early=False,rings=None,scale=1.,ring_seeds=(),partials=None,ring_only=False,ring_clear_before=None,ring_onsets=None,ring_anchor=None,ring_search=True,ring_arcs=None,ring_recovery_before=None,ring_strong_onsets=None,ring_preparation=None,_ring_preparation=None):
     box=analysis_box(allowed)
+    if ring_preparation is not None:
+        _ring_preparation=(ring_preparation if ring_only and
+            ring_preparation.matches(image,allowed,background,walkable,scale,box) else None)
     if box is not None:
         x,y,right,bottom=box;sl=np.s_[y:bottom,x:right]
         result=np.zeros_like(allowed)
         local_rings=[] if rings is not None else None
         local_partials=[] if partials is not None else None
         local_onsets=[] if ring_onsets is not None else None
+        local_strong=[] if ring_strong_onsets is not None else None
         local_arcs=[] if ring_arcs is not None else None
         result[sl]=warning_regions(image.crop(box),allowed[sl],
             background[sl] if background is not None else None,
             walkable[sl] if walkable is not None else None,early,local_rings,scale,
             [(cx-x,cy-y,r) for cx,cy,r in ring_seeds],local_partials,ring_only,
             ring_clear_before[sl] if ring_clear_before is not None else None,local_onsets,
-            (ring_anchor[0]-x,ring_anchor[1]-y) if ring_anchor is not None else None,ring_search,local_arcs,ring_recovery_before[sl] if ring_recovery_before is not None else None)
+            (ring_anchor[0]-x,ring_anchor[1]-y) if ring_anchor is not None else None,ring_search,local_arcs,ring_recovery_before[sl] if ring_recovery_before is not None else None,local_strong,
+            _ring_preparation=_ring_preparation)
         if rings is not None:rings.extend((cx+x,cy+y,r,support,run) for cx,cy,r,support,run in local_rings)
         if local_onsets is not None:ring_onsets.extend((cx+x,cy+y,r) for cx,cy,r in local_onsets)
+        if local_strong is not None:ring_strong_onsets.extend((cx+x,cy+y,r) for cx,cy,r in local_strong)
         if local_arcs is not None:ring_arcs.extend((cx+x,cy+y,r,arc) for cx,cy,r,arc in local_arcs)
         if local_partials:
             fragment=np.zeros_like(allowed);fragment[sl]=local_partials[0];partials.append(fragment)
@@ -123,15 +176,18 @@ def warning_regions(image, allowed, background=None, walkable=None,early=False,r
     if background is not None:
         # The same red overlay is pink on stone and orange-red on yellow earth.
         # Compare against the registered map so existing warm scenery is not danger.
-        rgb=np.asarray(image.convert('RGB'),dtype=np.float32)
+        pixels=_ring_preparation.pixels if _ring_preparation is not None else None
+        rgb=pixels.rgb if pixels is not None else np.asarray(image.convert('RGB'),dtype=np.float32)
         # White/yellow spell cores bleed red into adjacent floor pixels. The
         # warning tint darkens green; brightening it is evidence of spell glow.
-        r,g=rgb[:,:,0],rgb[:,:,1];bg=background[:,:,1]
-        hot=ne.evaluate('(r>235)&(g>180)&(g-bg>25)')
-        glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(25*scale)|1,)*2,np.uint8))>0
+        if pixels is not None:glow=pixels.glow
+        else:
+            r,g=rgb[:,:,0],rgb[:,:,1];bg=background[:,:,1]
+            hot=ne.evaluate('(r>235)&(g>180)&(g-bg>25)')
+            glow=cv2.dilate(hot.astype(np.uint8),np.ones((round(25*scale)|1,)*2,np.uint8))>0
         if ring_only:
             if rings is not None and walkable is not None:
-                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets,ring_anchor,ring_search,ring_arcs,ring_recovery_before))
+                rings.extend(warning_rings(rgb,background,allowed,walkable,glow,scale,ring_seeds,ring_clear_before,ring_onsets,ring_anchor,ring_search,ring_arcs,ring_recovery_before,ring_strong_onsets,_preparation=_ring_preparation))
             return np.zeros_like(allowed)
         # The boss's permanent oval can cover more than the filled-warning
         # minimum area when it moves into exposed floor. Exclude the same
@@ -344,13 +400,8 @@ def warning_surface(walkable,scale=1.):
     return (distance<=120*scale).astype(np.uint8)*255
 
 
-def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None,recovery_before=None):
-    """Propose partial circles; independent temporal evidence must confirm them.
-
-    Require map-relative red tint on the arc and unchanged visible floor just
-    outside it. Scattered coloured characters cannot supply a continuous arc.
-    This supplements the generic sector/rectangle/fill detector.
-    """
+def prepare_ring_pixels(rgb,background,allowed,walkable,glow,scale):
+    """Frame-only ring colour and Hough work, before seed/history admission."""
     current=cv2.GaussianBlur(rgb.astype(np.float32,copy=False),(3,3),0)
     background=background.astype(np.float32,copy=False)
     normal=cv2.GaussianBlur(background,(3,3),0)
@@ -390,7 +441,8 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
     # The detailed worker also searches the wider visible floor; both paths
     # retain the same independent colour, floor and temporal confirmation.
     circles=cv2.HoughCircles(vote,cv2.HOUGH_GRADIENT,1.5,20*scale,param1=100,param2=14*scale,minRadius=round(45*scale),maxRadius=round(220*scale))
-    candidates=list(circles[0][:(48 if search else 24)]) if circles is not None else []
+    circles=tuple(tuple(float(v) for v in row) for row in circles[0][:48]) if circles is not None else ()
+    extra_circles=()
     # Red actor/target pixels can dominate the vote and displace a thin brown
     # deck rim's centre. Independently propose that rim, then require the same
     # floor, arc and temporal checks as every other candidate.
@@ -399,13 +451,32 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
         brown_vote=cv2.morphologyEx(brown_vote,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
         extra=cv2.HoughCircles(brown_vote,cv2.HOUGH_GRADIENT,1.5,10*scale,param1=100,param2=10*scale,
                                minRadius=round(70*scale),maxRadius=round(180*scale))
-        if extra is not None:candidates.extend(extra[0][:32])
+        if extra is not None:extra_circles=tuple(tuple(float(v) for v in row) for row in extra[0][:32])
+    return RingPixels(rgb,glow,mask,colour_distance(current,normal)<30,gr,bl,brown,
+                      brown&(ng>nb*2),circles,extra_circles)
+
+
+def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_before=None,onsets=None,anchor=None,search=True,arcs=None,recovery_before=None,strong_onsets=None,*,_preparation=None):
+    """Propose partial circles; independent temporal evidence must confirm them.
+
+    Require map-relative red tint on the arc and unchanged visible floor just
+    outside it. Scattered coloured characters cannot supply a continuous arc.
+    This supplements the generic sector/rectangle/fill detector.
+    """
+    pixels=_preparation.pixels if _preparation is not None else None
+    if pixels is None:
+        pixels=prepare_ring_pixels(rgb,background,allowed,walkable,glow,scale)
+        if _preparation is not None:
+            pixels=pixels.immutable()
+            _preparation.pixels=pixels
+    mask,agreement,gr,bl,brown=pixels.mask,pixels.agreement,pixels.gr,pixels.bl,pixels.brown
+    candidates=list(pixels.circles[:(48 if search else 24)])
+    candidates.extend(pixels.extra)
     dynamic_count=len(candidates)
     # Occlusion can break the Hough vote even while the known arc remains visible.
     # A tracked centre only proposes a search; fresh floor/arc evidence is required.
     if search:candidates.extend((x,y,r+delta*scale) for x,y,r in seeds for delta in (-5,0,5,10,15,20,30))
     else:candidates.extend(seeds)
-    agreement=colour_distance(current,normal)<30
     unit=ring_directions();height,width=mask.shape;result=[]
     if candidates:
         # Cache the fixed anchor separately from this frame's moving proposals;
@@ -440,7 +511,7 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
             # A first thin rim exposes floor on both sides. Opaque characters
             # can also fit an arc, but cannot supply its clear inner floor.
             inside=(visible[:,:,5:]&np.take(agreement,index[:,:,5:])).any(axis=2)
-            deck=brown&(ng>nb*2)
+            deck=pixels.deck
             waiver=np.take(deck,index[:,:,:3])
             if anchor is not None:
                 centred=np.linalg.norm(candidate[:,:2]-anchor,axis=1)<=3*scale
@@ -517,6 +588,25 @@ def warning_rings(rgb,background,allowed,walkable,glow,scale=1.,seeds=(),clear_b
                 if (smaller&nearby).any():qualified[k]=False
             for k in np.flatnonzero(qualified):
                 onsets.append(tuple(float(v) for v in candidate[k]))
+            if strong_onsets is not None and clear_before is not None:
+                # A compact follower rim may expose only one pulse before
+                # actors or healing effects cover it. Its first observation
+                # needs stronger actual clear-to-tint evidence than the
+                # ordinary (angularly closed) compact proposal: both inner
+                # and outer floor samples, 80 raw bins with a 40-bin raw run,
+                # or 60 raw bins with a more continuous 50-bin raw run.
+                # Bins can repeat raster pixels; this is a sensitivity tier,
+                # not proof of the effect's identity or physical expansion.
+                eligible=np.flatnonzero(qualified&(candidate[:,2]>=55*scale)&(candidate[:,2]<80*scale))
+                for k in eligible:
+                    inner=(visible[k,:,5:]&np.take(agreement,index[k,:,5:])).all(axis=1)
+                    fresh=(floor_hits[k]&before[k]).any(axis=1)&outside[k]&inner
+                    raw_count=np.count_nonzero(fresh)
+                    if raw_count<60:continue
+                    edges=np.flatnonzero(np.diff(np.pad(np.tile(fresh,2),(1,1)).astype(np.int8)))
+                    run=np.max(edges[1::2]-edges[::2]) if len(edges) else 0
+                    if (raw_count>=80 and run>=40) or (raw_count>=60 and run>=50):
+                        strong_onsets.append(tuple(float(v) for v in candidate[k]))
         for k in np.flatnonzero((counts>=40)&(longest>=30)):
             x,y,radius=candidate[k]
             result.append((float(x),float(y),float(radius),int(counts[k]),int(longest[k])))
@@ -651,9 +741,11 @@ def party_positions(image,allowed,anchor,max_distance=330):
         x,y,right,bottom=box
         return tuple((px+x,py+y) for px,py in party_positions(image.crop(box),allowed[y:bottom,x:right],(anchor[0]-x,anchor[1]-y),max_distance)
                      if 0<=px+x<image.width and 0<=py+y<image.height)
-    rgb=np.asarray(image.convert('RGB'),dtype=np.int16)
+    rgb=np.asarray(image if image.mode=='RGB' else image.convert('RGB'))
     r,g,b=cv2.split(rgb)
-    green=((g>155)&(g-r>45)&(g-b>35)&(allowed>0)).astype(np.uint8)*255
+    # Saturation preserves these positive signed-difference thresholds while
+    # avoiding full-frame int16 copies. Plain uint8 subtraction would wrap.
+    green=((g>155)&(cv2.subtract(g,r)>45)&(cv2.subtract(g,b)>35)&(allowed>0)).astype(np.uint8)*255
     bars=cv2.morphologyEx(green,cv2.MORPH_OPEN,np.ones((2,25),np.uint8))
     count,labels,stats,centers=cv2.connectedComponentsWithStats(bars)
     points=[]
@@ -747,7 +839,8 @@ def mapped_destination(safe,clearance,anchor,party,party_radius,preferred,routes
     return None,False
 
 
-def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None,preferred=None,routes=None):
+def prepare_destination_fields(image,allowed,danger,mapped_ground=None,clickable_ground=None,*,clearance=None):
+    """Prepare fields for ordered queries on these same current-frame inputs."""
     if mapped_ground is None:
         ground=plausible_ground(image,allowed)
     else:
@@ -757,12 +850,21 @@ def choose_destination(image, allowed, danger, anchor, party=(), party_radius=14
         # binary erosion is much cheaper than another full-frame distance field.
         interior=cv2.erode((mapped_ground>0).astype(np.uint8),np.ones((23,23),np.uint8))
         ground=((interior>0)&(allowed>0)).astype(np.uint8)*255
-    clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
+    if clearance is None:
+        clearance=cv2.distanceTransform((danger==0).astype(np.uint8),cv2.DIST_L2,5)
     safe=(ground>0)&(clearance>=32)
     if clickable_ground is not None: safe&=clickable_ground>0
+    return safe,clearance,ground
+
+
+def choose_destination(image, allowed, danger, anchor, party=(), party_radius=140, mapped_ground=None,clickable_ground=None,preferred=None,routes=None,*,retain_preferred=True,prepared_fields=None):
+    # A caller may reuse fields only while its image, terrain, allowed mask,
+    # hazard and clickable mask remain the same. Nothing is cached here.
+    safe,clearance,ground=(prepare_destination_fields(image,allowed,danger,mapped_ground,clickable_ground)
+                    if prepared_fields is None else prepared_fields)
     if mapped_ground is not None:
         routes=routes if routes is not None else prepare_escape_routes(mapped_ground,anchor,image.size)
-        if preferred is not None:
+        if preferred is not None and retain_preferred:
             x,y=np.rint(preferred).astype(int)
             distance=math.dist(anchor,(x,y))
             if 0<=x<image.width and 0<=y<image.height and distance<=450:

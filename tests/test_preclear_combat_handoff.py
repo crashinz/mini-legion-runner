@@ -134,7 +134,11 @@ class PreclearCombatHandoffTests(unittest.TestCase):
         nav.locate.return_value = view
         stack.enter_context(patch('legion.engine.navigator_for_config', return_value=nav))
         stack.enter_context(patch('legion.steering.TravelScenery.locate', return_value=view))
-        stack.enter_context(patch('legion.leader.LeaderPosition.locate', return_value=(390, 100)))
+        # The accepted centered contact stops at the displayed (106,58).
+        # Keep the mapped leader consistent with that arrival; the old fixed
+        # (106,48) anchor incorrectly left it ten cells away during the fight.
+        stack.enter_context(patch('legion.leader.LeaderPosition.locate', side_effect=lambda *args:
+            (390, 100) if world.phase in ('approach', 'travel') else (390, 710)))
         stack.enter_context(patch('legion.leader.read_coordinates', return_value=(106, 58)))
         stack.enter_context(patch('legion.positions.grid_route', return_value=[[6390, 2900], [6390, 3510]]))
         stack.enter_context(patch('legion.joystick.joystick_center', return_value=(390, 965)))

@@ -76,6 +76,38 @@ class StaleRetreatInspectionTests(unittest.TestCase):
                 with self.assertRaises(Stopped):runner.wait_with_avoidance(1)
             runner.toggle_boss_panel.assert_not_called()
 
+    def test_expired_retreat_and_recorded_pet_bar_allow_fresh_skull_inspection(self):
+        from types import SimpleNamespace
+        from legion.positions import PositionController
+        from legion.preclear import enemy_bars
+        image=Image.open(Path(__file__).parent/'fixtures/moonclaw-post-garr-pet-stall.png')
+        self.assertFalse(boss_bar(image));self.assertEqual(enemy_bars(image,None),1)
+        self.assertIsNotNone(control(image,PANEL,'expand'))
+        runner=Runner(Device([image]),config(),FastControl());runner.avoidance_mode='Dodge'
+        now=[10.];runner.control.active_time=lambda:now[0]
+        runner.positioning=PositionController(None,None)
+        runner.positioning.phase='escape';runner.positioning.phase_at=0.;runner.positioning.warning_at=0.
+        runner.panel_policy.update(True,9,boss=True);runner.panel_policy.changed(True,9)
+        def screen():
+            now[0]+=.5
+            self.assertLess(now[0],20,'Expired retreat and pet bar blocked the skull check')
+            runner.capture_started=now[0]-.55
+            return image
+        runner.screen=screen;runner.ensure_combat_screen=Mock()
+        runner.observe_warning=Mock(return_value=SimpleNamespace(state='clear'))
+        runner.visible=Mock(return_value={3:object()});runner.row_status=Mock(return_value=('skull',None))
+        runner.seek=Mock();runner.start_encounter=Mock();runner.wait_combat_frame=Mock()
+        def toggle(im,kind,**kwargs):
+            self.assertEqual(kind,'expand');self.assertGreaterEqual(now[0],12.)
+            runner.panel_policy.changed(False,now[0]);return True
+        runner.toggle_boss_panel=Mock(side_effect=toggle)
+        with patch('legion.engine.time.monotonic',side_effect=lambda:now[0]):
+            runner.wait_with_avoidance(3)
+        runner.toggle_boss_panel.assert_called_once()
+        self.assertEqual(runner.row_status.call_count,2)
+        runner.seek.assert_not_called();runner.start_encounter.assert_not_called()
+        self.assertFalse(runner.adb.taps or runner.adb.swipes)
+
 
 class CombatPanelTests(unittest.TestCase):
     def test_failed_go_is_retried_for_same_boss_but_never_during_warning_or_enemy(self):

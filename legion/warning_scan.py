@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
-from .avoidance import warning_regions, world_mask, colour_distance, warning_surface, warning_observation_mask
+from .avoidance import RingPreparation, warning_regions, world_mask, colour_distance, warning_surface, warning_observation_mask
 from .vision import normalized
 from .navigation import MapView, registration_mask, valid_transform
 from .health import CharacterHealth, read_health
@@ -450,10 +450,11 @@ class RimOnsets:
     """Disambiguate off-centre arcs on stone from white-edged attack strokes."""
     def __init__(self):self.history=[]
 
-    def observe(self,onsets,view,captured,size,anchor):
+    def observe(self,onsets,view,captured,size,anchor,strong_onsets=()):
         result=np.zeros((size[1],size[0]),np.uint8)
         self.history=[row for row in self.history if .025<=captured-row[0]<=.25]
         if view is None:self.history=[];return result
+        strong=set(tuple(float(v) for v in row) for row in strong_onsets)
         scale=float(np.linalg.norm(view.screen_to_map[:,0]));current=[]
         for x,y,radius in onsets:
             world=view.screen_to_map@np.array([x,y,1.])
@@ -479,7 +480,8 @@ class RimOnsets:
             supported=any(np.linalg.norm(world-old)/scale<=8 and
                           -3<=(radius-old_radius/scale)<=260*(captured-at)
                           for at,old,old_radius in self.history)
-            if centred or warm or supported:cv2.circle(result,(round(x),round(y)),round(radius),255,cv2.FILLED)
+            if centred or warm or supported or (x,y,radius) in strong:
+                cv2.circle(result,(round(x),round(y)),round(radius),255,cv2.FILLED)
             current.append((captured,world,radius*scale))
         self.history.extend(current)
         return result
@@ -515,7 +517,7 @@ class FlashEvidence:
         self.recovery_outage_at=None
         self.recovery_panel=None
 
-    def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True,validated_view=None):
+    def observe(self, image, captured, reference=None, floor_scan=True,ring_search=True,validated_view=None,early_evidence=None):
         # A projected result keeps its detector/source-frame identity. Matching
         # it to newer camera pixels is not another independent observation.
         self.source_observations=()
@@ -581,7 +583,7 @@ class FlashEvidence:
             # clipping a follower's rim delays confirmation until it fills.
             # Colour, clear-floor and temporal geometry checks stay unchanged.
             ring_allowed=small_allowed
-            clear_before=None;onsets=[];arcs=[]
+            clear_before=None;onsets=[];strong_onsets=[];arcs=[]
             for old_at,old_matrix,old_clear in self.rim_floor:
                 if .025<=captured-old_at<=.25:
                     if np.array_equal(old_matrix,aligned.screen_to_map):
@@ -607,6 +609,10 @@ class FlashEvidence:
             self.recovery_used=recovery_before is not None
             wide=(self.last_wide_ring_search is None or captured-self.last_wide_ring_search>=.5)
             floor_submitted=False
+            # The quick producer completes this before submitting the one wide
+            # job. No backlog, wait or evidence from another source is shared.
+            ring_preparation=(RingPreparation(small_image,ring_allowed,small_background,small_walkable,.5)
+                if wide and self.executor is not None and floor_scan and self.floor_future is None else None)
             if self.executor is not None and floor_scan and self.floor_future is None and not wide:
                 # Plain floor analysis does not depend on this frame's rim
                 # proposals. Let its one worker run during the quick scan so a
@@ -614,20 +620,10 @@ class FlashEvidence:
                 self.floor_future=self.executor.submit(self.floor.observe,small_image,small_allowed,
                     small_background,small_walkable,aligned,captured,image.size,None)
                 floor_submitted=True
-            warning_regions(small_image,ring_allowed,small_background,small_walkable,
-                early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
-                ring_clear_before=clear_before,ring_onsets=onsets,
-                ring_anchor=(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),ring_search=ring_search,ring_arcs=arcs,ring_recovery_before=recovery_before)
-            clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(warning_surface(small_walkable,.5)>0)).astype(np.uint8)*255
-            # A faint first flash must not erase the clear-floor evidence needed
-            # to recognize the stronger next frame. Every pixel still needs an
-            # actual registered clear observation within the last quarter-second.
-            self.rim_floor.append((captured,aligned.screen_to_map.copy(),clear))
-            self.recovery_floor.append((captured,aligned.screen_to_map.copy(),clear))
-            rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
+            # Sector evidence is independent of circle proposals. Deliver a
+            # confirmed current sweep before the slower ring search, then keep
+            # processing every detector on this same source frame as usual.
             anchor=np.array(image.size)*self.anchor
-            ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor,
-                [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in arcs])
             from .avoidance import sector_rim_arcs
             sector_onsets=[]
             sector_arcs=sector_rim_arcs(np.asarray(small_image),small_background,small_allowed,
@@ -636,8 +632,26 @@ class FlashEvidence:
                 [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in sector_arcs],aligned,captured,image.size,anchor,sector=True)
             for x,y,r in sector_onsets:
                 cv2.circle(sector_mask,(round(x*sx),round(y*sy)),round(r*sx),255,cv2.FILLED)
+            if early_evidence is not None:
+                early_mask=cv2.bitwise_and(sector_mask,allowed)
+                if early_mask.any():
+                    early_evidence(WarningEvidence('sector',captured,early_mask),aligned)
+            warning_regions(small_image,ring_allowed,small_background,small_walkable,
+                early=True,rings=rings,scale=.5,ring_seeds=seeds,ring_only=True,
+                ring_clear_before=clear_before,ring_onsets=onsets,
+                ring_anchor=(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),ring_search=ring_search,ring_arcs=arcs,ring_recovery_before=recovery_before,ring_strong_onsets=strong_onsets,ring_preparation=ring_preparation)
+            clear=((colour_distance(np.asarray(small_image),small_background)<25)&(small_allowed>0)&(warning_surface(small_walkable,.5)>0)).astype(np.uint8)*255
+            # A faint first flash must not erase the clear-floor evidence needed
+            # to recognize the stronger next frame. Every pixel still needs an
+            # actual registered clear observation within the last quarter-second.
+            self.rim_floor.append((captured,aligned.screen_to_map.copy(),clear))
+            self.recovery_floor.append((captured,aligned.screen_to_map.copy(),clear))
+            rings=[(x*sx,y*sy,r*sx,support,run) for x,y,r,support,run in rings]
+            ring_mask=self.rings.observe(rings,aligned,captured,image.size,allowed,anchor,
+                [(x*sx,y*sy,r*sx,arc) for x,y,r,arc in arcs])
             ring_mask=cv2.bitwise_or(ring_mask,sector_mask)
-            onset_mask=self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],aligned,captured,image.size,anchor)
+            onset_mask=self.onsets.observe([(x*sx,y*sy,r*sx) for x,y,r in onsets],aligned,captured,image.size,anchor,
+                [(x*sx,y*sy,r*sx) for x,y,r in strong_onsets])
             ring_mask=cv2.bitwise_or(ring_mask,onset_mask)
             ring_mask=cv2.bitwise_and(ring_mask,allowed)
             observations=[('ring',captured)] if ring_mask.any() else []
@@ -669,7 +683,7 @@ class FlashEvidence:
                     # every frame. Search the wider floor less often rather
                     # than duplicating that expensive work on every floor job.
                     context=((clear_before,(image.width*self.anchor[0]/sx,image.height*self.anchor[1]/sy),
-                         [(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(aligned,captured)]) if wide else None)
+                         [(x/sx,y/sy,r/sx) for x,y,r in self.rings.seeds(aligned,captured)],ring_preparation) if wide else None)
                     if wide:self.last_wide_ring_search=captured
                     self.floor_future=self.executor.submit(self.floor.observe,small_image,small_allowed,
                         small_background,small_walkable,aligned,captured,image.size,
@@ -859,6 +873,7 @@ class FastWarningScanner:
         self.signal = None
         self.latest_sample = None
         self.latest_warning_sample = None
+        self.early_publication = None
         self.published = threading.Event()
         self.warning_ready = threading.Event()
         self.memory = WarningMemory()
@@ -926,6 +941,7 @@ class FastWarningScanner:
     def set_panel(self,panel):
         with self.lock:
             if panel==self.panel:return
+            self._discard_early()
             self.panel=panel
             self.panel_generation+=1
             self.signal=None
@@ -938,6 +954,7 @@ class FastWarningScanner:
 
     def sample(self,after=0.,max_age=.45):
         with self.lock:
+            if not self._publication_readable():return None
             sample=self.latest_sample
             warning=getattr(self,'latest_warning_sample',None)
         # The newest registered frame already carries a camera-corrected copy
@@ -957,12 +974,14 @@ class FastWarningScanner:
 
     def evidence(self,view,captured,size):
         with self.lock:
+            if not self._publication_readable():return None,None
             mask=self.memory.project(view,captured,size)
             return mask,self.memory.onset if mask is not None else None
 
     def last_confirmation(self):
         """Source capture time, excluding projections and remembered flicker frames."""
-        with self.lock:return self.memory.seen
+        with self.lock:
+            return self.memory.seen if self._publication_readable() else None
 
     def timing(self,enemies,warning,captured,warning_at=None):
         if enemies is not None:self.combat_frames=self.combat_frames+1 if enemies else 0
@@ -986,6 +1005,7 @@ class FastWarningScanner:
 
     def warning(self, after=0., max_age=.35):
         with self.lock:
+            if not self._publication_readable():return None
             signal = self.signal
         if signal is None or signal[1] <= after or time.monotonic()-signal[1] > max_age:
             return None
@@ -1005,6 +1025,59 @@ class FastWarningScanner:
 
     def health_events(self):
         with self.lock:return self.health.drain()
+
+    def _discard_early(self):
+        """Called under the publication lock; restore only this pending update."""
+        lease=getattr(self,'early_publication',None)
+        if lease is None:return
+        _,_,_,memory,previous=lease
+        if self.memory is memory:
+            memory.seen,memory.onset,memory.entries=previous
+            memory.mask=None;memory.matrix=None;memory.cache_key=None
+        self.early_publication=None
+        self.signal=None;self.latest_sample=None;self.latest_warning_sample=None
+
+    def _publication_readable(self):
+        """Invalidate a pending sector even while its later circle work blocks."""
+        stopped=getattr(self,'stopped',None)
+        healthy=getattr(self,'error',None) is None and not (stopped is not None and stopped.is_set())
+        lease=getattr(self,'early_publication',None)
+        if lease is not None:
+            context,generation,detector,memory,_=lease
+            if (not healthy or generation!=self.panel_generation or detector is not self.detector or
+                    memory is not self.memory or recovery_capture_context(self.capture)!=context):
+                self._discard_early()
+                return False
+        return healthy
+
+    def _publish_early(self,piece,view,native,image,captured,detector,memory,panel,generation,context):
+        """Offer one independently confirmed sector while this frame finishes."""
+        with self.lock:
+            if (self.stopped.is_set() or self.error is not None or
+                    detector is not self.detector or memory is not self.memory or
+                    generation!=self.panel_generation or panel!=self.panel or
+                    recovery_capture_context(self.capture)!=context or
+                    not 0<=time.monotonic()-captured<=.45 or view is None or
+                    piece.captured!=captured or piece.source!='sector' or
+                    captured<=self.last_source_observations.get('ring',-float('inf'))):return None
+            # The final combined ring mask has a different memory key, so its
+            # additional geometry is still admitted without counting this
+            # capture as a second independent observation.
+            mask=np.frombuffer(piece.mask.tobytes(),dtype=piece.mask.dtype).reshape(piece.mask.shape)
+            piece=WarningEvidence('sector',captured,mask)
+            previous=(memory.seen,memory.onset,dict(memory.entries))
+            memory.observe(mask,view,captured,captured,evidence=(piece,))
+            self.early_publication=(context,generation,detector,memory,previous)
+            observations=(('ring',captured),)
+            self.last_source_observations['ring']=captured
+            self.confirmation_counts['ring']=self.confirmation_counts.get('ring',0)+1
+            self.hits+=1
+            sample=ScanFrame(native,captured,image,mask,view,memory.onset,False,mask,observations)
+            self.latest_sample=self.latest_warning_sample=sample
+            self.signal=(native,captured,image,mask)
+            self.timing(None,True,captured,captured)
+            self.warning_ready.set();self.published.set()
+            return sample
 
     def _run(self):
         last = 0.
@@ -1040,15 +1113,29 @@ class FastWarningScanner:
                         detector.panel=panel
                         detector.previous=None;detector.previous_at=None
                         generation=current
+                    early_sample=None
+                    def early_evidence(piece,view):
+                        nonlocal early_sample
+                        published=self._publish_early(piece,view,native,image,captured,
+                            detector,memory,panel,current,frame_context)
+                        if published is not None:early_sample=published
                     mask = detector.observe(image, captured, reference,floor_scan=floor_scan,ring_search=full_scan,
-                        validated_view=lambda image,at,panel:self.exact_view(image,at,panel,current))
+                        validated_view=lambda image,at,panel:self.exact_view(image,at,panel,current),
+                        early_evidence=early_evidence)
                     last = captured
                     if recovery_capture_context(self.capture)!=frame_context:
                         detector.recovery_floor.clear();detector.recovery_outage_at=None
                         recovery_context=None
+                        if early_sample is not None:
+                            with self.lock:
+                                self._discard_early()
+                            continue
                         if detector.recovery_used:continue
                     with self.lock:
-                        if current!=self.panel_generation:continue
+                        if (current!=self.panel_generation or self.stopped.is_set() or
+                                self.error is not None or detector is not self.detector or memory is not self.memory or
+                                early_sample is not None and (self.early_publication is None or
+                                    not self._publication_readable())):continue
                         observations=(getattr(detector,'source_observations',
                             tuple((source,captured) for source in detector.sources)) if mask is not None else ())
                         observed_at=max((at for source,at in observations),default=None)
@@ -1059,6 +1146,7 @@ class FastWarningScanner:
                         if observed_at is not None:
                             memory.observe(mask,detector.view,captured,observed_at,
                                            evidence=getattr(detector,'evidence_masks',None))
+                        self.early_publication=None
                         retained=memory.project(detector.view,captured,image.size) if mask is None else None
                         if retained is not None:
                             retained=cv2.bitwise_and(retained,warning_observation_mask(image.size,panel))
@@ -1066,7 +1154,7 @@ class FastWarningScanner:
                         active=mask if mask is not None else retained
                         self.latest_sample=ScanFrame(native,captured,image,active,
                             detector.view,memory.onset if active is not None else None,
-                            active is not None and not independent,detector.raw,observations)
+                            active is not None and not (independent or early_sample is not None),detector.raw,observations)
                         if mask is not None:self.latest_warning_sample=self.latest_sample
                         self.frames += 1
                         self.map_frames += int(detector.map_aligned)
@@ -1081,7 +1169,7 @@ class FastWarningScanner:
                         if mask is not None and detector is self.detector:
                             for source,at in independent:
                                 self.confirmation_counts[source]=self.confirmation_counts.get(source,0)+1
-                            self.hits += int(bool(independent))
+                            self.hits += int(bool(independent) and early_sample is None)
                             self.signal = (native, captured, image, mask)
                             self.warning_ready.set()
                         self.published.set()
@@ -1097,7 +1185,7 @@ class FastWarningScanner:
                     had_warning=mask is not None
                     with self.lock:
                         if current==self.panel_generation:
-                            self.timing(enemies,bool(independent),captured,observed_at)
+                            self.timing(enemies,bool(independent) and early_sample is None,captured,observed_at)
                             if telemetry:self.health.observe(health,captured,warning=mask is not None)
                             self.health_readable_frames += int(health is not None)
                 # Processing itself bounds the scan rate. Do not add another
@@ -1107,18 +1195,22 @@ class FastWarningScanner:
         except Exception as exc:
             with self.lock:
                 self.error = str(exc)
+                self._discard_early()
                 self.accepted_map_frame=None
+                self.signal=None;self.latest_sample=None;self.latest_warning_sample=None
 
     def close(self):
         self.stopped.set()
         self.thread.join(timeout=2)
         self.floor_executor.shutdown(wait=True,cancel_futures=True)
         with self.lock:
+            self._discard_early()
             pending=self.detector.floor_future
             if pending is not None and pending.done() and not pending.cancelled() and pending.exception() is not None:
                 self.error=self.error or f'Floor warning worker: {pending.exception()}'
             self.signal = None
             self.latest_sample = None
+            self.latest_warning_sample = None
             self.accepted_map_frame=None
             self.health.finish()
 

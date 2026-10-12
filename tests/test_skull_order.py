@@ -113,8 +113,14 @@ class SkullOrderTests(unittest.TestCase):
     def test_scroll_jump_searches_back_for_previous_skull(self):
         device=ListDevice(defeated=1); runner=runner_for(device)
         runner.begin_ordered_list(); device.top=3
+        device.swipes.clear()
         kind,hit=runner.seek_ordered(1)
         self.assertEqual(kind,'go'); self.assertEqual(len(runner.portraits),2)
+        # At this page all three rows are Go. Recover the previously verified
+        # skull above it immediately, rather than sweeping toward the bottom.
+        self.assertTrue(device.swipes)
+        self.assertGreater(device.swipes[0][1],device.swipes[0][0])
+        self.assertTrue(all(y2>y1 for y1,y2 in device.swipes))
         self.assertEqual(device.taps,[])
 
     def test_native_chest_recognized_without_lowering_threshold(self):
