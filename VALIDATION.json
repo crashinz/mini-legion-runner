@@ -24303,7 +24303,18 @@
       "Recorded pixels with simulated input do not prove Android movement, follower clearance, damage avoidance or complete dungeon flow.",
       "Early cone delivery does not improve a warning the detector never confirms.",
       "No new app binary, installation, shortcut update, user-data rewrite or game test was performed."
-    ]
+    ],
+    "duke_selected_diagnostic": {
+      "report": "test-output\\rc57\\duke-selected-trace\\findings.md",
+      "sha256": "a0113d1f76c9565ad451b92738a1f0f8196c380aa05ff495827ceaba62195d3b",
+      "complete_miss_reproduced": false,
+      "first_confirmation": 117.333,
+      "first_input": 118.0,
+      "early_selected_source": 116.8,
+      "early_rejection": "Registered selected source with fresh clear history; predecessor lacks required circle support and stable center. The successful dense 116.7 predecessor was absent from this actual history.",
+      "duplicate_work": "11 of 13 wide jobs repeated pixel and Hough preparation, median 66.9ms, because the earlier floor job completed between preparation allocation and wide submission.",
+      "scope": "Instrumented source-selection diagnosis only. No threshold or runtime change; original uninstrumented selected history remains unknown."
+    }
   },
   "latest_development": {
     "version": "0.3.0rc57",
