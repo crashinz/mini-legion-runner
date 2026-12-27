@@ -6,6 +6,16 @@ A Windows companion for **Mini Legion in LDPlayer**. Repeat dungeons, track ques
 
 > **0.3.0rc58 · Experimental.** This download is self-contained source for the current version. No previous runner installation is required. You need Windows, LDPlayer and 64-bit Python with Tcl/Tk. Supervise your first run. Movement and warning detection can miss enemies or move too late.
 
+## How the runner knows when to move on
+
+**Mini Legion Runner watches the DG Goal boss menu.** A fixed macro might wait 60 seconds and click the next boss even if the fight is still going. If your party takes 90 seconds, the runner stays on that boss until it sees the skull beside its name.
+
+1. **Find the first unfinished boss.** The runner reads DG Goal from the top, skips rows already marked with a skull and presses **Go** for the next fight. The game handles travel.
+2. **Confirm the kill.** In the default **Visual skull detection** mode, the runner checks the current boss’s row for a 💀 **skull on two consecutive screen checks**. If the menu shifts or the row disappears, it searches for that same boss again.
+3. **Follow the list.** Once the skull is confirmed, the runner checks for loot and looks for the row directly below the defeated boss. It scrolls when needed and rechecks the previous skull to keep its place.
+
+Even with **Per-boss timers**, the timer only tells the runner when to check. **No confirmed skull means no advance to the next boss.** You can use this standard navigation with both **Clear mobs before boss** and **Avoid damage** switched off.
+
 ## Which dungeons can stop before a boss?
 
 Enable **Clear mobs before boss** in the Dungeons panel. This setting starts **off**. It pauses travel at a clearing so trailing enemies can catch up, then automatically continues to the boss. To pause the entire runner yourself, press **F8**. **F9** ends the run.
