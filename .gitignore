@@ -23,3 +23,5 @@ avoidance-debug/
 # Local run statistics and captured quest title identities.
 run-history.json
 run-history.tmp
+
+.runner-env/
